@@ -167,6 +167,23 @@ only (no ids, refs or merchant ids). Verified rows store the bank's spelling of 
 - `check_after` 2026-12-01T04:00Z: rejected rows with a non-three-digit sending bank since 03:49Z
   must be 0 (they were 32–89 a day, KBank 6501).
 
+## Fix-effect check, interim (2026-11-30 14:03 ICT)
+
+- Prod moved on after `:178`: `:179` = `production-sha-9d7fcfd` (TASK-VS-102 promotion, 11:35 ICT)
+  and `:180` = `production-sha-fa66775` (a teammate's staging→prod merge, 13:47 ICT). Both contain
+  `4391617`; `origin/prod` `qrdecode.go` still has the three-digit check.
+- `evidence/fix-check.sql`: rejected / not_found rows per 2 h window from 2026-11-29 03:49Z, with a
+  non-three-digit sending bank, and all such rows as a positive control.
+- `ev-018`..`ev-020` are cut off (ECS Exec drops output when psql exits; `ev-018` stops after the
+  read-only line, the others after the fourth window): no result, not zero.
+  `evidence/prod-readonly-psql-buffered.py` (the TASK-VS-055 runner writing psql output to a remote
+  file printed at the end) completes.
+- `ev-021` complete (`PSQL_EXIT=0`, slowest window 6 ms):
+  - pre, 24 h before 03:49Z: 34 non-three-digit rows, all `01`/`P2P`, KBank 6501, one merchant per
+    window, of 7,303 rejected / not_found rows.
+  - post, 03:49Z to 07:03Z (3 h 14 min): 0 non-three-digit rows of 1,424 rejected / not_found rows.
+- The full 24 h read runs at `check_after` (scheduled task `vs099-fix-effect-check`).
+
 ## Pending
 
 - Staging acceptance: one TrueMoney slip gets "อ่านรูปสลิปไม่ได้" with no `quota_history` row (needs a
