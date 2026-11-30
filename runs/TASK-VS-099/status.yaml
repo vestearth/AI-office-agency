@@ -1,0 +1,90 @@
+---
+task_id: TASK-VS-099
+task_label: Reject non-bank slip QR before the bank call; portal shows the real 422
+  quota
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-11-27'
+updated_at: '2026-11-27'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-11-27T10:07:30Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression tests seen failing then green in slip-api and slip-front-end;
+    staging check that a TrueMoney slip gets 400 with no quota and a non-8404 422
+    shows the charge
+  at: '2026-11-27T10:07:30Z'
+  operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: changes the verify path and quota copy for live merchants
+  at: '2026-11-27T10:07:30Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-11-27T10:07:30Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'Fresh-context reviewer subagent (Claude lane) 2026-11-27: approve SparqLab/slip-api#193
+    and SparqLab/slip-front-end#56; follow-ups done in 0446625 (qr-code image route
+    test) and 2dadd17 (8404 retry quota test), PR #193 decode wording fixed; census
+    before Production kept as a gate'
+  at: '2026-11-27T10:24:05Z'
+  operator: claude
+- phase: 'check_after: 2026-12-01T04:00:00Z'
+  agent: pm
+  reason: slip-api promoted to prod 2026-11-30T03:47Z (slip-api-production:178)
+  at: '2026-11-30T04:01:30Z'
+  operator: claude
+- phase: 'promotion: staging and prod'
+  agent: devops
+  reason: 'Earth approved staging (2026-11-27 "Merge + ขึ้น staging") and prod (2026-11-30 "ขึ้น prod slip-api เลย"). slip-api main 3b3a099: staging d31dd87..df411e9 (#194, Deploy STAGING success, slip-api-staging:232, clean boot), then prod 11df770..4391617 (#195 from release/TASK-VS-099-production, tree = T2 30fe2a2, Deploy PRODUCTION success, slip-api-production:178, image production-sha-4391617, 3/3). Env and secrets unchanged from :177 (27 entries). 03:47:30-04:00Z: 4,800 requests, 0 5xx other than 3 KBank bank_network 502 (156 the same day before deploy), 3 ERROR lines = those 502 (ev-017). Portal reached prod through a teammate merge (slip-front-end-production:114, production-sha-d597d54, ev-008). Census ev-013, top-up checks ev-014..ev-016. Rollback: slip-api-production:177.'
+  at: '2026-11-30T04:03:00Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pending
+    actor: pm
+    reason: regression tests seen failing then green in slip-api and slip-front-end;
+      staging check that a TrueMoney slip gets 400 with no quota and a non-8404 422
+      shows the charge
+    updated_at: '2026-11-27T10:07:30Z'
+    evidence_refs: []
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'Fresh-context reviewer subagent (Claude lane) 2026-11-27: approve SparqLab/slip-api#193
+      and SparqLab/slip-front-end#56; follow-ups done in 0446625 (qr-code image route
+      test) and 2dadd17 (8404 retry quota test), PR #193 decode wording fixed; census
+      before Production kept as a gate'
+    updated_at: '2026-11-27T10:24:05Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-11-27T10:07:30Z'
+    evidence_refs: []
+check_after:
+  at: '2026-12-01T04:00:00Z'
+  what: 'prod read-only: rejected verifications with sending_bank not three digits
+    since 2026-11-30T03:49Z must be 0 (ev-013 query shape; was 32-89/day, KBank 6501);
+    slip-api 400 ''slip QR missing sendingBank/transRef'' should rise from ~108/day
+    by about the same amount'
