@@ -1,0 +1,111 @@
+---
+task_id: TASK-VS-102
+task_label: 'Promote Slip API PR #196 to production'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: devops
+  parallel: false
+created_at: '2026-11-30'
+updated_at: '2026-11-30'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: staging_verification, production_verification,
+    knowledge_closeout'
+  at: '2026-11-30T04:19:59Z'
+  operator: codex
+- phase: 'gate staging_verification: absent -> pending'
+  agent: pm
+  reason: Confirm exact staging tree, successful deploy workflow and ECS health.
+  at: '2026-11-30T04:19:59Z'
+  operator: codex
+- phase: 'gate production_verification: absent -> pending'
+  agent: pm
+  reason: Confirm exact production tree, workflow, ECS, safe config and a post-deploy
+    log observation.
+  at: '2026-11-30T04:19:59Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-11-30T04:19:59Z'
+  operator: codex
+- phase: 'gate staging_verification: pending -> pass'
+  agent: devops
+  reason: 'PR #197 deployed as staging SHA 12c6936 and slip-api-staging:233. Exact
+    tree, successful workflow, healthy runtime, and boot logs verified.'
+  at: '2026-11-30T04:34:29Z'
+  operator: codex
+- phase: 'gate production_verification: pending -> pass'
+  agent: devops
+  reason: 'Earth authorized PR #196 promotion through staging and prod. Staging df411e9..12c6936
+    via #197 deployed as slip-api-staging:233. Production 4391617..9d7fcfd via #198
+    deployed as slip-api-production:179, healthy 3/3 at 04:44:17Z, with the same image
+    digest as staging. Task configuration matched :178 after normalizing list order.
+    GET /health and /ready returned 200. CloudWatch 04:35:37Z..04:47:38Z had 4910
+    request completion records, zero 5xx and zero ERROR, including 1395 requests after
+    rollout completion. Rollback revision slip-api-production:178.'
+  at: '2026-11-30T04:48:29Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261130T044829Z-verifyslip-admin-users-pr196.yaml'
+  at: '2026-11-30T04:48:29Z'
+  operator: codex
+- phase: assigned -> done
+  agent: devops
+  reason: 'PRs #197 and #198 both deployed. Production workflow 46354178769 succeeded,
+    ECS slip-api-production:179 healthy 3/3, and 12-minute post-start traffic evidence
+    verified.'
+  at: '2026-11-30T04:48:29Z'
+  operator: codex
+completion_gates:
+  staging_verification:
+    status: pass
+    actor: devops
+    reason: 'PR #197 deployed as staging SHA 12c6936 and slip-api-staging:233. Exact
+      tree, successful workflow, healthy runtime, and boot logs verified.'
+    updated_at: '2026-11-30T04:34:29Z'
+    evidence_refs:
+    - ev-001
+    - ev-004
+    - ev-005
+    - ev-007
+    - ev-008
+  production_verification:
+    status: pass
+    actor: devops
+    reason: 'Earth authorized PR #196 promotion through staging and prod. Staging
+      df411e9..12c6936 via #197 deployed as slip-api-staging:233. Production 4391617..9d7fcfd
+      via #198 deployed as slip-api-production:179, healthy 3/3 at 04:44:17Z, with
+      the same image digest as staging. Task configuration matched :178 after normalizing
+      list order. GET /health and /ready returned 200. CloudWatch 04:35:37Z..04:47:38Z
+      had 4910 request completion records, zero 5xx and zero ERROR, including 1395
+      requests after rollout completion. Rollback revision slip-api-production:178.'
+    updated_at: '2026-11-30T04:48:29Z'
+    evidence_refs:
+    - ev-001
+    - ev-007
+    - ev-009
+    - ev-010
+    - ev-012
+    - ev-014
+    - ev-015
+    - ev-016
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261130T044829Z-verifyslip-admin-users-pr196.yaml'
+    updated_at: '2026-11-30T04:48:29Z'
+    evidence_refs: []
+handoff:
+  from: devops
+  to: done
+  artifact: forced-route
