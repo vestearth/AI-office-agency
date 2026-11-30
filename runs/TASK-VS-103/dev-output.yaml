@@ -1,0 +1,88 @@
+summary: |-
+  TASK-VS-103: step 1 of 3 (log-only) of the top-up receiver-name check (Multica SPAR-64).
+  The credit result does not change on any path.
+
+  - Migration 091 adds setting_bank_accounts.receiver_name_allowlist (TEXT[], default empty),
+    with a CHECK that refuses NULL entries. pgx cannot read a NULL entry into []string, so one
+    would fail every read of the table and stop all top-ups. The migration seeds the two
+    receiver-name forms seen on 94 credited prod rows, but only when exactly one bank account
+    is active.
+  - After Credit succeeds, Confirm compares the slip receiver name with the matched account's
+    allowlist (spaces collapsed, Latin case folded). A miss, or an empty name, logs WARN
+    "payment receiver name allowlist" with outcome, enforced=false, payment_id,
+    setting_bank_account_id, user_id, request_id and trans_ref_sha256. The log carries no party
+    name; the name stays in payment_transactions. A match and an account with no list are both
+    silent. Submit computes the outcome but does not return it.
+
+  The Cursor lane wrote the first version, uncommitted in the worktree. On 2026-11-30 Claude
+  took the run over at Earth's request ("ทำ VS-103 ต่อให้จบ").
+
+  Evidence:
+  - slip-api #199 merged to main as a3ba2bd (tree = reviewed a23ed04). An independent
+    fresh-context reviewer ran two rounds. Round 1 requested changes: the NULL-entry CHECK, and
+    payment_id instead of the receiver name, matching logPaymentRejection, which logs no names.
+    Round 2 approved with nits. The one nit fixed is the constraint name, renamed to
+    ..._no_null_entries so it is not one letter from the PG18 auto-named NOT NULL.
+  - Tests on real PostgreSQL 18.3 (same version as prod RDS), gated on
+    SLIP_API_REPOSITORY_TEST_DSN:
+    - Migrations 001-090 run on a fresh database, accounts are placed, then 091 runs.
+    - One active bank account (plus inactive and promptpay rows) is seeded. Two active bank
+      accounts are not.
+    - A NULL entry is refused with 23514, and List still reads the row.
+  - Confirm-level tests:
+    - miss credits and logs payment_id with no name;
+    - empty credits and logs;
+    - match and no list credit silently;
+    - a failed Credit logs nothing;
+    - the Submit JSON hides the outcome.
+  - Mutation check: each of 4 guards failed its test when broken (single-account seed guard,
+    log call, log order, json tag). Files were restored byte-identical.
+  - go build ./..., go vet ./... and go test ./... -count=1 with the DSN set: all green.
+
+  Staging (2026-11-30, authz-001):
+  - Promoted via slip-api #200; only TASK-VS-103 commits; staging tree 44cd106 = main tree.
+    Deploy STAGING run 46463839532 green.
+  - ECS slip-api-staging:235 (staging-sha-6ea5204), rollout COMPLETED 1/1.
+  - Boot log 16:39:56Z: goose OK up 091_payment_receiver_name_allowlist.sql (28ms). No ERROR
+    log after the deploy. Rollback: slip-api-staging:234.
+  - Admin-staging Platform accounts page (Earth signed in): GET
+    /v1/admin/setting-bank-accounts returned 200 at 19:43:32Z. That query selects the new
+    column. Staging has exactly one active bank account, so the seed condition holds.
+  - Not observed on staging: the log line itself. Staging had no top-up confirm in 14 days,
+    and a real one needs a real transfer through KBank.
+
+  Production: not part of this task. Prod fa66775 (slip-api-production:180) does not have
+  this change. If promoted, run the post-deploy check from task.md, because a match and an
+  unconfigured account are both silent.
+artifacts:
+- path: slip-api/migrations/091_payment_receiver_name_allowlist.sql
+  action: created
+- path: slip-api/migrations/run_test.go
+  action: modified
+- path: slip-api/internal/core/service/payment.go
+  action: modified
+- path: slip-api/internal/core/service/payment_observability.go
+  action: modified
+- path: slip-api/internal/models/payment.go
+  action: modified
+- path: slip-api/internal/models/setting_bank_account.go
+  action: modified
+- path: slip-api/internal/repositories/setting_bank_account.go
+  action: modified
+- path: slip-api/internal/core/service/payment_receiver_allowlist_test.go
+  action: created
+- path: slip-api/internal/repositories/setting_bank_account_allowlist_test.go
+  action: created
+next_action:
+  agent: reviewer
+  reason: Nothing left in this step. All four gates passed. Steps 2 (review queue) and 3 (enforce behind a flag) are separate tasks; task.md lists what they must handle.
+context_sources:
+  github:
+    branch: task/TASK-VS-103-receiver-allowlist
+    pr: https://github.com/SparqLab/slip-api/pull/199 https://github.com/SparqLab/slip-api/pull/200
+  socraticode:
+    status: skipped
+    queries: []
+    relevant_symbols: []
+    notes: Single-service change; ripgrep and direct reads of payment.go, payment_observability.go and the setting_bank_account repository were enough.
+blockers: []

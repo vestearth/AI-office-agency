@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-103
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: chat
+  reason: ทำ VS-103 ต่อให้จบ (the run's gates include deploy_staging and staging_acceptance)
+  at: '2026-11-30T16:36:00Z'
+  action: deploy_staging
+  scope: 'TASK-VS-103 only. slip-api #199 (main a3ba2bd) promoted main to staging;
+    production is not covered.'
