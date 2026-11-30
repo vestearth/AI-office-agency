@@ -1,0 +1,102 @@
+---
+task_id: TASK-VS-101
+task_label: 'Fix Bangkok date bounds for admin user filter in slip-api PR #196'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-11-30'
+updated_at: '2026-11-30'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-11-30T04:05:28Z'
+  operator: codex
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: See the new PostgreSQL regression fail before the fix and pass after, then
+    run the Go suite and build.
+  at: '2026-11-30T04:05:28Z'
+  operator: codex
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: 'Earth reviews the updated PR #196 before merge.'
+  at: '2026-11-30T04:05:28Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-11-30T04:05:28Z'
+  operator: codex
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: pm
+  reason: PostgreSQL regression failed on the original PR head for the date-only and
+    mixed ranges, then passed on ffdfd1a. The Go suite with a disposable repository
+    database and readonly build also passed.
+  at: '2026-11-30T04:08:22Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261130T040830Z-verifyslip-admin-users-pr196.yaml'
+  at: '2026-11-30T04:08:30Z'
+  operator: codex
+- phase: assigned -> in_review
+  agent: dev
+  reason: 'Earth to review Slip API PR #196 into main at ffdfd1a. PostgreSQL regression,
+    Go suite and build verified.'
+  at: '2026-11-30T04:08:35Z'
+  operator: codex
+- phase: 'gate independent_review: pending -> pass'
+  agent: orchestrator
+  reason: 'Earth authorized merging the tested head ffdfd1a in Codex chat. GitHub
+    confirms Earth merged PR #196 into main.'
+  at: '2026-11-30T04:17:20Z'
+  operator: codex
+- phase: in_review -> done
+  agent: pm
+  reason: 'GitHub confirmed Slip API PR #196 merged into main as 4ddf48a.'
+  at: '2026-11-30T04:17:20Z'
+  operator: codex
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: pm
+    reason: PostgreSQL regression failed on the original PR head for the date-only
+      and mixed ranges, then passed on ffdfd1a. The Go suite with a disposable repository
+      database and readonly build also passed.
+    updated_at: '2026-11-30T04:08:22Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    - ev-003
+    - ev-004
+  independent_review:
+    status: pass
+    actor: earth
+    reason: 'Earth authorized merging the tested head ffdfd1a in Codex chat. GitHub
+      confirms Earth merged PR #196 into main.'
+    updated_at: '2026-11-30T04:17:20Z'
+    evidence_refs: []
+    ran:
+      by: Earth
+      ref: ffdfd1a847d665eb30216193a15aa5e7ee038131
+      url: https://github.com/SparqLab/slip-api/pull/196
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261130T040830Z-verifyslip-admin-users-pr196.yaml'
+    updated_at: '2026-11-30T04:08:30Z'
+    evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route
