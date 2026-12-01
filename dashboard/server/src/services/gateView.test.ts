@@ -168,6 +168,92 @@ test('load runs at most `concurrency` gate views at once, and every load still r
   assert.equal(peak, 2);
 });
 
+test('overlapping reports reuse one gate read and release it when both reports finish', async () => {
+  const dir = await taskDir({
+    task_id: 'TASK-001', phase: 'assigned', completion_gates: { smoke: { status: 'pending' } },
+  });
+  const service = new GateViewService(SCRIPT);
+  let first!: Awaited<ReturnType<typeof service.load>>;
+  await service.withReportGateReads(async (read) => {
+    const original = read(dir);
+    await service.withReportGateReads(async (otherRead) => {
+      const [a, b] = await Promise.all([original, otherRead(dir)]);
+      assert.equal(a.readable, true);
+      assert.strictEqual(a, b, 'both reports must reuse the result of one evaluation');
+      assert.strictEqual(await otherRead(dir), a, 'the settled result is available while a report is active');
+      first = a;
+    });
+    assert.strictEqual(await read(dir), first);
+  });
+  await service.withReportGateReads(async (read) => assert.notStrictEqual(await read(dir), first));
+});
+
+test('report gate reads see status, decision and ledger changes without a watcher event', async () => {
+  const at = '2026-11-27T21:08:14Z';
+  const gate = { status: 'pass', actor: 'reviewer', reason: 'Original basis', updated_at: at };
+  const dir = await taskDir({
+    task_id: 'TASK-001', phase: 'done', decision_applied_at: at,
+    history: [{ phase: 'review -> done', reason: 'human decision: approve by Earth' }],
+    completion_gates: { staging_acceptance: gate },
+  });
+  const service = new GateViewService(SCRIPT);
+  await service.withReportGateReads(async (read) => {
+    const first = await read(dir);
+    assert.equal(first.gates[0].record?.reason, 'Original basis');
+    assert.equal(first.closureApprovedBy, undefined);
+    assert.equal(first.ledgerReadable, true);
+    await fs.writeFile(path.join(dir, 'decision.yaml'), yaml.dump({
+      decisions: [{ decision: 'approve', actor: 'Earth', decided_at: at }],
+    }));
+    assert.equal((await read(dir)).closureApprovedBy, 'Earth', 'a newly recorded decision is visible');
+
+    const ledger = path.join(dir, 'authorization.yaml');
+    await fs.writeFile(ledger, 'not a ledger\n');
+    assert.equal((await read(dir)).ledgerReadable, false, 'an unreadable ledger is not a cached all-clear');
+    await fs.unlink(ledger);
+    assert.equal((await read(dir)).ledgerReadable, true, 'an absent ledger is read again');
+
+    const replacement = path.join(dir, 'status.yaml.tmp');
+    await fs.writeFile(replacement, yaml.dump({
+      task_id: 'TASK-001', phase: 'review',
+      completion_gates: { staging_acceptance: { ...gate, reason: 'Replaced basis' } },
+    }));
+    await fs.rename(replacement, path.join(dir, 'status.yaml'));
+    const latest = await read(dir);
+    assert.equal(latest.gates[0].record?.reason, 'Replaced basis');
+    assert.equal(latest.closureApprovedBy, undefined);
+  });
+});
+
+test('pending authorization is evaluated again after clock changes even when files are unchanged', async (t) => {
+  const at = '2026-11-27T21:08:14Z';
+  const expiry = '2026-11-27T21:08:24Z';
+  const dir = await taskDir({
+    task_id: 'TASK-001', phase: 'assigned',
+    completion_gates: { deploy_staging: { status: 'pending', requires_authorization: 'deploy_staging' } },
+  });
+  await fs.writeFile(path.join(dir, 'authorization.yaml'), yaml.dump({
+    task_id: 'TASK-001', authorizations: [
+      { id: 'authz-001', type: 'grant', action: 'deploy_staging', scope: 'staging',
+        actor: 'operator', via: 'chat', reason: 'Fixture approval', at, expires_at: expiry },
+    ],
+  }));
+  const overrides = { AI_OFFICE_RUNS_DIR: path.dirname(dir), AI_OFFICE_NOW: '2026-11-27T21:08:13Z' };
+  for (const [name, value] of Object.entries(overrides)) {
+    const previous = process.env[name];
+    t.after(() => { if (previous === undefined) delete process.env[name]; else process.env[name] = previous; });
+    process.env[name] = value;
+  }
+  const service = new GateViewService(SCRIPT);
+  await service.withReportGateReads(async (read) => {
+    assert.equal((await read(dir)).gates[0].grant, 'missing');
+    process.env.AI_OFFICE_NOW = at;
+    assert.equal((await read(dir)).gates[0].grant, 'available');
+    process.env.AI_OFFICE_NOW = expiry;
+    assert.equal((await read(dir)).gates[0].grant, 'missing');
+  });
+});
+
 /** Timers for the expiry watch: a fixed clock and a record of what was scheduled. */
 function fakeTimers(nowMs: number) {
   const scheduled: { callback: () => void; ms: number; cleared: boolean }[] = [];

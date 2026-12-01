@@ -8,7 +8,7 @@ import type {
   ActionKind, ReviewSummary, RunPhase, ReviewVerdict, ConfidenceLevel, RiskLevel, IssueCounts, DecisionRecord, GateView,
 } from '@shared/types';
 import { DecisionStore } from './decisionStore';
-import { GateViewService, globalGateViews, hasCompletionGates } from './gateView';
+import { GateViewService, globalGateViews, hasCompletionGates, type ReadGateView } from './gateView';
 import { officeMs } from './officeTime';
 import { TASK_ID_PATTERN } from '../pathSecurity';
 
@@ -591,14 +591,14 @@ export class ReviewModelService {
     this.scanGeneration += 1;
   }
 
-  getReviewSummaries(): Promise<ReviewSummary[]> {
+  getReviewSummaries(readGate: ReadGateView = (taskDir) => this.gateViews.load(taskDir)): Promise<ReviewSummary[]> {
     const now = this.clock().getTime();
     if (this.cache && now - this.cachedAt < ReviewModelService.RESULT_CACHE_MS) {
       return Promise.resolve(this.cache);
     }
     if (this.pendingRequest) return this.pendingRequest;
     const generation = this.scanGeneration;
-    const request = this.scanReviewSummaries().then((summaries) => {
+    const request = this.scanReviewSummaries(readGate).then((summaries) => {
       if (this.scanGeneration === generation) {
         this.cache = summaries;
         this.cachedAt = this.clock().getTime();
@@ -611,7 +611,7 @@ export class ReviewModelService {
     return request;
   }
 
-  private async scanReviewSummaries(): Promise<ReviewSummary[]> {
+  private async scanReviewSummaries(readGate: ReadGateView): Promise<ReviewSummary[]> {
     let taskDirs: string[] = [];
     try {
       const entries = await fs.readdir(this.runsDir, { withFileTypes: true });
@@ -632,7 +632,7 @@ export class ReviewModelService {
         const reviewerData = await readYamlObject(path.join(runPath, 'reviewer-output.yaml'));
         const debuggerData = await readYamlObject(path.join(runPath, 'debugger-output.yaml'));
         const latestDecision = await this.decisionStore.latest(taskId);
-        const gateView = hasCompletionGates(statusData) ? await this.gateViews.load(runPath) : null;
+        const gateView = hasCompletionGates(statusData) ? await readGate(runPath) : null;
         const summary = buildReviewSummary(taskId, statusData, reviewerData, debuggerData, latestDecision, gateView, statusProblem);
         const taskMd = await fs.readFile(path.join(runPath, 'task.md'), 'utf8').catch(() => '');
         return { summary: { ...summary, title: await readRunTitle(runPath, taskId, statusData) }, statusData, supersedes: supersededIds(taskMd, taskId) };

@@ -6,6 +6,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionKind, GateView, ReleaseLadderResponse, ReleaseLadderTask, ReviewModelResponse, RunSummary } from '../../../shared/types';
 import { RELEASE_LADDER, RUNG_LABEL } from '../../../shared/releaseLadder';
+import App from '../App';
+import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream';
 import { ACTION_ORDER } from './actionOrder';
 import { CommandView, resetCommandViewCache } from './CommandView';
 import { clearReleaseIndexCache } from './ReleaseCard';
@@ -248,7 +250,7 @@ describe('FlowView fetch lifecycle', () => {
     const first = callsTo('/api/analytics/flow');
     expect(first).toHaveLength(1);
     await act(async () => {
-      window.dispatchEvent(new Event('dashboard:refresh'));
+      window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(first[0]?.signal?.aborted).toBe(true);
@@ -256,6 +258,52 @@ describe('FlowView fetch lifecycle', () => {
     expect(callsTo('/api/analytics/flow').at(-1)?.signal?.aborted).toBe(false);
     expect(document.body.textContent).not.toContain('Could not load flow insights');
     await flush();
+  });
+});
+
+describe('Insights refresh on runs.changed', () => {
+  it.each([
+    ['Flow', '?tab=analytics', '/api/analytics/flow'],
+    ['Readiness', '?tab=analytics&view=readiness', '/api/reports/release-ladder'],
+  ])('starts %s before the shared requests finish', async (_view, search, endpoint) => {
+    const url = window.location.href;
+    const source = new EventTarget();
+    const close = vi.fn();
+    vi.stubGlobal('EventSource', function () { return Object.assign(source, { close }); });
+    const notify = () => source.dispatchEvent(new MessageEvent('runs.changed', {
+      data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }),
+    }));
+    const sharedRefresh = vi.fn();
+    window.addEventListener('dashboard:refresh', sharedRefresh);
+    window.history.replaceState(null, '', search);
+    try {
+      mount(createElement(App));
+      const initial = callsTo(endpoint)[0];
+      expect(initial).toBeDefined();
+
+      act(() => { notify(); });
+      const sharedRequests = ['/api/health', '/api/runs', '/api/review'].map((path) => callsTo(path).at(-1)!);
+      expect(sharedRequests.every((call) => !call.settled)).toBe(true);
+      expect(sharedRefresh).not.toHaveBeenCalled();
+      expect(callsTo(endpoint)).toHaveLength(2);
+      expect(initial.signal?.aborted).toBe(true);
+
+      const firstRefresh = callsTo(endpoint)[1];
+      act(() => { notify(); });
+      expect(firstRefresh.signal?.aborted).toBe(true);
+      expect(callsTo(endpoint)).toHaveLength(3);
+
+      for (const call of sharedRequests) call.reject(new Error('Shared request failed'));
+      await flush();
+      expect(sharedRefresh).toHaveBeenCalledOnce();
+      expect(callsTo(endpoint)).toHaveLength(3);
+      unmount();
+      expect(callsTo(endpoint)[2].signal?.aborted).toBe(true);
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener('dashboard:refresh', sharedRefresh);
+      window.history.replaceState(null, '', url);
+    }
   });
 });
 
