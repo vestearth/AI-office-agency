@@ -2,6 +2,7 @@
 
 - Type: release / devops
 - Workstream: devops (Games-Labs-backoffice)
+- Repo: `Games-Labs-backoffice` (Base branch: `origin/prod`)
 - Created: 2026-10-15 by the Claude conductor lane at operator request (Readiness
   item 3, option A). Claude opens this run only; nothing is promoted by opening it.
 - Gates: preset `train` (`deploy_production`, `production_acceptance`). Carried

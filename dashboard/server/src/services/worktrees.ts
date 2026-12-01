@@ -81,6 +81,7 @@ export function listRepos(workspaceRoot: string): RepoInfo[] {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A line that says which repository the task targets ("Repo:", "Repository:", "Service:", "Type: … (slip-api)"). */
 const EXPLICIT_LINE = /^\s*(?:[-*]\s*)?\**\s*(?:target\s+)?(?:repo|repos|repository|repositories|service|services|type)\s*\**\s*:/i;
+const RELEASE_TYPE_LINE = /^[ \t]*(?:[-*][ \t]*)?\**[ \t]*type[ \t]*\**[ \t]*:[ \t]*\**[ \t]*release\b/im;
 const BASE_ON_LINE = /\bbase(?:\s+branch)?\s*(?:[:=]|is|from)\s*`?([A-Za-z0-9][A-Za-z0-9._/-]{0,99})`?/i;
 const BASE_LINE = /^\s*(?:[-*]\s*)?\**\s*base(?:\s+branch)?\s*\**\s*:\s*`?([A-Za-z0-9][A-Za-z0-9._/-]{0,99})`?/i;
 const clip = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
@@ -186,6 +187,7 @@ const resolves = (repoPath: string, ref: string) => gitOk(repoPath, ['rev-parse'
 
 /** A ref or branch name the operator may pass: no option-looking or path-escaping values. */
 export const safeRefName = (s: string) => /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(s) && !s.includes('..') && !s.endsWith('.lock') && !s.endsWith('/');
+const originBaseRef = (name: string) => `origin/${name.replace(/^origin\//, '')}`;
 
 /**
  * The default base branch per repository, from the workspace Git policy
@@ -209,7 +211,7 @@ export async function baseOptions(repoPath: string, repoName: string, named?: { 
   const options: BaseOption[] = [];
   const add = (ref: string, why: string) => { if (!options.some((o) => o.ref === ref)) options.push({ ref, why }); };
   if (named && safeRefName(named.name)) {
-    const ref = `origin/${named.name.replace(/^origin\//, '')}`;
+    const ref = originBaseRef(named.name);
     if (await resolves(repoPath, ref)) add(ref, `named in ${named.evidence}`);
   }
   const policy = BASE_POLICY.find((p) => p.repos.test(repoName));
@@ -265,7 +267,7 @@ export async function planWorktree(ctx: WorktreeContext, target: WorktreeTarget)
   if (target.branch !== undefined && !(safeRefName(target.branch) && isTaskBranch(target.branch, ctx.task))) {
     return refuse(`Branch ${target.branch} must be task/${ctx.task} or task/${ctx.task}-<name>.`);
   }
-  if (target.base !== undefined && !safeRefName(target.base)) return refuse(`Base ${target.base} is not a ref name the dashboard accepts.`);
+  if (target.base !== undefined && !safeRefName(target.base)) return refuse(`Base ${target.base} is not a ref name the dashboard accepts.`, { baseOptions: [] });
 
   const wts = await listWorktrees(repo.path);
   const branches = await taskBranches(repo.path, ctx.task);
@@ -319,6 +321,12 @@ export async function planWorktree(ctx: WorktreeContext, target: WorktreeTarget)
 
   const branch = target.branch ?? `task/${ctx.task}`;
   if (!await gitOk(repo.path, ['check-ref-format', '--branch', branch])) return refuse(`${branch} is not a valid branch name.`);
+  if (!target.base && RELEASE_TYPE_LINE.test(ctx.taskMarkdown ?? '') && (!named || options[0]?.ref !== originBaseRef(named.name))) {
+    const detail = named
+      ? `${originBaseRef(named.name)} from ${named.evidence} does not resolve in ${repo.name}.`
+      : `task.md does not name a base for ${repo.name}.`;
+    return refuse(`Choose a base for this release task. ${detail}`, { branch, baseOptions: options });
+  }
   const base = target.base ?? options[0]?.ref;
   if (!base) return refuse(`No base ref for a new ${branch} in ${repo.name}: it has no origin/HEAD and no current branch; name one.`, { baseOptions: options });
   if (!await resolves(repo.path, base)) return refuse(`Base ${base} does not resolve to a commit in ${repo.name}.`, { baseOptions: options, branch });
