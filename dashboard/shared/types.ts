@@ -150,6 +150,13 @@ export type ActionKind =
  * Issue #28 Phase 2F: one completion gate as CompletionGuard.gate_view derives it
  * (scripts/gate-view-json.rb). The dashboard renders it; it never re-derives it.
  */
+/** Recorded acceptance context for display; it does not decide gate resolution. */
+export interface GateEvidenceRecord {
+  actor: string;
+  reason: string;
+  evidenceRefs: string[];
+}
+
 export interface GateEntry {
   name: string;
   /** As stored: pending | pass | na. */
@@ -171,6 +178,7 @@ export interface GateEntry {
   unresolvedReason: string | null;
   /** The CLI text after "name: status — "; "" when the CLI adds nothing. */
   detail: string;
+  record?: GateEvidenceRecord;
 }
 
 /** Issue #28 Phase 2F: a task's gates. readable=false means the state cannot be trusted. */
@@ -178,6 +186,7 @@ export interface GateView {
   readable: boolean;
   problem: string | null;
   finishedPhase: string | null;
+  closureApprovedBy?: string;
   /** Whether authorization.yaml loads (absent = an empty ledger), bound gates or not; null when the view was not built. */
   ledgerReadable: boolean | null;
   summary: { total: number; resolved: number; passable: number; byStatus: Record<string, number> };
@@ -468,6 +477,7 @@ export interface ReleaseRungCell {
   ran: Record<string, string> | null;
   /** Pending bound gates only. */
   grant: "available" | "missing" | "unknown" | null;
+  record?: GateEvidenceRecord;
   /** Credited from this release train's gate of the same name (status.yaml `carries`); absent when the task's own gate. */
   via?: string;
   /** The task's own gate this rung was read from when its name differs (authenticated_staging → staging_acceptance). */
@@ -482,6 +492,7 @@ export interface ReleaseLadderTask {
   updatedAt?: string;
   /** Highest ladder rung with status pass; null when none has passed. */
   highest: ReleaseRung | null;
+  closureApprovedBy?: string;
   rungs: Record<ReleaseRung, ReleaseRungCell>;
   /** Gates outside the ladder (shared_lib_publication, prod_claim_census, …). */
   extra: { name: string; status: string }[];

@@ -9,6 +9,8 @@ import { proofGroups, proofLabel } from './ladderProof';
 import { distinctTitle } from './runTitle';
 import { isComplete } from './releaseProgress';
 import { formatUpdated } from './monitorList';
+import { GateEvidenceDetails } from './GatesCard';
+import { safeRunUrl } from './gateDisplay';
 
 // Insights › Readiness: the release ladder. Each cell is a completion gate as
 // CompletionGuard reports it; nothing here is inferred from phase or branches.
@@ -19,6 +21,12 @@ const CELL: Record<string, { glyph: string; cls: string; title: string }> = {
   na: { glyph: '–', cls: 'na', title: 'not applicable' },
   absent: { glyph: '', cls: 'absent', title: 'no such gate on this task' },
 };
+
+function recordedBasisPreview(reason: string): string {
+  const text = reason.trim().replace(/\s+/g, ' ');
+  if (text.length <= 104) return text || 'Acceptance basis unknown';
+  return `${text.slice(0, 104).replace(/\s+\S*$/, '')}…`;
+}
 
 export function ReleaseLadderView() {
   const [data, setData] = useState<ReleaseLadderResponse | null>(null);
@@ -38,16 +46,22 @@ export function ReleaseLadderView() {
       : <div className="view-state"><Loader2 className="animate-spin" /> Loading release ladder…</div>;
   }
 
+  const ladder = data.ladder.map(({ rung, label }) => ({
+    rung, label: rung === 'staging_acceptance' ? 'Staging acceptance gate' : label,
+  }));
+
   return (
     <div className="ladder">
       <div className="flow-head">
         <div>
           <h1>Readiness</h1>
-          <p className="flow-sub">How far each task has been proven, from completion gates. Done is not a rung: only a passed gate counts.</p>
+          <p className="flow-sub">Recorded release gates. Acceptance notes show what the checks covered.</p>
         </div>
         {error && <span className="flow-stale" role="status">Refresh failed: {error}</span>}
       </div>
-      {data.products.filter((p) => p.tasks.length > 0).map((product) => <ProductLadder key={product.id} product={product} ladder={data.ladder} />)}
+      {data.products.filter((p) => p.tasks.length > 0).map((product) => (
+        <ProductLadder key={product.id} product={product} ladder={ladder} />
+      ))}
       <UngatedProducts products={data.products.filter((p) => p.tasks.length === 0 && p.noGates.length > 0)} />
     </div>
   );
@@ -124,7 +138,7 @@ function ProductLadder({ product, ladder }: { product: ReleaseLadderProduct; lad
 
       {product.counts.noProdGates > 0 && (
         <div className="ladder-note">
-          <strong>{product.counts.noProdGates}</strong> staging-accepted task{product.counts.noProdGates === 1 ? '' : 's'} declare no production gate and no train carries them, so production can never credit them. Put each on the release train that ships its repo (a finished task cannot take new gates); Attention › Bookkeeping lists them with the command.
+          <strong>{product.counts.noProdGates}</strong> task{product.counts.noProdGates === 1 ? ' has' : 's have'} a passed staging acceptance gate and no production gate or carrying release train. Attention › Bookkeeping lists the command to add each task to a release train.
         </div>
       )}
 
@@ -224,13 +238,21 @@ function TaskRow({ task, rungs }: { task: ReleaseLadderTask; rungs: ReleaseRung[
         const meta = CELL[cell.status] ?? { glyph: cell.status, cls: 'other', title: cell.status };
         const ran = cell.ran ? Object.entries(cell.ran).map(([k, v]) => `${k}: ${v}`).join(' · ') : '';
         const title = `${rung}: ${meta.title}${cell.from ? ` (read from the task's ${cell.from} gate)` : ''}${cell.via ? ` via release train ${cell.via}` : ''}${ran ? ` — ${ran}` : ''}${cell.grant ? ` — grant ${cell.grant}` : ''}`;
+        const runUrl = safeRunUrl(cell.ran?.url);
         return (
           <td key={rung} className={`ladder-cell ladder-${meta.cls} ${cell.via ? 'ladder-via' : ''}`} title={title}>
-            {cell.ran?.url
-              ? <a href={cell.ran.url} target="_blank" rel="noreferrer" aria-label={title}>{meta.glyph} <ExternalLink size={10} /></a>
+            {runUrl && !cell.record
+              ? <a href={runUrl} target="_blank" rel="noreferrer" aria-label={title}>{meta.glyph} <ExternalLink size={10} /></a>
               : <span aria-label={title}>{meta.glyph}</span>}
             {cell.via && <small className="ladder-via-tag">via {cell.via.replace(/^TASK-/, '')}</small>}
             {cell.from && <small className="ladder-via-tag">as {cell.from.replace(/_/g, ' ')}</small>}
+            {cell.record && (
+              <details className="ladder-acceptance">
+                <summary>{recordedBasisPreview(cell.record.reason)}</summary>
+                <GateEvidenceDetails record={cell.record} ran={cell.ran} />
+                {task.closureApprovedBy && <div className="gate-detail"><strong>Closure approved by:</strong> {task.closureApprovedBy}</div>}
+              </details>
+            )}
           </td>
         );
       })}

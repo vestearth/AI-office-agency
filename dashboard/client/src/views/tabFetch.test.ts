@@ -4,12 +4,15 @@ import { createRoot, type Root } from 'react-dom/client';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ActionKind, ReviewModelResponse, RunSummary } from '../../../shared/types';
+import type { ActionKind, GateView, ReleaseLadderResponse, ReleaseLadderTask, ReviewModelResponse, RunSummary } from '../../../shared/types';
+import { RELEASE_LADDER, RUNG_LABEL } from '../../../shared/releaseLadder';
 import { ACTION_ORDER } from './actionOrder';
 import { CommandView, resetCommandViewCache } from './CommandView';
 import { clearReleaseIndexCache } from './ReleaseCard';
 import { resetReviewViewCache, ReviewView } from './ReviewView';
 import { FlowView } from './FlowView';
+import { GatesCard } from './GatesCard';
+import { ReleaseLadderView } from './ReleaseLadderView';
 
 const TASK_ID = 'TASK-SPAR-35';
 
@@ -253,5 +256,68 @@ describe('FlowView fetch lifecycle', () => {
     expect(callsTo('/api/analytics/flow').at(-1)?.signal?.aborted).toBe(false);
     expect(document.body.textContent).not.toContain('Could not load flow insights');
     await flush();
+  });
+});
+
+describe('Acceptance evidence on the dashboard', () => {
+  const reason = 'Not run as a staging QA pass. The copy is already on production: the deployed image and served assets match.';
+  const record = { actor: 'reviewer', reason, evidenceRefs: ['ev-003', 'ev-004'] };
+  const ran = { by: 'claude', ref: 'ev-003, ev-004' };
+
+  it('puts the production exception in the visible Readiness summary with a disclosure for the evidence', async () => {
+    const task: ReleaseLadderTask = {
+      id: 'TASK-VS-1', title: 'Example', status: 'completed', highest: 'staging_acceptance',
+      rungs: {
+        implementation_verification: { status: 'pass', ran: null, grant: null },
+        deploy_staging: { status: 'pass', ran: null, grant: null },
+        staging_acceptance: { status: 'pass', ran, grant: null, record },
+        deploy_production: { status: 'absent', ran: null, grant: null },
+        production_acceptance: { status: 'absent', ran: null, grant: null },
+      },
+      closureApprovedBy: 'Earth', extra: [], waitingOnProd: false, noProdGates: true, unreadable: null,
+      carries: [], carriedBy: [], pendingTrains: [],
+    };
+    const body: ReleaseLadderResponse = {
+      generatedAt: '2026-12-01T00:00:00Z',
+      ladder: RELEASE_LADDER.map((rung) => ({ rung, label: RUNG_LABEL[rung] })),
+      products: [{
+        id: 'vs', name: 'VerifySlip', taskPrefix: 'VS',
+        counts: {
+          byHighest: { none: 0, implementation_verification: 0, deploy_staging: 0, staging_acceptance: 1, deploy_production: 0, production_acceptance: 0 },
+          waitingOnProd: 0, noProdGates: 1, unreadable: 0, noGates: 0, trains: 0, aborted: 0,
+        },
+        tasks: [task], noGates: [], unblockedByProdRun: [],
+      }],
+    };
+    mount(createElement(ReleaseLadderView));
+    callsTo('/api/reports/release-ladder')[0].resolve(body);
+    await flush();
+    const complete = document.querySelector<HTMLButtonElement>('.ladder-proven-toggle button')!;
+    act(() => complete.click());
+    expect(document.querySelector('th:nth-child(4)')?.textContent).toBe('Staging acceptance gate');
+    const disclosure = document.querySelector<HTMLDetailsElement>('.ladder-acceptance')!;
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.querySelector('summary')?.textContent).toMatch(/Not run as a staging QA pass.*production/);
+    expect(disclosure.textContent).toContain('Evidence refs: ev-003, ev-004');
+  });
+
+  it('shows the recorded reason and separates the check from human closure in Completion Gates', () => {
+    const onOpenEvidence = vi.fn();
+    const view: GateView = {
+      readable: true, problem: null, finishedPhase: 'done', ledgerReadable: true, closureApprovedBy: 'Earth',
+      summary: { total: 1, resolved: 1, passable: 0, byStatus: { pass: 1 } },
+      gates: [{
+        name: 'staging_acceptance', status: 'pass', resolved: true, waitsOn: [], requiresAuthorization: null,
+        grant: null, grantValidUntil: null, requiresRecord: true, ran, passable: false,
+        unresolvedReason: null, detail: 'ran: claude ev-003, ev-004', record,
+      }],
+    };
+    mount(createElement(GatesCard, { view, onOpenEvidence }));
+    const card = document.querySelector('.gates-card')!;
+    expect(card.textContent).toContain(reason);
+    expect(card.textContent).toContain('Gate recorded by: reviewer · Check by: claude');
+    expect(card.textContent).toContain('Closure approved by: Earth');
+    act(() => card.querySelector('button')!.click());
+    expect(onOpenEvidence).toHaveBeenCalledOnce();
   });
 });

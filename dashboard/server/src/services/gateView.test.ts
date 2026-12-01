@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import yaml from 'js-yaml';
 import { GateViewService, hasCompletionGates, parseGateView, type ExpiryTimers } from './gateView';
+import { ladderTask } from './releaseLadder';
 
 const OFFICE_ROOT = path.resolve(__dirname, '../../../..');
 const SCRIPT = path.join(OFFICE_ROOT, 'scripts', 'gate-view-json.rb');
@@ -84,6 +85,33 @@ test('load runs the real script and returns the CLI text per gate', async () => 
   assert.equal(view.gates[0].name, 'smoke');
   assert.equal(view.gates[0].passable, true);
   assert.equal(view.gates[0].detail, 'can pass now');
+});
+
+test('acceptance keeps its recorded basis and the applied closure approver separate through Readiness', async () => {
+  const at = '2026-11-27T21:08:14Z';
+  const reason = 'Not run as a staging QA pass. The copy is already on production: deployed image and served assets.';
+  const dir = await taskDir({
+    task_id: 'TASK-001', phase: 'done', decision_applied_at: at,
+    history: [{ phase: 'pending -> done', reason: 'human decision: approve by Earth' }],
+    completion_gates: {
+      staging_acceptance: {
+        status: 'pass', actor: 'reviewer', reason, updated_at: at,
+        ran: { by: 'claude', ref: 'ev-003, ev-004' }, evidence_refs: ['ev-003', 'ev-004'],
+      },
+    },
+  });
+  await fs.writeFile(path.join(dir, 'decision.yaml'), yaml.dump({ decisions: [
+    { decision: 'approve', actor: 'Earth', decided_at: at },
+    { decision: 'approve', actor: 'Later actor', decided_at: '2026-11-28T00:00:00Z' },
+  ] }));
+  const view = await new GateViewService(SCRIPT).load(dir);
+  const record = { actor: 'reviewer', reason, evidenceRefs: ['ev-003', 'ev-004'] };
+  assert.deepEqual(view.gates[0].record, record);
+  assert.equal(view.closureApprovedBy, 'Earth');
+  const ladder = ladderTask({ id: 'TASK-001', title: 'Acceptance', status: 'completed', runPath: dir }, view);
+  assert.equal(ladder.rungs.staging_acceptance.status, 'pass');
+  assert.deepEqual(ladder.rungs.staging_acceptance.record, record);
+  assert.equal(ladder.closureApprovedBy, 'Earth');
 });
 
 test('load passes through a view the script reports as unreadable', async () => {

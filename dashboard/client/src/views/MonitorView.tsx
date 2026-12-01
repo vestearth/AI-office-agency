@@ -442,7 +442,13 @@ export function MonitorView({
               <div className="monitor-side-column">
                 <LaunchCard taskId={runDetail.id} />
                 <ReleaseCard runId={runDetail.id} carries={runDetail.carries} onSelectRun={onSelectRun} />
-                {runDetail.gates && <GatesCard view={runDetail.gates} />}
+                {runDetail.gates && (
+                  <GatesCard
+                    view={runDetail.gates}
+                    onOpenEvidence={runDetail.artifacts.some((a) => a.name === 'evidence.yaml' && a.type === 'yaml')
+                      ? () => openArtifact('evidence.yaml', 'yaml') : undefined}
+                  />
+                )}
 
                 <div className="card monitor-section-card">
                   <div className="panel-heading">
