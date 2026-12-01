@@ -2930,6 +2930,7 @@ body {
 .model-route-reason span { color: #71869a; }
 .next-action-card { height: 100%; }
 .next-action-card .model-route-body { height: 100%; align-content: start; }
+.next-action-card .form-button { justify-self: start; }
 .next-action-target .route-value { color: #dce7f1; font-size: 13px; font-weight: 700; }
 .preview-launch { width: 100%; min-height: 36px; border: 1px solid #346277; border-radius: 6px; background: #112735; color: #8fe7f4; font: inherit; font-size: 11px; cursor: pointer; }
 .preview-launch:hover { background: #183749; }
@@ -2950,10 +2951,12 @@ body {
 .run-item-updated .idle-badge { margin-left: auto; }
 .run-item-agent { margin-right: 6px; color: var(--text-primary); }
 .monitor-decision-panel { margin-bottom: 24px; display: grid; gap: 14px; }
-.monitor-action-reason { display: grid; gap: 4px; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.5;
+.monitor-action-reason { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.5;
   border: 1px solid color-mix(in srgb, var(--status-warning) 40%, transparent);
   background: color-mix(in srgb, var(--status-warning) 8%, transparent); color: var(--text-primary); }
-.monitor-action-reason strong { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--status-warning); }
+.monitor-action-reason h2 { margin: 0; font-size: 13px; color: var(--status-warning); }
+.monitor-action-summary { display: grid; gap: 4px; min-width: 0; }
+.monitor-action-summary + .monitor-waits { border-top: 1px solid var(--border-color); padding-top: 8px; }
 .monitor-decision-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .monitor-decision-grid > :only-child { grid-column: 1 / -1; }
 .monitor-decision-side { display: grid; gap: 12px; align-content: start; }
@@ -3203,9 +3206,7 @@ body {
 .decision-answer { text-transform: none; }
 
 /* Monitor › run detail: waits, release, folded decisions */
-.monitor-waits { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin-bottom: 12px; font-size: 13px; color: var(--text-secondary); }
-.monitor-waits strong { color: var(--text-primary); }
-.monitor-wait-chip { padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--status-warning) 50%, transparent); border-radius: 999px; color: var(--status-warning); font-size: 12px; }
+.monitor-waits { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; color: var(--text-secondary); }
 .monitor-decision-folded summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
 .monitor-decision-folded[open] summary { margin-bottom: 6px; }
 .monitor-decision-folded .decision-actions { margin-top: 6px; }

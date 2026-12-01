@@ -142,6 +142,15 @@ export function MonitorView({
 
   const idle = idleLabel(review);
   const closed = closedNote(review);
+  const actionReason = !closed && review?.requiresAction ? review.actionReason : null;
+  const needsGrant = Boolean(actionReason && review?.actionKind === 'authorization_required');
+  const waitsOn = closed ? [] : (runDetail?.waitsOn ?? []).filter(
+    (wait) => !(needsGrant && wait.kind === 'operator_approval' && !wait.ref),
+  );
+  const showUnblock = needsGrant || waitsOn.length > 0;
+  const actionFirst = Boolean(actionReason || showUnblock);
+  const actor = runDetail ? runActor(runDetail.currentStep, runDetail.currentAgent) : undefined;
+  const actorShownInHandoff = actionFirst && actor && actor === runDetail?.nextActionPreview?.targetRole;
   // Review decisions mean something only while a run is in review or a decision is pending;
   // elsewhere the buttons stay folded so an opened-only task is not one click from "Approve".
   const reviewable = runDetail?.status === 'waiting_review'
@@ -221,7 +230,7 @@ export function MonitorView({
                   {runDetail.id}{distinctTitle(runDetail.id, runDetail.title) && `: ${distinctTitle(runDetail.id, runDetail.title)}`}
                 </h1>
                 <div className="monitor-run-meta">
-                  <span>{agentGlyph(runActor(runDetail.currentStep, runDetail.currentAgent))} {runActor(runDetail.currentStep, runDetail.currentAgent) || 'no agent'}</span>
+                  {!actorShownInHandoff && <span>{agentGlyph(actor)} {actor || 'no agent'}</span>}
                   {runDetail.currentConductor && (
                     <span style={{ color: KIND_COLOR.operator }}>
                       conducted by {agentGlyph(runDetail.currentConductor)} {runDetail.currentConductor}
@@ -251,29 +260,37 @@ export function MonitorView({
                   {closed.reason && <span>{closed.reason}</span>}
                 </div>
               )}
-              {review?.requiresAction && review.actionReason && (
-                <div className="monitor-action-reason">
-                  <strong>Why it needs you</strong>
-                  <span>{review.actionReason}{review.recommendedAction && !isShellCommand(review.recommendedAction) ? ` ${review.recommendedAction}` : ''}</span>
-                  {review.recommendedAction && isShellCommand(review.recommendedAction) && (
-                    <CommandCopy command={review.recommendedAction} label={`Copy the command for ${runDetail.id}`} />
+              {actionFirst && (
+                <section className="monitor-action-reason" aria-labelledby="monitor-unblock-heading">
+                  <h2 id="monitor-unblock-heading">{showUnblock ? 'What unblocks this task' : 'Why it needs you'}</h2>
+                  {actionReason && (
+                    <div className="monitor-action-summary">
+                      {needsGrant && <strong>Operator grant required</strong>}
+                      <span>{actionReason}{review?.recommendedAction && !isShellCommand(review.recommendedAction) ? ` ${review.recommendedAction}` : ''}</span>
+                      {review?.recommendedAction && isShellCommand(review.recommendedAction) && (
+                        <CommandCopy command={review.recommendedAction}
+                          label={`Copy the ${needsGrant ? 'grant ' : ''}command for ${runDetail.id}`} />
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-              {runDetail.waitsOn && runDetail.waitsOn.length > 0 && (
-                <div className="monitor-waits" aria-label="Waits on">
-                  <strong>Waits on</strong>
-                  {runDetail.waitsOn.map((w) => (
-                    <span key={`${w.kind}|${w.ref ?? ''}`} className="monitor-wait-chip">
-                      {WAIT_KIND_LABEL[w.kind]}
-                      {w.ref && <> via <button type="button" className="action-waits-link" onClick={() => onSelectRun(w.ref!)}>{w.ref}</button></>}
-                    </span>
-                  ))}
-                </div>
+                  {waitsOn.length > 0 && (
+                    <ul className="monitor-waits" aria-label="Waits on">
+                      {waitsOn.map(({ kind, ref }) => {
+                        const productionDependency = kind === 'prod_run' && ref && ref !== runDetail.id;
+                        return (
+                          <li key={`${kind}|${ref ?? ''}`}>
+                            {productionDependency ? 'Waiting on production task' : `Waiting for ${WAIT_KIND_LABEL[kind]}`}
+                            {ref && <>{productionDependency ? ' ' : ' via '}<button type="button" className="action-waits-link" onClick={() => onSelectRun(ref)}>{ref}</button></>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
               )}
               <div className="monitor-decision-grid">
                 {runDetail.nextActionPreview && !closed && (
-                  <NextActionPreviewCard preview={runDetail.nextActionPreview} onOpen={() => setHandoff(true)} />
+                  <NextActionPreviewCard preview={runDetail.nextActionPreview} secondary={actionFirst} onOpen={() => setHandoff(true)} />
                 )}
                 <div className="monitor-decision-side">
                   {review && (
