@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-104
+marks:
+- evidence_id: ev-004
+  state: invalid
+  marked_at: '2026-12-01T11:40:44Z'
+  marked_by: earth
+  reason: 'check script bug: grep -q closed the pipe under pipefail, so curl''s write
+    error failed the bundle line; re-run with the chunk captured first is ev-005'
+  run_id: 
+updated_at: '2026-12-01T11:40:44Z'
