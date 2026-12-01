@@ -1,0 +1,220 @@
+---
+task_id: TASK-VS-104
+task_label: 'Admin user Packages tab: package history from branch_package_events (free
+  trial visible)'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-01'
+updated_at: '2026-12-01'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-01T10:16:48Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-01T10:16:48Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-01T10:16:48Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-01T10:16:48Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-01T10:16:48Z'
+  operator: claude
+- phase: assigned -> assigned
+  agent: dev
+  reason: 'Branch slip_api_endpoint: declared -> ready; SparqLab/slip-api#201 (da2a310):
+    GET /v1/admin/users/{id}/package-history; in independent review'
+  at: '2026-12-01T10:55:52Z'
+  operator: claude
+- phase: assigned -> assigned
+  agent: dev
+  reason: 'Branch slip_admin_tab: declared -> ready; SparqLab/slip-admin#72: Packages
+    tab reads package history; needs #201 deployed first; in independent review'
+  at: '2026-12-01T10:55:52Z'
+  operator: claude
+- phase: assigned -> assigned
+  agent: devops
+  reason: 'Branch slip_api_endpoint: ready -> done; slip-api#201 merged (68633a8),
+    live on staging slip-api-staging:236 (ev-003)'
+  at: '2026-12-01T11:41:35Z'
+  operator: claude
+- phase: assigned -> assigned
+  agent: devops
+  reason: 'Branch slip_admin_tab: ready -> done; slip-admin#72 merged (d37f57b), live
+    on staging slip-admin-staging:117 (ev-005)'
+  at: '2026-12-01T11:41:35Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: reviewer
+  reason: 'Verified on the merged commits. slip-api 6f95dfa (in main 68633a8): 9 repository
+    tests on real PostgreSQL 18.3, a service test and a router auth test pass (ev-006,
+    11 PASS). go build, go vet and go test ./... -count=1 with the DSN were green
+    on 6f95dfa (17 packages). A mutation check broke 9 guards; each failed a test.
+    Independent fresh-context review: round 1 REQUEST CHANGES (pre-ledger credits,
+    double-submit receipt), fixed in 8a10943; round 2 APPROVE. slip-admin dd31463
+    (in main d37f57b): node test seen failing on main before the change, passing after
+    (ev-007); nuxi typecheck 0 errors, proven live by a deliberate error; build OK;
+    independent review APPROVE with deploy-order gate; local check showed the Free
+    Trial row and quota 850.'
+  at: '2026-12-01T11:41:53Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-api: #201 merged (68633a8) and promoted via slip-api#202, staging
+    tree = dry-run T1, Deploy STAGING run 46635490081 success, slip-api-staging:236
+    (staging-sha-157e19b) COMPLETED 1/1, new task booted cleanly (0 ERROR/panic; INFO
+    control 6), route answers 401 unauthenticated vs 404 for an unknown path. slip-admin:
+    #72 merged (d37f57b) and promoted via slip-admin#73, staging tree = T1, Deploy
+    STAGING run 46637749317 success, slip-admin-staging:117 (staging-sha-48cfc19)
+    COMPLETED 1/1, Listening on :3000, served chunk calls /package-history. Rollback:
+    slip-api-staging:235, slip-admin-staging:116. Earth approved staging only (2026-12-01).'
+  at: '2026-12-01T11:42:10Z'
+  operator: claude
+- phase: promoted to production
+  agent: devops
+  reason: 'Earth approved prod ("ขึ้น prod เลย"), then chose to include TASK-VS-103
+    (authz-002). slip-api: prod fa66775..1afecd0 via #203 (release/TASK-VS-104-production;
+    tree = dry-run T2 4f233a3), Deploy PRODUCTION run 46639965923 success, slip-api-production:181
+    (production-sha-1afecd0) COMPLETED 5/5, env and secrets unchanged from :180, goose
+    OK up 091 (66 ms). 11:48-12:00Z: 7571 requests, 0 5xx, 0 ERROR (pre-deploy 11:37-11:47:30Z:
+    6493 requests, 0 5xx); route answers 401 vs 404 for an unknown path (ev-008).
+    slip-admin: prod 18a35d9..0bf802b via #74, slip-admin-production:102 (production-sha-0bf802b)
+    COMPLETED 1/1, env unchanged from :101, admin.up-slip.com serves the chunk calling
+    /package-history (ev-009). Rollback: slip-api-production:180, slip-admin-production:101
+    (091 is additive; old images ignore the column).'
+  at: '2026-12-01T12:06:29Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: reviewer
+  reason: 'Operator-attested, observed on prod (later than staging, same build). On
+    2026-12-01 Earth shared admin.up-slip.com Users > the reported user > Packages
+    (Custom 2026-05-01..2026-12-01) running slip-admin-production:102 against slip-api-production:181.
+    It lists 4 purchases: Free Trial (API) and Free Trial Line (LINE), both claimed
+    2026-10-12, before 711a777, so they have no ledger row; each shows 50 slips ·
+    30 days and -0 credits. Two Essential rows show -99 each. Slip quota bought is
+    750 (250+400+50+50) and credits spent 198. Before the fix the same view listed
+    only the two Essential rows with quota 0. This also confirms the root cause on
+    prod data, without running the prod SQL.'
+  at: '2026-12-01T12:11:59Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture (new_durable_knowledge) in knowledge-reviews/closeouts/20261201T121432Z-verifyslip-admin-package-history.yaml'
+  at: '2026-12-01T12:14:32Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-01T12:14:46Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: reviewer
+    reason: 'Verified on the merged commits. slip-api 6f95dfa (in main 68633a8): 9
+      repository tests on real PostgreSQL 18.3, a service test and a router auth test
+      pass (ev-006, 11 PASS). go build, go vet and go test ./... -count=1 with the
+      DSN were green on 6f95dfa (17 packages). A mutation check broke 9 guards; each
+      failed a test. Independent fresh-context review: round 1 REQUEST CHANGES (pre-ledger
+      credits, double-submit receipt), fixed in 8a10943; round 2 APPROVE. slip-admin
+      dd31463 (in main d37f57b): node test seen failing on main before the change,
+      passing after (ev-007); nuxi typecheck 0 errors, proven live by a deliberate
+      error; build OK; independent review APPROVE with deploy-order gate; local check
+      showed the Free Trial row and quota 850.'
+    updated_at: '2026-12-01T11:41:53Z'
+    evidence_refs:
+    - ev-006
+    - ev-007
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api 6f95dfa, slip-admin dd31463
+      url: https://github.com/SparqLab/slip-api/pull/201
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'slip-api: #201 merged (68633a8) and promoted via slip-api#202, staging
+      tree = dry-run T1, Deploy STAGING run 46635490081 success, slip-api-staging:236
+      (staging-sha-157e19b) COMPLETED 1/1, new task booted cleanly (0 ERROR/panic;
+      INFO control 6), route answers 401 unauthenticated vs 404 for an unknown path.
+      slip-admin: #72 merged (d37f57b) and promoted via slip-admin#73, staging tree
+      = T1, Deploy STAGING run 46637749317 success, slip-admin-staging:117 (staging-sha-48cfc19)
+      COMPLETED 1/1, Listening on :3000, served chunk calls /package-history. Rollback:
+      slip-api-staging:235, slip-admin-staging:116. Earth approved staging only (2026-12-01).'
+    updated_at: '2026-12-01T11:42:10Z'
+    evidence_refs:
+    - ev-003
+    - ev-005
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging 157e19b (run 46635490081), slip-admin staging 48cfc19
+        (run 46637749317)
+      url: https://github.com/SparqLab/slip-admin/actions/runs/46637749317
+  staging_acceptance:
+    status: pass
+    actor: reviewer
+    reason: 'Operator-attested, observed on prod (later than staging, same build).
+      On 2026-12-01 Earth shared admin.up-slip.com Users > the reported user > Packages
+      (Custom 2026-05-01..2026-12-01) running slip-admin-production:102 against slip-api-production:181.
+      It lists 4 purchases: Free Trial (API) and Free Trial Line (LINE), both claimed
+      2026-10-12, before 711a777, so they have no ledger row; each shows 50 slips
+      · 30 days and -0 credits. Two Essential rows show -99 each. Slip quota bought
+      is 750 (250+400+50+50) and credits spent 198. Before the fix the same view listed
+      only the two Essential rows with quota 0. This also confirms the root cause
+      on prod data, without running the prod SQL.'
+    updated_at: '2026-12-01T12:11:59Z'
+    evidence_refs: []
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: operator
+      ref: Earth screenshot, admin.up-slip.com prod, 2026-12-01
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture (new_durable_knowledge) in knowledge-reviews/closeouts/20261201T121432Z-verifyslip-admin-package-history.yaml'
+    updated_at: '2026-12-01T12:14:32Z'
+    evidence_refs: []
+branches:
+  slip_api_endpoint:
+    state: done
+    actor: devops
+    reason: slip-api#201 merged (68633a8), live on staging slip-api-staging:236 (ev-003)
+    updated_at: '2026-12-01T11:41:35Z'
+  slip_admin_tab:
+    state: done
+    actor: devops
+    reason: slip-admin#72 merged (d37f57b), live on staging slip-admin-staging:117
+      (ev-005)
+    updated_at: '2026-12-01T11:41:35Z'
+decision_applied_at: '2026-12-01T12:14:46Z'

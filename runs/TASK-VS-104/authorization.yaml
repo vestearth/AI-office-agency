@@ -1,0 +1,22 @@
+---
+task_id: TASK-VS-104
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: chat
+  reason: รีวิวเสร็จแล้ว merge แล้ว promote ขึ้น staging เลย (2026-12-01)
+  at: '2026-12-01T11:42:10Z'
+  action: deploy_staging
+  scope: 'TASK-VS-104 only: slip-api #201 (main 68633a8) and slip-admin #72 (main
+    d37f57b) promoted main to staging; production is not covered.'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: chat
+  reason: ขึ้น prod เลย; then chose รวม VS-103 ขึ้น prod ด้วย (2026-12-01)
+  at: '2026-12-01T12:06:16Z'
+  action: deploy_production
+  scope: 'TASK-VS-104 prod promotion: slip-api staging->prod (VS-104 #201 plus TASK-VS-103
+    #199 incl. migration 091, explicitly included by Earth) via slip-api#203; slip-admin
+    #72 via slip-admin#74. slip-system untouched.'
