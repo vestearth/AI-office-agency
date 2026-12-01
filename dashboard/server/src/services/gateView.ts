@@ -77,6 +77,7 @@ function parseGateEntry(value: unknown, i: number): GateEntry {
   const field = (name: string) => `gates[${i}].${name}`;
   const grant = gate.grant as GateEntry['grant'];
   if (!GRANTS.includes(grant)) throw new Error(`${field('grant')} is not a known grant state`);
+  const basis = gate.record === undefined ? null : record(gate.record, field('record'));
   return {
     name: str(gate.name, field('name')),
     status: str(gate.status, field('status')),
@@ -90,6 +91,11 @@ function parseGateEntry(value: unknown, i: number): GateEntry {
     passable: bool(gate.passable, field('passable')),
     unresolvedReason: strOrNull(gate.unresolved_reason, field('unresolved_reason')),
     detail: str(gate.detail, field('detail')),
+    ...(basis && { record: {
+      actor: str(basis.actor, field('record.actor')),
+      reason: str(basis.reason, field('record.reason')),
+      evidenceRefs: stringList(basis.evidence_refs, field('record.evidence_refs')),
+    } }),
   };
 }
 
@@ -103,6 +109,7 @@ export function parseGateView(stdout: string): GateView {
     readable: bool(data.readable, 'readable'),
     problem: strOrNull(data.problem, 'problem'),
     finishedPhase: strOrNull(data.finished_phase, 'finished_phase'),
+    ...(data.closure_approved_by != null && { closureApprovedBy: str(data.closure_approved_by, 'closure_approved_by') }),
     ledgerReadable: boolOrNull(data.ledger_readable, 'ledger_readable'),
     summary: {
       total: num(summary.total, 'summary.total'),

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
-import type { GateView } from '../../../shared/types';
+import type { GateEvidenceRecord, GateView } from '../../../shared/types';
 import { gateTone, safeRunUrl, type GateTone } from './gateDisplay';
 
 const TONE_COLOR: Record<GateTone, string> = {
@@ -10,12 +10,39 @@ const TONE_COLOR: Record<GateTone, string> = {
   unresolved: 'var(--status-error)',
 };
 
-/**
- * Issue #28 Phase 2F: a task's completion gates in Monitor, with the same text as
- * `run-agent.sh status`. Read-only: no buttons; a missing grant is recorded from
- * the Action Center (#56).
- */
-export function GatesCard({ view }: { view: GateView }) {
+export function GateEvidenceDetails({
+  record, ran, onOpenEvidence,
+}: {
+  record: GateEvidenceRecord;
+  ran: Record<string, string> | null;
+  onOpenEvidence?: () => void;
+}) {
+  const runUrl = safeRunUrl(ran?.url);
+  return (
+    <div className="gate-evidence">
+      <div className="gate-detail"><strong>Recorded basis:</strong> {record.reason || 'Unknown'}</div>
+      <div className="gate-detail">
+        <strong>Gate recorded by:</strong> {record.actor || 'Unknown'}
+        {ran?.by && <> · <strong>Check by:</strong> {ran.by}</>}
+      </div>
+      {ran?.ref && <div className="gate-detail"><strong>Reference:</strong> {ran.ref}</div>}
+      {record.evidenceRefs.length > 0 && (
+        <div className="gate-detail">
+          <strong>Evidence refs:</strong> {record.evidenceRefs.join(', ')}
+          {onOpenEvidence && <button type="button" className="gate-run-link gate-evidence-button" onClick={onOpenEvidence}>Open evidence ledger</button>}
+        </div>
+      )}
+      {runUrl && (
+        <a className="gate-run-link" href={runUrl} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={11} /> Open linked reference
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** Read-only completion gates in Monitor. Grants are recorded from Action Center. */
+export function GatesCard({ view, onOpenEvidence }: { view: GateView; onOpenEvidence?: () => void }) {
   return (
     <div className="card monitor-section-card gates-card">
       <div className="panel-heading">
@@ -35,6 +62,7 @@ export function GatesCard({ view }: { view: GateView }) {
               Authorization ledger unreadable: repair authorization.yaml before recording a grant.
             </div>
           )}
+          {view.closureApprovedBy && <div className="gate-detail"><strong>Closure approved by:</strong> {view.closureApprovedBy}</div>}
           <ul className="gate-list">
             {view.gates.map((gate) => {
               const color = TONE_COLOR[gateTone(gate)];
@@ -45,9 +73,9 @@ export function GatesCard({ view }: { view: GateView }) {
                     <span className="gate-name">{gate.name}</span>
                     <span className="gate-pill" style={{ color, borderColor: color }}>{gate.status}</span>
                   </div>
-                  {gate.detail && <div className="gate-detail">{gate.detail}</div>}
+                  {gate.detail && (!gate.record || !gate.resolved) && <div className="gate-detail">{gate.detail}</div>}
                   {gate.grantValidUntil && <div className="gate-detail">grant valid until {new Date(gate.grantValidUntil).toLocaleString()}</div>}
-                  {runUrl && (
+                  {gate.record ? <GateEvidenceDetails record={gate.record} ran={gate.ran} onOpenEvidence={onOpenEvidence} /> : runUrl && (
                     <a className="gate-run-link" href={runUrl} target="_blank" rel="noopener noreferrer">
                       <ExternalLink size={11} /> open run
                     </a>
