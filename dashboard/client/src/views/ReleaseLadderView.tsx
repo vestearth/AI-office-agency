@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight, ExternalLink, Loader2, Rocket } from 'lucide-react';
 import type { ReleaseLadderProduct, ReleaseLadderResponse, ReleaseLadderTask, ReleaseRung } from '../../../shared/types';
 import { apiFetchJson } from '../api';
@@ -32,12 +32,18 @@ export function ReleaseLadderView() {
   const [data, setData] = useState<ReleaseLadderResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = () => {
-    apiFetchJson<ReleaseLadderResponse>('/api/reports/release-ladder')
-      .then((next) => { setData(next); setError(null); })
-      .catch((err) => setError(err instanceof Error ? err.message : String(err)));
-  };
-  useEffect(load, []);
+  const load = useCallback((signal: AbortSignal) => {
+    apiFetchJson<ReleaseLadderResponse>('/api/reports/release-ladder', { signal })
+      .then((next) => {
+        if (signal.aborted) return;
+        setData(next);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (signal.aborted) return;
+        setError(err instanceof Error ? err.message : String(err));
+      });
+  }, []);
   useDashboardRefresh(load);
 
   if (!data) {
