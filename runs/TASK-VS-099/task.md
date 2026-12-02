@@ -184,6 +184,24 @@ only (no ids, refs or merchant ids). Verified rows store the bank's spelling of 
   - post, 03:49Z to 07:03Z (3 h 14 min): 0 non-three-digit rows of 1,424 rejected / not_found rows.
 - The full 24 h read runs at `check_after` (scheduled task `vs099-fix-effect-check`).
 
+## Fix-effect check (2026-12-01)
+
+- Running: `slip-api-production:180`, image `production-sha-fa66775` (= `origin/prod`), 3/3, rollout
+  COMPLETED. `4391617` is an ancestor and `qrdecode.go` still has `isBankCode`.
+- `ev-022` complete (`VS099_FIX_CHECK_COMPLETE`, `PSQL_EXIT=0`, slowest window 0.70 s),
+  `evidence/fix-check.sql` read at 2026-12-01 04:00:42Z:
+
+| Window (UTC) | non-three-digit | all rejected / not_found |
+|---|---:|---:|
+| pre: 2026-11-29 03:49 – 11-30 03:49 (12 windows) | 34 (all `01`/`P2P`, KBank 6501) | 7,303 |
+| post: 2026-11-30 03:49 – 12-01 04:00 (13 windows) | 0 | 10,326 |
+
+- Verdict: **PASS**. No `rejected` / `not_found` row with a non-three-digit sending bank since the
+  fix, and every post window had rejected / not_found rows (100–1,273).
+- Supporting only (all pages, not recorded in the ledger): `http request completed` 400
+  `slip QR missing` was 108 in the 24 h before 03:49Z and 207 from 03:49Z to 12-01 04:00Z (24 h 11 m).
+  Other unreadable QRs give the same 400, and the size of the rise was not investigated.
+
 ## Pending
 
 - Staging acceptance: one TrueMoney slip gets "อ่านรูปสลิปไม่ได้" with no `quota_history` row (needs a
