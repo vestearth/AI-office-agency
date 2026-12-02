@@ -45,9 +45,10 @@ function ownCells(gates: GateView | null): Record<ReleaseRung, ReleaseRungCell> 
   return Object.fromEntries(RELEASE_LADDER.map((rung) => {
     const alias = byName.has(rung) ? undefined : RUNG_ALIASES[rung]?.find((name) => byName.has(name));
     const gate = byName.get(alias ?? rung);
+    const acceptance = rung === 'staging_acceptance' || rung === 'production_acceptance';
     const cell: ReleaseRungCell = gate ? {
       status: gate.status, ran: gate.ran, grant: gate.grant,
-      ...(alias && { from: alias }), ...(gate.record && { record: gate.record }),
+      ...(alias && { from: alias }), ...(acceptance && gate.record && { record: gate.record }),
     } : { status: 'absent', ran: null, grant: null };
     return [rung, cell];
   })) as Record<ReleaseRung, ReleaseRungCell>;

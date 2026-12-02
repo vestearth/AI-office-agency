@@ -9,7 +9,7 @@ import { GatesCard } from './GatesCard';
 import { distinctTitle } from './runTitle';
 import { gateRungProgress } from './releaseProgress';
 import { formatMoved, formatStamp } from './monitorList';
-import { closedNote, idleLabel, metadataTag, timelinePreview, timelineView } from './monitorDetail';
+import { chronological, closedNote, idleLabel, metadataTag, timelinePreview, timelineView } from './monitorDetail';
 import { NextActionPreviewCard } from './NextActionPreviewCard';
 import { ACTOR_KEY, DecisionDialog } from './DecisionDialog';
 import { StartTaskDialog } from './StartTaskDialog';
@@ -85,6 +85,8 @@ export function MonitorView({
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [taskExpanded, setTaskExpanded] = useState(false);
   const [fileView, setFileView] = useState<RunFileResponse | null>(null);
+  const [gateSource, setGateSource] = useState<{ kind: 'file' | 'timeline'; id: string } | null>(null);
+  const gateSourceRef = useRef<HTMLDivElement>(null);
   const [decision, setDecision] = useState<{ action: DecisionAction; label: string } | null>(null);
   const [handoff, setHandoff] = useState(false);
 
@@ -94,11 +96,20 @@ export function MonitorView({
     }
   }, [logContent, logError, followTail, selectedLogFile]);
 
+  useEffect(() => {
+    const target = gateSourceRef.current;
+    if (gateSource && target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }, [gateSource]);
+
   // A new run starts collapsed with no file open; a refresh of the same run keeps the view.
   useEffect(() => {
     setTimelineExpanded(false);
     setTaskExpanded(false);
     setFileView(null);
+    setGateSource(null);
     setDecision(null);
     setHandoff(false);
   }, [selectedRunId]);
@@ -113,12 +124,19 @@ export function MonitorView({
   const openArtifact = async (name: string, type: string) => {
     if (!runDetail) return;
     if (type === 'log') { onSelectLogFile(name); return; }
-    setFileView({ name, content: 'Loading…', truncated: false });
+    const loadingFile = { name, content: 'Loading…', truncated: false };
+    setFileView(loadingFile);
     try {
-      setFileView(await apiFetchJson<RunFileResponse>(`/api/runs/${runDetail.id}/file/${encodeURIComponent(name)}`));
+      const file = await apiFetchJson<RunFileResponse>(`/api/runs/${runDetail.id}/file/${encodeURIComponent(name)}`);
+      setFileView((current) => current === loadingFile ? file : current);
     } catch {
-      setFileView({ name, content: '(failed to load file)', truncated: false });
+      setFileView((current) => current === loadingFile ? { name, content: '(failed to load file)', truncated: false } : current);
     }
+  };
+
+  const openGateArtifact = (name: string) => {
+    setGateSource({ kind: 'file', id: name });
+    void openArtifact(name, 'yaml');
   };
 
   const healthHeadline =
@@ -158,6 +176,21 @@ export function MonitorView({
   const timeline = runDetail ? timelineView(runDetail.timeline, timelineExpanded) : null;
   const preview = runDetail ? timelinePreview(runDetail.timeline) : null;
   const logArtifacts = runDetail?.artifacts.filter((a) => a.type === 'log') ?? [];
+  const gateHistory = runDetail?.gates ? chronological(runDetail.timeline).reverse() : [];
+  const hasYamlArtifact = (name: string) => runDetail?.artifacts.some((a) => a.name === name && a.type === 'yaml');
+  const sourceForGate = (name: string) => {
+    const prefix = `gate ${name}:`;
+    const event = gateHistory.find((entry) => entry.action.trim().replace(/^['"]/, '').startsWith(prefix));
+    if (event) return {
+      label: 'View in Timeline',
+      open: () => {
+        setTimelineExpanded(true);
+        setGateSource({ kind: 'timeline', id: event.id });
+      },
+    };
+    return hasYamlArtifact('status.yaml') ? { label: 'Open status.yaml', open: () => openGateArtifact('status.yaml') } : null;
+  };
+  const focusFile = gateSource?.kind === 'file' && gateSource.id === fileView?.name;
 
   return (
     <div>
@@ -347,10 +380,11 @@ export function MonitorView({
             <div className="monitor-detail-grid">
               <div className="monitor-primary-column">
                 {fileView && (
-                  <div className="card monitor-section-card">
+                  <div className={`card monitor-section-card${focusFile ? ' monitor-source-target' : ''}`}
+                    tabIndex={focusFile ? -1 : undefined} ref={focusFile ? gateSourceRef : undefined}>
                     <div className="panel-heading">
                       <span>File · {fileView.name}</span>
-                      <button type="button" className="monitor-icon-button" aria-label="Close file" onClick={() => setFileView(null)}>
+                      <button type="button" className="monitor-icon-button" aria-label="Close file" onClick={() => { setFileView(null); setGateSource(null); }}>
                         <X size={14} />
                       </button>
                     </div>
@@ -378,8 +412,12 @@ export function MonitorView({
                             </button>
                           );
                         }
-                        const event = entry.event; const tag = metadataTag(event.action); return (
-                        <div key={event.id} className={`timeline-item ${tag ? 'timeline-meta' : ''}`}>
+                        const event = entry.event;
+                        const tag = metadataTag(event.action);
+                        const focusEvent = gateSource?.kind === 'timeline' && gateSource.id === event.id;
+                        return (
+                        <div key={event.id} className={`timeline-item ${tag ? 'timeline-meta' : ''}${focusEvent ? ' monitor-source-target' : ''}`}
+                          tabIndex={focusEvent ? -1 : undefined} ref={focusEvent ? gateSourceRef : undefined}>
                           <div className="timeline-dot"></div>
                           <div style={{ fontWeight: 600, fontSize: '14px' }}>
                             <span>{agentGlyph(event.agent)} </span>
@@ -462,8 +500,8 @@ export function MonitorView({
                 {runDetail.gates && (
                   <GatesCard
                     view={runDetail.gates}
-                    onOpenEvidence={runDetail.artifacts.some((a) => a.name === 'evidence.yaml' && a.type === 'yaml')
-                      ? () => openArtifact('evidence.yaml', 'yaml') : undefined}
+                    onOpenEvidence={hasYamlArtifact('evidence.yaml') ? () => openGateArtifact('evidence.yaml') : undefined}
+                    sourceForGate={sourceForGate}
                   />
                 )}
 

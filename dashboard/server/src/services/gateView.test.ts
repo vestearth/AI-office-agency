@@ -87,6 +87,33 @@ test('load runs the real script and returns the CLI text per gate', async () => 
   assert.equal(view.gates[0].detail, 'can pass now');
 });
 
+test('gate evidence preview reads a deploy record and the requirement of a pending gate', async () => {
+  const at = '2026-12-02T01:00:00Z';
+  const dir = await taskDir({
+    task_id: 'TASK-001', phase: 'assigned',
+    completion_gates: {
+      deploy_production: {
+        status: 'pass', actor: 'devops', reason: 'Image and release tip verified.', updated_at: at,
+        ran: { by: 'claude', ref: 'release tip' }, evidence_refs: ['ev-003'],
+      },
+      production_acceptance: {
+        status: 'pending', actor: 'pm', reason: 'The carried changes are observed working in production.',
+        updated_at: at, after: ['deploy_production'], requires_record: true,
+      },
+    },
+  });
+  const view = await new GateViewService(SCRIPT).load(dir);
+  const [deployed, pending] = view.gates;
+  assert.deepEqual(deployed.record, {
+    actor: 'devops', reason: 'Image and release tip verified.', evidenceRefs: ['ev-003'],
+  });
+  assert.equal(pending.pendingReason, 'The carried changes are observed working in production.');
+  assert.equal(pending.record, undefined);
+  assert.equal(pending.detail, 'can pass now (needs --ran-by and --ran-ref/--ran-url)');
+  const ladder = ladderTask({ id: 'TASK-001', title: 'Release', status: 'running', runPath: dir }, view);
+  assert.equal(ladder.rungs.deploy_production.record, undefined, 'Readiness keeps its acceptance-specific disclosure');
+});
+
 test('acceptance keeps its recorded basis and the applied closure approver separate through Readiness', async () => {
   const at = '2026-11-27T21:08:14Z';
   const reason = 'Not run as a staging QA pass. The copy is already on production: deployed image and served assets.';

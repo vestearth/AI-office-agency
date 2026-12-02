@@ -150,7 +150,7 @@ export type ActionKind =
  * Issue #28 Phase 2F: one completion gate as CompletionGuard.gate_view derives it
  * (scripts/gate-view-json.rb). The dashboard renders it; it never re-derives it.
  */
-/** Recorded acceptance context for display; it does not decide gate resolution. */
+/** Basis recorded with a pass or na gate, for display. */
 export interface GateEvidenceRecord {
   actor: string;
   reason: string;
@@ -178,6 +178,8 @@ export interface GateEntry {
   unresolvedReason: string | null;
   /** The CLI text after "name: status — "; "" when the CLI adds nothing. */
   detail: string;
+  /** Requirement recorded while the gate is pending. */
+  pendingReason?: string;
   record?: GateEvidenceRecord;
 }
 

@@ -92,6 +92,7 @@ function parseGateEntry(value: unknown, i: number): GateEntry {
     passable: bool(gate.passable, field('passable')),
     unresolvedReason: strOrNull(gate.unresolved_reason, field('unresolved_reason')),
     detail: str(gate.detail, field('detail')),
+    ...(gate.pending_reason !== undefined && { pendingReason: str(gate.pending_reason, field('pending_reason')) }),
     ...(basis && { record: {
       actor: str(basis.actor, field('record.actor')),
       reason: str(basis.reason, field('record.reason')),

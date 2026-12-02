@@ -42,7 +42,11 @@ export function GateEvidenceDetails({
 }
 
 /** Read-only completion gates in Monitor. Grants are recorded from Action Center. */
-export function GatesCard({ view, onOpenEvidence }: { view: GateView; onOpenEvidence?: () => void }) {
+export function GatesCard({ view, onOpenEvidence, sourceForGate }: {
+  view: GateView;
+  onOpenEvidence?: () => void;
+  sourceForGate?: (name: string) => { label: string; open: () => void } | null;
+}) {
   return (
     <div className="card monitor-section-card gates-card">
       <div className="panel-heading">
@@ -67,18 +71,32 @@ export function GatesCard({ view, onOpenEvidence }: { view: GateView; onOpenEvid
             {view.gates.map((gate) => {
               const color = TONE_COLOR[gateTone(gate)];
               const runUrl = safeRunUrl(gate.ran?.url);
+              const hasEvidenceLedger = Boolean(onOpenEvidence && gate.record?.evidenceRefs.length);
+              const source = hasEvidenceLedger ? null : sourceForGate?.(gate.name);
               return (
                 <li key={gate.name} className="gate-item">
                   <div className="gate-row">
                     <span className="gate-name">{gate.name}</span>
                     <span className="gate-pill" style={{ color, borderColor: color }}>{gate.status}</span>
                   </div>
-                  {gate.detail && (!gate.record || !gate.resolved) && <div className="gate-detail">{gate.detail}</div>}
+                  {gate.status === 'pending' ? (
+                    <>
+                      <div className="gate-detail">
+                        {gate.passable && <strong>Next: </strong>}
+                        {gate.detail || 'Awaiting a recorded result.'}
+                      </div>
+                      {gate.pendingReason && <div className="gate-detail"><strong>Gate requirement:</strong> {gate.pendingReason}</div>}
+                    </>
+                  ) : gate.detail && (!gate.record || !gate.resolved) && <div className="gate-detail">{gate.detail}</div>}
                   {gate.grantValidUntil && <div className="gate-detail">grant valid until {new Date(gate.grantValidUntil).toLocaleString()}</div>}
                   {gate.record ? <GateEvidenceDetails record={gate.record} ran={gate.ran} onOpenEvidence={onOpenEvidence} /> : runUrl && (
                     <a className="gate-run-link" href={runUrl} target="_blank" rel="noopener noreferrer">
                       <ExternalLink size={11} /> open run
                     </a>
+                  )}
+                  {source && (
+                    <button type="button" className="gate-run-link gate-evidence-button gate-source-button"
+                      aria-label={`${source.label} for ${gate.name}`} onClick={source.open}>{source.label}</button>
                   )}
                 </li>
               );

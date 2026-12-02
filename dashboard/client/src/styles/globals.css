@@ -1475,6 +1475,9 @@ body {
   padding: 0;
 }
 
+.gate-source-button { margin-left: 0; }
+.monitor-source-target:focus { outline: 2px solid var(--accent-color); outline-offset: 2px; opacity: 1; }
+
 .monitor-error-card {
   border: 1px solid var(--status-error);
 }
