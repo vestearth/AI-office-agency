@@ -103,3 +103,11 @@ On 2026-12-03 ICT, Earth relayed that the customer retried the same Krungthai
 Christmas-themed slip on production and received a QR payload with
 `status: ok`. The customer's retry confirms acceptance for the reported
 sample. The original QR payload is excluded from this record.
+
+## VerifySlip knowledge base
+
+- [Themed Slip QR Decode — Troubleshooting](https://github.com/vestearth/knowledge-base/blob/42cc43e14df739408874334701cb7706a35da1a8/Knowledge%20Base/10%20Projects/VerifySlip/Themed%20Slip%20QR%20Decode%20%E2%80%94%20Troubleshooting.md)
+  documents the client diagnosis, backend fallback, and synthetic regression.
+- [Vault check run 46960332625](https://github.com/vestearth/knowledge-base/actions/runs/46960332625)
+  passed after commit [`42cc43e`](https://github.com/vestearth/knowledge-base/commit/42cc43e14df739408874334701cb7706a35da1a8)
+  set `verified_at` to `2026-12-02` UTC on `main`.
