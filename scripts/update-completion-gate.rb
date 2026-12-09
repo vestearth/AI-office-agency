@@ -60,7 +60,7 @@ def usage!(message = nil)
   warn message if message
   warn "Usage: update-completion-gate.rb <TASK_ID> <declare|pass|na|depend|require-record> <GATE> --actor <A> [--reason <R>] " \
        "[--evidence ev-001,ev-002] [--requires-authorization <action>] [--authorization authz-001,authz-002] " \
-       "[--after G1,G2] [--requires-record] [--ran-by B --ran-ref R --ran-url https://...]"
+       "[--defect-class CLASS (pass independent_review only)] [--after G1,G2] [--requires-record] [--ran-by B --ran-ref R --ran-url https://...]"
   exit 2
 end
 
@@ -88,6 +88,9 @@ until args.empty?
   # would otherwise swallow it and silently drop the requirement.
   usage!("flag #{flag} needs a value, not --requires-record") if value == "--requires-record"
   case flag
+  when "--defect-class"
+    usage!("duplicate --defect-class") if opts.key?(:defect_class)
+    opts[:defect_class] = value
   when "--actor" then opts[:actor] = value.strip
   when "--reason" then opts[:reason] = value.strip
   when "--evidence" then opts[:evidence] = value.split(",").map(&:strip).reject(&:empty?)
@@ -100,6 +103,13 @@ until args.empty?
     opts[key] = value.strip
   else usage!("unknown flag #{flag}")
   end
+end
+
+if opts.key?(:defect_class)
+  usage!("--defect-class requires pass independent_review") unless action == "pass" && gate_name == "independent_review"
+  schema = YAML.safe_load(File.read(File.join(OFFICE_DIR, "schemas/reviewer-output.schema.yaml")))
+  classes = schema.fetch("properties").fetch("defect_class").fetch("enum")
+  usage!("unknown defect class: #{opts[:defect_class]}") unless classes.include?(opts[:defect_class])
 end
 
 usage!("--actor is required") if opts[:actor].to_s.empty?
@@ -307,6 +317,7 @@ else
   )
   history_row = CompletionGuard.gate_history_row(gate_name, old_status, new_status,
                                                  actor: opts[:actor], reason: opts[:reason], at: now)
+  history_row["defect_class"] = opts[:defect_class] if opts.key?(:defect_class)
   event_details = CompletionGuard.gate_transition_details(gate_name, old_status, new_status, opts[:actor])
   summary = "gate #{gate_name}: #{old_status} -> #{new_status}"
 end

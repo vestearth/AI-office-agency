@@ -74,7 +74,8 @@ the fixture before and after a run). It reports:
 - **Rework**: per project prefix, how many runs ever moved *into*
   `debugging`, and how many such entries there were. `in_review -> in_review`
   rows are mostly progress notes, so they are never counted.
-- **Defect classes**: tasks per class, from debugger and reviewer outputs.
+- **Defect classes**: tasks per class, from debugger and reviewer outputs or
+  classified independent-review history. A task counts once per class.
   Unknown values and unclassified outputs are listed separately.
 - **Recurring**: classes seen in 2 or more distinct tasks. These are
   candidates for a human-reviewed proposal, never a rule.
@@ -89,6 +90,20 @@ Baseline on 2026-10-19 (570 runs, 533 done):
 - Repositories: Missions appears in 11 of the 25 diagnoses.
 - Defect classes: none yet (all 25 diagnoses predate the field).
 
+### Slice 0B opt-in pilot
+
+When recording a passing `independent_review` gate under this pilot, the
+conductor can add `--defect-class CLASS` to the existing gate command for
+a confirmed product-code defect found during review, even when it was
+fixed before the gate passed. The class is written on that history row.
+Omit the flag if no class was recorded; omission does not mean no defect.
+Earlier records are not backfilled, and other gates and verdicts are outside
+this pilot. The report remains read-only and does not trigger work.
+
+This covers only the class half of step 0 below. There is no no-defect or
+unknown disposition yet, so a passing gate without a class cannot be read as
+either one.
+
 ## Status (2026-11-27)
 
 #58 was closed without building steps 1–3
@@ -99,7 +114,9 @@ Baseline on 2026-10-19 (570 runs, 533 done):
   2026-10-17 almost no work produces them. Reviewer subagents post their
   verdict on the PR, and conductor work closes through `decision.yaml` and
   `reconcile-decision.rb`, which carry no class. A zero in the report means
-  nothing was recorded, not that nothing went wrong.
+  nothing was recorded, not that nothing went wrong. (Since the
+  [Slice 0B pilot](#slice-0b-opt-in-pilot), a class can also come from a
+  passing `independent_review` gate row; it is still opt-in.)
 - **Agent-behaviour learning runs in ai-skills.** On-request reviews of
   session transcripts and Multica runs, kept as dated knowledge-base notes,
   find recurring operator corrections. Fixes land as reviewed ai-skills PRs

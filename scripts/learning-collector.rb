@@ -7,7 +7,8 @@
 #   - a history row that moves INTO `debugging` (`… -> debugging`). A row like
 #     `in_review -> in_review` is mostly a progress note and is never counted,
 #     and neither is `debugging -> debugging`, which is already in debugging;
-#   - `defect_class` on debugger (diagnosis.defect_class) and reviewer outputs;
+#   - `defect_class` on debugger (diagnosis.defect_class) and reviewer outputs,
+#     and on a passing `independent_review` gate history row (Slice 0B);
 #   - debugger `affected_files` paths, by repository (first path segment);
 #   - knowledge closeout coverage of `done` runs (a closeout record naming the
 #     task, or runs/<task>/knowledge-capture-output.yaml).
@@ -115,6 +116,14 @@ Dir.children(RUNS_DIR).sort.each do |id|
     else
       unknown[value.to_s] << id
     end
+  end
+
+  Array(status["history"]).each do |entry|
+    next unless entry.is_a?(Hash) && entry.key?("defect_class")
+    next unless entry["phase"].to_s.match?(/\Agate independent_review: (?:pending|na|pass) -> pass\z/)
+
+    value = entry["defect_class"]
+    record_class.call(value, nil) unless value.to_s.empty?
   end
 
   if (debugger = load(File.join(dir, "debugger-output.yaml")))
