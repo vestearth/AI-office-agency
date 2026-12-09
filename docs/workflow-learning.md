@@ -74,7 +74,8 @@ the fixture before and after a run). It reports:
 - **Rework**: per project prefix, how many runs ever moved *into*
   `debugging`, and how many such entries there were. `in_review -> in_review`
   rows are mostly progress notes, so they are never counted.
-- **Defect classes**: tasks per class, from debugger and reviewer outputs.
+- **Defect classes**: tasks per class, from debugger and reviewer outputs or
+  classified independent-review history. A task counts once per class.
   Unknown values and unclassified outputs are listed separately.
 - **Recurring**: classes seen in 2 or more distinct tasks. These are
   candidates for a human-reviewed proposal, never a rule.
@@ -88,6 +89,16 @@ Baseline on 2026-10-19 (570 runs, 533 done):
   112 legacy runs (16%) did.
 - Repositories: Missions appears in 11 of the 25 diagnoses.
 - Defect classes: none yet (all 25 diagnoses predate the field).
+
+### Slice 0B opt-in pilot
+
+When recording a passing `independent_review` gate under this pilot, the
+conductor can add `--defect-class CLASS` to the existing gate command for
+a confirmed product-code defect found during review, even when it was
+fixed before the gate passed. The class is written on that history row.
+Omit the flag if no class was recorded; omission does not mean no defect.
+Earlier records are not backfilled, and other gates and verdicts are outside
+this pilot. The report remains read-only and does not trigger work.
 
 ## Status (2026-11-27)
 

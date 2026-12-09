@@ -117,6 +117,14 @@ Dir.children(RUNS_DIR).sort.each do |id|
     end
   end
 
+  Array(status["history"]).each do |entry|
+    next unless entry.is_a?(Hash) && entry.key?("defect_class")
+    next unless entry["phase"].to_s.match?(/\Agate independent_review: (?:pending|na|pass) -> pass\z/)
+
+    value = entry["defect_class"]
+    record_class.call(value, nil) unless value.to_s.empty?
+  end
+
   if (debugger = load(File.join(dir, "debugger-output.yaml")))
     diagnosis = debugger["diagnosis"].is_a?(Hash) ? debugger["diagnosis"] : {}
     record_class.call(diagnosis["defect_class"], "debugger")

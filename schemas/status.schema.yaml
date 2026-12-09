@@ -454,6 +454,8 @@ properties:
         phase:
           type: string
           description: Human-readable transition string such as `pending -> review`.
+        defect_class:
+          $ref: "reviewer-output.schema.yaml#/properties/defect_class"
         agent:
           type: string
           enum:
