@@ -100,6 +100,10 @@ Omit the flag if no class was recorded; omission does not mean no defect.
 Earlier records are not backfilled, and other gates and verdicts are outside
 this pilot. The report remains read-only and does not trigger work.
 
+This covers only the class half of step 0 below. There is no no-defect or
+unknown disposition yet, so a passing gate without a class cannot be read as
+either one.
+
 ## Status (2026-11-27)
 
 #58 was closed without building steps 1–3
@@ -110,7 +114,9 @@ this pilot. The report remains read-only and does not trigger work.
   2026-10-17 almost no work produces them. Reviewer subagents post their
   verdict on the PR, and conductor work closes through `decision.yaml` and
   `reconcile-decision.rb`, which carry no class. A zero in the report means
-  nothing was recorded, not that nothing went wrong.
+  nothing was recorded, not that nothing went wrong. (Since the
+  [Slice 0B pilot](#slice-0b-opt-in-pilot), a class can also come from a
+  passing `independent_review` gate row; it is still opt-in.)
 - **Agent-behaviour learning runs in ai-skills.** On-request reviews of
   session transcripts and Multica runs, kept as dated knowledge-base notes,
   find recurring operator corrections. Fixes land as reviewed ai-skills PRs

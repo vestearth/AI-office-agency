@@ -107,7 +107,7 @@ end
 
 if opts.key?(:defect_class)
   usage!("--defect-class requires pass independent_review") unless action == "pass" && gate_name == "independent_review"
-  schema = YAML.safe_load_file(File.join(OFFICE_DIR, "schemas/reviewer-output.schema.yaml"))
+  schema = YAML.safe_load(File.read(File.join(OFFICE_DIR, "schemas/reviewer-output.schema.yaml")))
   classes = schema.fetch("properties").fetch("defect_class").fetch("enum")
   usage!("unknown defect class: #{opts[:defect_class]}") unless classes.include?(opts[:defect_class])
 end

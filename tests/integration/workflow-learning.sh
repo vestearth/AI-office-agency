@@ -127,7 +127,11 @@ for id in TASK-VS-901 TASK-VS-902 TASK-VS-903; do
 done
 review() { gate "$1" pass independent_review --actor reviewer --reason "$2" "${@:3}"; }
 cp "$RUNS/TASK-VS-901/status.yaml" "$TMP_DIR/before.yaml"
-if review TASK-VS-901 "time source" --defect-class unknown; then fail "unknown class accepted"; fi
+# Refused as a usage error (exit 2) with its own message: a crash also exits
+# non-zero and must not pass for a refusal.
+rc=0; review TASK-VS-901 "time source" --defect-class unknown >"$TMP_DIR/gate.log" 2>&1 || rc=$?
+assert_eq "$rc" "2" "an unknown class is a usage error"
+grep -qF "unknown defect class: unknown" "$TMP_DIR/gate.log" || fail "unknown class refused for another reason: $(cat "$TMP_DIR/gate.log")"
 cmp "$TMP_DIR/before.yaml" "$RUNS/TASK-VS-901/status.yaml"
 if gate TASK-VS-901 pass another_gate --actor reviewer --reason test --defect-class logic_error >"$TMP_DIR/gate.log" 2>&1; then
   fail "classifier accepted a non-review gate"
@@ -147,15 +151,15 @@ assert_eq "$(j defect_classes logic_error count)" 2 "duplicate sources counted o
 ruby -ryaml -e '
   dst, src = ARGV
   opts = { permitted_classes: [Date, Time] }
-  data = YAML.safe_load_file(dst, **opts)
-  row = YAML.safe_load_file(src, **opts).fetch("history").last
+  data = YAML.safe_load(File.read(dst), **opts)
+  row = YAML.safe_load(File.read(src), **opts).fetch("history").last
   abort "classification missing in gate history" unless row["defect_class"] == "logic_error"
   data.fetch("history") << row
   File.write(dst, YAML.dump(data))
 ' -rdate "$V/status.yaml" "$RUNS/TASK-VS-901/status.yaml"
-ruby -ryaml -e 'd = YAML.safe_load_file(ARGV[0]); d.delete("defect_class"); File.write(ARGV[0], YAML.dump(d))' "$V/reviewer-output.yaml"
+ruby -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0])); d.delete("defect_class"); File.write(ARGV[0], YAML.dump(d))' "$V/reviewer-output.yaml"
 ruby "$VALIDATOR" "$V" >"$TMP_DIR/v.log" 2>&1 || fail "writer output must validate: $(cat "$TMP_DIR/v.log")"
-ruby -rdate -ryaml -e 'd = YAML.safe_load_file(ARGV[0], permitted_classes: [Date, Time]); d["history"].last["phase"] = "assigned -> done"; File.write(ARGV[0], YAML.dump(d))' "$V/status.yaml"
+ruby -rdate -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]); d["history"].last["phase"] = "assigned -> done"; File.write(ARGV[0], YAML.dump(d))' "$V/status.yaml"
 if ruby "$VALIDATOR" "$V" >"$TMP_DIR/v.log" 2>&1; then fail "classification on a non-review history row validated"; fi
 grep -qF "requires a passing independent_review transition" "$TMP_DIR/v.log"
 
