@@ -95,7 +95,8 @@ Baseline on 2026-10-19 (570 runs, 533 done):
 When recording a passing `independent_review` gate under this pilot, the
 conductor can add `--defect-class CLASS` to the existing gate command for
 a confirmed product-code defect found during review, even when it was
-fixed before the gate passed. The class is written on that history row.
+fixed before the gate passed. The class is written on that history row and
+as `defect_class=CLASS` in the `completion_gate_updated` event in `meta.yaml`.
 Omit the flag if no class was recorded; omission does not mean no defect.
 Earlier records are not backfilled, and other gates and verdicts are outside
 this pilot. The report remains read-only and does not trigger work.

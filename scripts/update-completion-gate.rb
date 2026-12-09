@@ -319,6 +319,7 @@ else
                                                  actor: opts[:actor], reason: opts[:reason], at: now)
   history_row["defect_class"] = opts[:defect_class] if opts.key?(:defect_class)
   event_details = CompletionGuard.gate_transition_details(gate_name, old_status, new_status, opts[:actor])
+  event_details += " defect_class=#{opts[:defect_class]}" if opts.key?(:defect_class)
   summary = "gate #{gate_name}: #{old_status} -> #{new_status}"
 end
 
