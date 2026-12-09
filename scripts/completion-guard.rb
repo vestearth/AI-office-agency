@@ -51,6 +51,10 @@ module CompletionGuard
   # Phase 2C: the keys of a gate's `ran` record and the shape of its url.
   RAN_KEYS = %w[by ref url].freeze
   RAN_URL_PATTERN = %r{\Ahttps://\S+\z}.freeze
+  # Slice 0B: the only history rows that may carry `defect_class`, a passing
+  # independent_review transition (the gate_history_row phase). validate-yaml.rb
+  # and learning-collector.rb both read it (docs/workflow-learning.md).
+  CLASSIFIED_REVIEW_PHASE = /\Agate independent_review: (?:pending|na|pass) -> pass\z/.freeze
   # Exit code a status writer uses when the guard refuses `done`. Distinct from
   # 3 (malformed output -> validation_failed) on purpose: a legitimate wait for
   # runtime acceptance is not a validation defect.

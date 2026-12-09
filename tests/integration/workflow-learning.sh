@@ -142,8 +142,16 @@ review TASK-VS-901 "corrected time source" --defect-class logic_error
 review TASK-VS-902 "corrected receipt selection" --defect-class logic_error
 review TASK-VS-903 "review complete"
 if grep -q 'defect_class:' "$RUNS/TASK-VS-903/status.yaml"; then fail "opt-out wrote a class"; fi
+# The meta.yaml event mirrors the class; an opt-out event names none.
+gate_event() { ruby -rdate -ryaml -e 'm = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]); print m["events"].select { |e| e["type"] == "completion_gate_updated" }.last["details"]' "$RUNS/$1/meta.yaml"; }
+assert_eq "$(gate_event TASK-VS-901)" "gate=independent_review pending->pass actor=reviewer defect_class=logic_error" "meta event records the class"
+assert_eq "$(gate_event TASK-VS-903)" "gate=independent_review pending->pass actor=reviewer" "an opt-out meta event names no class"
+# A class on any other row (here a review gate leaving pass) is not a review
+# classification: the collector skips it, as the validator rejects it.
+ruby -rdate -ryaml -e 'f = ARGV[0]; d = YAML.safe_load(File.read(f), permitted_classes: [Date, Time]); d["history"] << { "phase" => "gate independent_review: pass -> na", "agent" => "pm", "reason" => "x", "defect_class" => "regression" }; File.write(f, YAML.dump(d))' "$RUNS/TASK-VS-903/status.yaml"
 printf 'review_verdict: changes_requested\ndefect_class: logic_error\n' > "$RUNS/TASK-VS-901/reviewer-output.yaml"
 json="$(ruby "$COLLECTOR" --json)"
+assert_eq "$(j defect_classes regression)" "null" "a class off a passing review row is not counted"
 assert_eq "$(j defect_classes logic_error tasks)" '["TASK-VS-901","TASK-VS-902"]' "one count per distinct task"
 assert_eq "$(j defect_classes logic_error count)" 2 "duplicate sources counted once"
 

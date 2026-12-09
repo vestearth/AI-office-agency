@@ -759,7 +759,7 @@ def validate_status(data, label, errors, task_dir: nil)
         if entry.key?("defect_class")
           field = "#{label}.history[#{index}].defect_class"
           expect_enum(entry["defect_class"], DEFECT_CLASSES, field, errors)
-          unless entry["phase"].to_s.match?(/\Agate independent_review: (?:pending|na|pass) -> pass\z/)
+          unless entry["phase"].to_s.match?(CompletionGuard::CLASSIFIED_REVIEW_PHASE)
             errors << "#{field} requires a passing independent_review transition"
           end
         end

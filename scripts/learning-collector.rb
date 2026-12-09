@@ -24,6 +24,7 @@ require "date"
 require "json"
 require "optparse"
 require "yaml"
+require_relative "completion-guard"
 
 OFFICE_DIR = File.expand_path("..", __dir__)
 RUNS_DIR = ENV.fetch("AI_OFFICE_RUNS_DIR", File.join(OFFICE_DIR, "runs"))
@@ -120,7 +121,7 @@ Dir.children(RUNS_DIR).sort.each do |id|
 
   Array(status["history"]).each do |entry|
     next unless entry.is_a?(Hash) && entry.key?("defect_class")
-    next unless entry["phase"].to_s.match?(/\Agate independent_review: (?:pending|na|pass) -> pass\z/)
+    next unless entry["phase"].to_s.match?(CompletionGuard::CLASSIFIED_REVIEW_PHASE)
 
     value = entry["defect_class"]
     record_class.call(value, nil) unless value.to_s.empty?
