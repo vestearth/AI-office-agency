@@ -1268,7 +1268,15 @@ if File.exist?(status_path)
   history = Array(data["history"])
 end
 
-ordered_agents = history.reverse.map { |entry| entry.is_a?(Hash) ? entry["agent"].to_s : nil }.compact
+office = ENV["AI_DEV_OFFICE_HOME"]
+require File.join(office, "scripts/review-observations") if office && !office.empty?
+
+ordered_agents = history.reverse.map do |entry|
+  next unless entry.is_a?(Hash)
+  next if defined?(ReviewObservations) && ReviewObservations.observation_row?(entry)
+
+  entry["agent"].to_s
+end.compact
 preferred_agents.each do |agent|
   next unless ordered_agents.include?(agent)
 

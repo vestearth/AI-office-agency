@@ -306,7 +306,7 @@ export interface RunSummary {
   logPath?: string;
   errorReason?: string;
   /**
-   * Precedence: error_reason -> history[last].reason -> history[last].message -> "unknown"
+   * Precedence: error_reason -> latest non-observation history reason/message -> "unknown"
    */
   normalizedReason?: string;
 }

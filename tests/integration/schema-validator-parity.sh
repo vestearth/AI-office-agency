@@ -100,6 +100,8 @@ checks = [
    schema_enum("schemas/status.schema.yaml", "properties", "branches", "additionalProperties", "properties", "state", "enum")],
   ["status.history.operator", CompletionGuard::HISTORY_OPERATORS.sort,
    schema_enum("schemas/status.schema.yaml", "properties", "history", "items", "properties", "operator", "enum")],
+  ["status.history.review_observations.disposition", ReviewObservations::DISPOSITIONS.sort,
+   schema_enum("schemas/status.schema.yaml", "properties", "history", "items", "properties", "review_observations", "items", "properties", "disposition", "enum")],
   ["status.branches.updatable phases", BranchProjection::UPDATABLE_PHASES.sort,
    named(src, "PHASES") - %w[done aborted]],
   ["meta.failure_classification", FailureRecovery::CLASSES.sort,

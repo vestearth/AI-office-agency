@@ -771,6 +771,7 @@ def validate_status(data, label, errors, task_dir: nil)
         errors << "#{label}.history[#{index}] must be a map"
       end
     end
+    errors.concat(ReviewObservations.history_errors(data["history"], "#{label}.history", task_dir: task_dir)) if data["history"].is_a?(Array)
   end
 
   if data.key?("handoff")
