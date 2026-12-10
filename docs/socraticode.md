@@ -92,30 +92,38 @@ Wrapper routing (remote first, local fallback):
 
 Additional env: `SOCRATICODE_LOCAL_PROJECT`, `SOCRATICODE_GRAPH_ROOT`.
 
-### Index freshness (checked 2026-10-19, server v1.16.1)
+### Index freshness (rechecked 2026-12-10)
 
 The local index is **one project for the whole workspace root**: collection
-`codebase_llm`, an explicit project id, about 8.3k files. That root is not a
-Git repository. This decides which upstream freshness options apply:
+`codebase_llm`, with an explicit project id. The root can contain several
+repositories or separate checkouts of the same repository. It is not itself
+a Git repository.
 
 | Option | Applies here? | Why |
 |---|---|---|
-| `SOCRATICODE_WATCHER=auto` (native file watcher) | **No**, deliberately off | Per-file debounce fans a bulk change into one embedding run per file. It pinned Docker Ollama at ~1000% CPU (2026-08-14) and starved the interactive server (2026-07-30). The proxy sets `manual`. |
-| `SOCRATICODE_WATCHER=git` | **No** | `readGitState` throws "Git refresh unavailable: this project is not a Git working tree" for the root, so it would never refresh. |
-| `SOCRATICODE_BRANCH_AWARE=true` | **No** | Ignored when a project id is set. At the root there is also no branch to detect. |
-| `scripts/socraticode-local-watch.mjs` (LaunchAgent `co.sparqlab.socraticode-local-watch`) | **Yes**, this is the freshness mechanism | Polls `codebase_update` every 300 s (`SOCRATICODE_UPDATE_INTERVAL_MS`), one run at a time. The index is at most one interval behind. |
+| `SOCRATICODE_WATCHER=auto` (native file watcher) | **No**, deliberately off | Per-file updates during bulk edits previously saturated Docker Ollama and starved interactive queries. The proxy sets `manual`. |
+| `SOCRATICODE_WATCHER=git` | **No** | The indexed workspace root is not a Git working tree. |
+| `SOCRATICODE_BRANCH_AWARE=true` | **No** | The proxy uses an explicit project id, and the workspace root has no branch. |
+| `scripts/socraticode-local-watch.mjs` (LaunchAgent `co.sparqlab.socraticode-local-watch`) | **Yes** | `codebase_update` has a default polling interval of **300 seconds**. The workstation was verified with `SOCRATICODE_UPDATE_INTERVAL_MS=1800000` (**1,800 seconds**) in the loaded LaunchAgent. The longer cadence limits local Ollama CPU load following the 2026-08-14 resource incident. |
+
+The interval schedules update attempts. An in-flight update can skip a tick,
+and an update can fail. Use **Last indexed** to see the last successful index
+update. Check the **code graph** timestamp separately when using graph results;
+a recent index timestamp does not establish a recent graph build.
 
 Before relying on a result:
 
-1. Edits from the last ~5 minutes may be missing. `codebase_status` /
-   `codebase_list_projects` show "Last indexed". Read the file for anything
-   just changed.
-2. Worktrees outside the root (for example under a session scratchpad) are not
-   indexed. Search hits always describe the root checkout's branch, not the
-   worktree's.
-3. The remote leg (`d:\llm`) is a different, stale checkout. Revalidate every
-   remote hit against the local file.
-4. Rule 1 still holds: the file is the truth; a search hit is a pointer.
+1. Confirm the backend, collection and indexed root. A remote-style path can
+   resolve to the local fallback. Verify remote-only access in the authorized
+   network environment when remote evidence is required.
+2. Check which checkout produced the hit. The indexed workspace contains
+   multiple checkouts of the Office repository, so a matching path can
+   come from a different checkout. Worktrees outside the indexed root are
+   outside its scope. A hit carries no per-hit Git SHA.
+3. From the intended checkout, confirm the repository root and revision
+   with `git rev-parse --show-toplevel HEAD`, then read the actual file or
+   use `git show <sha>:<path>` for a pinned revision. Use source, tests or
+   runtime evidence for any finding.
 
 ## Response shape (examples)
 
