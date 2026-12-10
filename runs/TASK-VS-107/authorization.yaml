@@ -1,0 +1,22 @@
+---
+task_id: TASK-VS-107
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: codex-chat
+  reason: Earth explicitly requested staging promotion and staging behavior verification
+    on 2026-12-08
+  at: '2026-12-08T13:03:01Z'
+  action: deploy_staging
+  scope: slip-system and agent-slip-api staging for TASK-VS-107 only
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: codex-chat
+  reason: Earth explicitly requested production promotion, same floors as staging,
+    and post-deploy rollout and service attribution checks on 2026-12-09
+  at: '2026-12-08T18:31:01Z'
+  action: deploy_production
+  scope: slip-system and agent-slip-api production; TASK-VS-107 only; copy staging
+    floors and headroom

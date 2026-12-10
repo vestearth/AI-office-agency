@@ -1,0 +1,40 @@
+task_id: TASK-VS-106
+capture_type: project_note
+target_repo: knowledge-base
+target_note: Knowledge Base/10 Projects/VerifySlip/Admin Scoped Verification Count Indexes — 2026-10-15.md
+summary: A from-only admin count can use all covered rollup hours at or after its first complete hour and read raw rows only before that split.
+sources:
+  - slip-api/internal/repositories/verification_admin_counts.go
+  - slip-api/internal/repositories/verification_summary_test.go
+  - ai-dev-office/runs/TASK-VS-106/evidence.yaml
+recommended_action: update_note
+requires_human_review: true
+provenance:
+  freshness: current
+  verified_at: "2026-12-03"
+  task_id: TASK-VS-106
+  evidence_refs: [ev-002, ev-003, ev-004, ev-005]
+  repo_origin: SparqLab/slip-api
+  repo_sha: 6cceca9f39df71d7d0b4c4cf1a391db72f4df93d
+  confidence: high
+note_patch: |
+  ## TASK-VS-106 — reuse the rollup with a start date and no end
+
+  On December 2, 2026 at 21:45 ICT, production returned 500 on GET
+  /v1/admin/verifications after CountAll reached 10 seconds. The trace
+  recorded from only and no_closed_days. The repository used a raw scan
+  because its rollup path required both bounds.
+
+  The proposed implementation starts its open-ended rollup range at the later
+  of covered_from and the first complete hour. The raw range covers the
+  starting partial hour and earlier uncovered rows. Both reads use one
+  statement, and the rollup includes the current hour and any future rows
+  allowed by the filter. Counts without a start date still use the raw path.
+  The PostgreSQL regression failed before the change and passed afterward.
+  Production performance of the patch has yet to be measured.
+
+  Related: [[10 Projects/VerifySlip/Merchant Usage Hourly Rollup — 2026-10-26|Merchant Usage Hourly Rollup]]
+
+  Sources:
+  - slip-api/internal/repositories/verification_admin_counts.go
+  - ai-dev-office/runs/TASK-VS-106/evidence.yaml (ev-002 through ev-005)
