@@ -23,8 +23,9 @@
 #   3. Has this task logged max_no_progress_actions meta events since its last
 #      evidence.yaml append (or since the task started, if it has none)?
 #                                                  -> no_new_evidence
-#   4. Did the last six status.yaml history entries alternate between the same
-#      two roles with the evidence count unchanged across the whole window?
+#   4. Did the last six status.yaml history entries, ignoring review-observation
+#      rows, alternate between the same two roles with the evidence count
+#      unchanged across the whole window?
 #                                                  -> role_ping_pong
 #
 # Signals this issue's brief named and this file deliberately does NOT
@@ -82,6 +83,7 @@ require "yaml"
 require "date"
 
 require_relative "resolve-office-config"
+require_relative "review-observations"
 
 module ExecutionBudget
   OFFICE_DIR = File.expand_path("..", __dir__)
@@ -301,7 +303,7 @@ module ExecutionBudget
   # ── Signal 4: the same two roles handing off back and forth, no evidence
   #    growth across the window (proxy for edit -> revert -> edit) ──────────
   def role_ping_pong_signal(task_dir)
-    history = status_history(task_dir).last(PING_PONG_WINDOW)
+    history = status_history(task_dir).reject { |row| ReviewObservations.observation_row?(row) }.last(PING_PONG_WINDOW)
     return nil if history.size < PING_PONG_WINDOW
 
     roles = history.map { |h| h["agent"].to_s }

@@ -71,16 +71,37 @@ export function rowOperator(entry: unknown): TimelineActor | undefined {
   return c.kind === 'operator' ? c.name : undefined;
 }
 
+export const OBSERVATION_PHASE = 'review_observations_recorded';
+
+// SPAR-98 Step 0D. Metadata rows record a verdict; they are not who is conducting
+// and they are not a failure reason. Matches ReviewObservations.observation_row?.
+export function isObservationRow(entry: unknown): boolean {
+  return asObject(entry).phase === OBSERVATION_PHASE;
+}
+
 // currentConductor (ADR-0003): the operator that drove the most recent history
 // transition, i.e. who is conducting. Derived only — never a status.yaml field —
 // and undefined when the run's history never recorded an operator.
 export function latestConductor(history: unknown): TimelineActor | undefined {
   if (!Array.isArray(history)) return undefined;
   for (let i = history.length - 1; i >= 0; i--) {
+    if (isObservationRow(history[i])) continue;
     const operator = rowOperator(history[i]);
     if (operator) return operator;
   }
   return undefined;
+}
+
+// Precedence: error_reason -> latest non-observation history reason/message -> "unknown".
+export function failureReasonFromStatus(statusData: { error_reason?: string; history?: unknown }): string {
+  if (statusData.error_reason) return statusData.error_reason;
+  const history = Array.isArray(statusData.history) ? statusData.history : [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (isObservationRow(history[i])) continue;
+    const row = asObject(history[i]);
+    return row.reason || row.message || 'unknown';
+  }
+  return 'unknown';
 }
 
 const RUN_STATUS_PRIORITY: Record<RunStatus, number> = {
@@ -544,14 +565,7 @@ export class RunScanner {
     const completedAt = statusData.completed_at || 
       (['completed', 'failed', 'cancelled'].includes(status) ? updatedAt : undefined);
 
-    // Precedence: error_reason -> history[last].reason -> history[last].message -> "unknown"
-    let rawReason = "unknown";
-    if (statusData.error_reason) {
-      rawReason = statusData.error_reason;
-    } else if (statusData.history && statusData.history.length > 0) {
-      const lastHistory = statusData.history[statusData.history.length - 1];
-      rawReason = lastHistory.reason || lastHistory.message || "unknown";
-    }
+    const rawReason = failureReasonFromStatus(statusData);
     const normalizedReason = normalizeFailureReason(rawReason);
 
     // Derived: who is conducting (latest operator in history). No status.yaml field.

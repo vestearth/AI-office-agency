@@ -35,6 +35,7 @@ require "yaml"
 require "date"
 require "time"
 require_relative "authorization-ledger"
+require_relative "review-observations"
 
 module CompletionGuard
   GATE_STATUSES = %w[pending pass na].freeze
@@ -192,6 +193,13 @@ module CompletionGuard
       "A pass/na gate must also carry actor, reason and updated_at. " \
       "A gate bound to an authorization also needs authorization_refs to valid grants in authorization.yaml. " \
       "A gate that requires a record also needs a ran record (--ran-by plus --ran-ref/--ran-url)."
+  end
+
+  # SPAR-98 Step 0D. Readers that derive workflow state from history skip these
+  # metadata rows. The recording actor is pm or orchestrator; the reviewer is
+  # the verdict_ref, not this row.
+  def observation_row?(entry)
+    ReviewObservations.observation_row?(entry)
   end
 
   # meta.yaml event `agent` must be a STATUS_ACTORS value. `actor` on a gate is

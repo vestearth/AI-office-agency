@@ -101,9 +101,49 @@ Omit the flag if no class was recorded; omission does not mean no defect.
 Earlier records are not backfilled, and other gates and verdicts are outside
 this pilot. The report remains read-only and does not trigger work.
 
-This covers only the class half of step 0 below. There is no no-defect or
-unknown disposition yet, so a passing gate without a class cannot be read as
-either one.
+This covers only the class half of step 0 below. The gate flag still has no
+no-defect or unknown disposition, so a passing gate without a class cannot be
+read as either one.
+
+### Step 0D review observations
+
+`record-review` on `scripts/update-completion-gate.rb` appends a metadata-only
+history row, `phase: review_observations_recorded`, with an optional
+`review_observations` list. The recording actor is `pm` or `orchestrator`.
+The reviewer is the typed `verdict_ref`, not that actor. One occurrence is
+repository + PR + full reviewed SHA + verdict event. Repository + PR alone
+does not collapse rounds. An identical later submission is a no-op. A
+conflicting payload for the same key fails the whole write. A correction
+uses a new event with `supersedes` pointing at the prior effective occurrence
+on the same PR; a later round never supersedes anything by itself.
+
+`defects_found`, `no_defect`, and `unknown` are explicit. `unknown` needs
+`unknown_reason`. An explicit `missing` disposition is rejected. A field that
+is absent is not a no-defect result. Missing reviews are counted only when an
+external PR inventory is joined, which this collector does not do.
+
+The collector stays read-only. It unions effective structured classes with
+the existing scalar and role-output classes, one count per task and class.
+It reports occurrence, disposition, and classified/distinct finding counts,
+plus a possible-overlap note when the same class appears under different
+finding ids across rounds of one PR. Those structured totals include only
+tasks whose observation rows all validated. If one row in a task is
+malformed, the collector drops every observation row of that task, names the
+task in `excluded_tasks`, and sets `invalid` to that task's observation-row
+count, including rows that were themselves valid. That number is not a count
+of malformed occurrences and not a review-coverage percentage. A legacy
+`defect_class` on the same task, and observations on a peer task, still
+count. `--since` still filters on `status.updated_at`. A gate pass or a
+merge authorization is not a verdict.
+
+At an external inventory join, roll a PR up in this order: `defects_found` if
+any effective occurrence confirms a finding (a later clean round does not
+erase it; an explicit supersession can); `no_defect` only when no effective
+finding remains and an in-scope clean verdict covers the merged head or an
+evidenced equivalent; `unknown` when some evidence exists and those two rules
+fail; `missing` when no eligible review evidence exists. Extra commits after
+the reviewed revision, without a mapping, block a clean rollup. A cross-PR
+backport mapping is an external join, not `supersedes`. No cohort is active.
 
 ## Status (2026-11-27)
 
@@ -117,7 +157,8 @@ either one.
   `reconcile-decision.rb`, which carry no class. A zero in the report means
   nothing was recorded, not that nothing went wrong. (Since the
   [Slice 0B pilot](#slice-0b-opt-in-pilot), a class can also come from a
-  passing `independent_review` gate row; it is still opt-in.)
+  passing `independent_review` gate row, or from an effective Step 0D
+  review observation; both are still opt-in.)
 - **Agent-behaviour learning runs in ai-skills.** On-request reviews of
   session transcripts and Multica runs, kept as dated knowledge-base notes,
   find recurring operator corrections. Fixes land as reviewed ai-skills PRs

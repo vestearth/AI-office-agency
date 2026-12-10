@@ -484,6 +484,78 @@ properties:
             - cursor
             - antigravity
             - copilot
+        review_observations:
+          type: array
+          minItems: 1
+          description: >-
+            SPAR-98 Step 0D. Optional structured product-code verdicts on a metadata-only
+            history row whose phase is review_observations_recorded. The row records
+            observations; it is not a gate pass, a merge authorization, or a workflow
+            transition. Missing reviews are not written here.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - repository
+              - pr
+              - reviewed_revision
+              - verdict_ref
+              - verdict_at
+              - scope
+              - disposition
+            properties:
+              repository:
+                type: string
+              pr:
+                type: integer
+                minimum: 1
+              reviewed_revision:
+                type: string
+                pattern: "^[0-9a-f]{40}$"
+              verdict_ref:
+                type: string
+              verdict_at:
+                type: string
+              scope:
+                type: string
+                minLength: 1
+              disposition:
+                type: string
+                enum:
+                  - defects_found
+                  - no_defect
+                  - unknown
+              unknown_reason:
+                type: string
+              findings:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - evidence_refs
+                  properties:
+                    id:
+                      type: string
+                    defect_class:
+                      $ref: "reviewer-output.schema.yaml#/properties/defect_class"
+                    evidence_refs:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: string
+              supersedes:
+                type: object
+                additionalProperties: false
+                required:
+                  - reviewed_revision
+                  - verdict_ref
+                properties:
+                  reviewed_revision:
+                    type: string
+                  verdict_ref:
+                    type: string
   pm_output:
     type: object
   dev_output:

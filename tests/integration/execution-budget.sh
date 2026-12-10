@@ -318,6 +318,22 @@ line="$(classify "$T4")"
 [[ "$line" == exhausted=true\ signal=role_ping_pong* ]] || fail "EB4: expected role_ping_pong, got: $line"
 ok "EB4: dev<->reviewer alternating 6 handoffs with no evidence growth -> role_ping_pong"
 
+# ── EB4c: a review-observation row inside the window must not hide ping-pong ─
+T4C="$WORK/EB4C"; mkdir -p "$T4C"
+ruby -ryaml -rdate -e '
+  data = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time])
+  data["history"] << {
+    "phase" => "review_observations_recorded",
+    "agent" => "pm",
+    "reason" => "Record product-code verdicts",
+    "at" => "2026-08-19T00:06:00Z"
+  }
+  File.write(ARGV[1], YAML.dump(data))
+' "$T4/status.yaml" "$T4C/status.yaml"
+line="$(classify "$T4C")"
+[[ "$line" == exhausted=true\ signal=role_ping_pong* ]] || fail "EB4c: observation row hid ping-pong, got: $line"
+ok "EB4c: a trailing review observation does not hide dev<->reviewer ping-pong"
+
 # ── EB4b: same alternation, but evidence DID grow in the window -> not flagged
 T4B="$WORK/EB4B"; mkdir -p "$T4B"
 cp "$T4/status.yaml" "$T4B/status.yaml"

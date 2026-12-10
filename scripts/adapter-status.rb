@@ -117,7 +117,11 @@ if !terminal && !current_agent.empty?
   end
 end
 
-recent_history = Array(status["history"]).select { |h| h.is_a?(Hash) }.last(5)
+# Narrative window only. Observation rows stay in status.yaml history; they
+# are metadata and must not push the latest workflow transition out of view.
+recent_history = Array(status["history"]).select { |h|
+  h.is_a?(Hash) && !CompletionGuard.observation_row?(h)
+}.last(5)
 
 result = {
   "task_id" => task_id,

@@ -9,6 +9,8 @@
 #     and neither is `debugging -> debugging`, which is already in debugging;
 #   - `defect_class` on debugger (diagnosis.defect_class) and reviewer outputs,
 #     and on a passing `independent_review` gate history row (Slice 0B);
+#   - effective classes from structured review_observations (SPAR-98 Step 0D),
+#     unioned per task with the scalar and role-output classes above;
 #   - debugger `affected_files` paths, by repository (first path segment);
 #   - knowledge closeout coverage of `done` runs (a closeout record naming the
 #     task, or runs/<task>/knowledge-capture-output.yaml).
@@ -76,6 +78,14 @@ classes = defect_classes
 closed_by_record = Dir.glob(File.join(REVIEWS_DIR, "closeouts", "*.yaml")).map { |f| load(f)&.dig("task_id") }.compact.map { |t| [t.to_s, true] }.to_h
 
 totals = { "runs" => 0, "done" => 0 }
+observation_report = {
+  "occurrences" => { "observed" => 0, "effective" => 0, "superseded" => 0 },
+  "dispositions" => { "defects_found" => 0, "no_defect" => 0, "unknown" => 0 },
+  "findings" => { "distinct" => 0, "classified" => 0 },
+  "possible_overlaps" => [],
+  "invalid" => 0,
+  "excluded_tasks" => []
+}
 by_prefix = Hash.new { |h, k| h[k] = { "runs" => 0, "done" => 0, "runs_with_debugging" => 0, "debugging_cycles" => 0 } }
 by_class = Hash.new { |h, k| h[k] = { "count" => 0, "tasks" => [] } }
 unknown = Hash.new { |h, k| h[k] = [] }
@@ -143,6 +153,17 @@ Dir.children(RUNS_DIR).sort.each do |id|
       record_class.call(reviewer["defect_class"], "debugger")
     end
   end
+  observations = ReviewObservations.summarize(status["history"], classes: classes)
+  observation_report["occurrences"].each_key { |key| observation_report["occurrences"][key] += observations["occurrences"][key] }
+  observation_report["dispositions"].each_key { |key| observation_report["dispositions"][key] += observations["dispositions"][key] }
+  observation_report["findings"].each_key { |key| observation_report["findings"][key] += observations["findings"][key] }
+  observation_report["invalid"] += observations["invalid"]
+  observation_report["excluded_tasks"] << id if observations["invalid"].positive?
+  observations["possible_overlaps"].each do |item|
+    observation_report["possible_overlaps"] << item.merge("task" => id)
+  end
+  observations["effective_classes"].each { |klass| record_class.call(klass, nil) }
+
   seen.uniq.each do |klass|
     by_class[klass]["count"] += 1
     by_class[klass]["tasks"] << id
@@ -163,7 +184,8 @@ report = {
   "unknown_classes" => unknown.sort.to_h,
   "unclassified" => unclassified,
   "debugger_repos" => repos.sort.to_h,
-  "closeout" => { "done" => totals["done"], "missing" => closeout_missing }
+  "closeout" => { "done" => totals["done"], "missing" => closeout_missing },
+  "review_observations" => observation_report
 }
 
 if opts[:json]
@@ -200,6 +222,28 @@ unless report["unknown_classes"].empty?
 end
 out << ""
 out << "Unclassified: #{unclassified['debugger'].size} debugger output(s), #{unclassified['reviewer_changes_requested'].size} changes_requested review(s)."
+obs = report["review_observations"]
+out << ""
+out << "## Review observations"
+out << ""
+out << "Descriptive counts of structured review observations. This is not a review-coverage percentage; the denominator is an external PR inventory."
+out << ""
+out << "Occurrences: #{obs['occurrences']['observed']} observed, #{obs['occurrences']['effective']} effective, #{obs['occurrences']['superseded']} superseded."
+out << "Dispositions (effective): defects_found #{obs['dispositions']['defects_found']}, no_defect #{obs['dispositions']['no_defect']}, unknown #{obs['dispositions']['unknown']}."
+out << "Findings: #{obs['findings']['classified']} classified / #{obs['findings']['distinct']} distinct."
+out << "Structured totals above include only tasks whose observation rows all validated."
+if obs["excluded_tasks"].empty?
+  out << "Dropped tasks: none. Dropped-task observation rows: 0. This count is not a coverage percentage and not a count of malformed occurrences."
+else
+  out << "Dropped tasks: #{obs['excluded_tasks'].join(', ')}. Their observation rows, including any valid rows in the same task, are excluded from the structured totals. Dropped-task observation rows: #{obs['invalid']}."
+  out << "That row count is not a coverage percentage and not a count of malformed occurrences."
+end
+unless obs["possible_overlaps"].empty?
+  out << "Possible finding-id overlap (same class, different ids, same PR — an upper bound, not an error):"
+  obs["possible_overlaps"].each do |item|
+    out << "- #{item['task']} #{item['repository']}##{item['pr']} `#{item['defect_class']}`: #{item['finding_ids'].join(', ')}"
+  end
+end
 out << ""
 out << "## Repositories in debugger diagnoses"
 out << ""

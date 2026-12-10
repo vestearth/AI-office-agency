@@ -200,7 +200,11 @@ if task_filter && !task_filter.empty?
   puts "Validation: #{validation_status(validator, task_filter)}"
   puts "Next: #{next_command(task_filter, status)}"
   # N5: show the most recent transitions so `status` answers "why", not just "where".
-  recent = Array(status["history"]).select { |h| h.is_a?(Hash) }.last(3)
+  # Metadata rows stay in the raw history. This window skips them so a run of
+  # review observations cannot hide the latest transition.
+  recent = Array(status["history"]).select { |h|
+    h.is_a?(Hash) && !CompletionGuard.observation_row?(h)
+  }.last(3)
   unless recent.empty?
     puts "Recent:"
     recent.each do |h|
@@ -1268,7 +1272,15 @@ if File.exist?(status_path)
   history = Array(data["history"])
 end
 
-ordered_agents = history.reverse.map { |entry| entry.is_a?(Hash) ? entry["agent"].to_s : nil }.compact
+office = ENV["AI_DEV_OFFICE_HOME"]
+require File.join(office, "scripts/review-observations") if office && !office.empty?
+
+ordered_agents = history.reverse.map do |entry|
+  next unless entry.is_a?(Hash)
+  next if defined?(ReviewObservations) && ReviewObservations.observation_row?(entry)
+
+  entry["agent"].to_s
+end.compact
 preferred_agents.each do |agent|
   next unless ordered_agents.include?(agent)
 

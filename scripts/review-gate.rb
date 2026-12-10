@@ -23,6 +23,7 @@
 require "yaml"
 require "date"
 require_relative "classify-risk"
+require_relative "review-observations"
 
 module ReviewGate
   MODES = %w[warn_only required].freeze
@@ -71,7 +72,12 @@ module ReviewGate
     roles = []
     _, status = load_output(File.join(task_dir, "status.yaml"))
     if status.is_a?(Hash)
-      Array(status["history"]).each { |h| roles << h["agent"].to_s if h.is_a?(Hash) }
+      Array(status["history"]).each do |h|
+        next unless h.is_a?(Hash)
+        next if ReviewObservations.observation_row?(h)
+
+        roles << h["agent"].to_s
+      end
       roles << status.dig("handoff", "from").to_s if status["handoff"].is_a?(Hash)
     end
     _, meta = load_output(File.join(task_dir, "meta.yaml"))

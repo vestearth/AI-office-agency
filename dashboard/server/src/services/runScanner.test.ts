@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs/promises';
 import path from 'path';
 import yaml from 'js-yaml';
-import { sortRunsByPriority, lastHandoffAt, asObject, RunScanner, mapPhaseToRunStatus, classifyActor, latestConductor, rowOperator, buildNextActionPreview, resolveRunTitle, normalizeFailureReason, parseWaitsOn, parseCarries } from './runScanner';
+import { sortRunsByPriority, lastHandoffAt, asObject, RunScanner, mapPhaseToRunStatus, classifyActor, latestConductor, rowOperator, buildNextActionPreview, resolveRunTitle, normalizeFailureReason, parseWaitsOn, parseCarries, failureReasonFromStatus } from './runScanner';
 import type { GateView, RunSummary } from '@shared/types';
 import type { GateViewService } from './gateView';
 
@@ -54,9 +54,21 @@ test('lastHandoffAt takes the latest timed phase change, skipping same-phase not
     { phase: 'assigned -> in_review', at: '2026-10-16T07:14:04Z' },
     { phase: 'in_review -> in_review', at: '2026-10-16T08:00:00Z' },
     { phase: 'gate deploy_staging: pending -> pass', at: '2026-10-16T09:00:00Z' },
+    { phase: 'review_observations_recorded', at: '2026-10-16T18:00:00Z', agent: 'pm', reason: 'Record product-code verdicts' },
     { phase: 'in_review -> done', at: '2026-10-17' },
   ]), '2026-10-16T07:14:04.000Z');
   assert.equal(lastHandoffAt(undefined), undefined);
+});
+
+test('review observation rows do not change conductor attribution or the failure reason', () => {
+  const history = [
+    { phase: 'assigned -> in_review', agent: 'dev', operator: 'claude', reason: 'implementation ready' },
+    { phase: 'review_observations_recorded', agent: 'pm', operator: 'cursor', reason: 'Record product-code verdicts' },
+  ];
+  assert.equal(latestConductor(history), 'claude');
+  assert.equal(failureReasonFromStatus({ history }), 'implementation ready');
+  assert.equal(failureReasonFromStatus({ error_reason: 'boom', history }), 'boom');
+  assert.equal(failureReasonFromStatus({ history: [history[1]] }), 'unknown');
 });
 
 test('mapPhaseToRunStatus maps phases by exact enum (no substring guessing)', () => {

@@ -37,7 +37,9 @@ Not required but load-bearing for correctness once present:
   This is what `./run-agent.sh status`
   reads to print "Recent:" transitions, and what
   `docs/run-agent-classification.md`'s workflow functions append to on every
-  transition.
+  transition. A `review_observations_recorded` row stays in this raw history.
+  The Recent window and `adapter-status.rb`'s `recent_history` skip those
+  metadata rows, so a trailing observation cannot hide the latest transition.
 - `last_synced_output` — `{file, digest, next}` fingerprint of the last
   output artifact applied (schema lines 68-71). Not required for a *new*
   task, but required for `sync_status_from_output`'s idempotency check to
