@@ -126,9 +126,15 @@ The collector stays read-only. It unions effective structured classes with
 the existing scalar and role-output classes, one count per task and class.
 It reports occurrence, disposition, and classified/distinct finding counts,
 plus a possible-overlap note when the same class appears under different
-finding ids across rounds of one PR. Those counts are descriptive. They are
-not a review-coverage percentage. `--since` still filters on
-`status.updated_at`. A gate pass or a merge authorization is not a verdict.
+finding ids across rounds of one PR. Those structured totals include only
+tasks whose observation rows all validated. If one row in a task is
+malformed, the collector drops every observation row of that task, names the
+task in `excluded_tasks`, and sets `invalid` to that task's observation-row
+count, including rows that were themselves valid. That number is not a count
+of malformed occurrences and not a review-coverage percentage. A legacy
+`defect_class` on the same task, and observations on a peer task, still
+count. `--since` still filters on `status.updated_at`. A gate pass or a
+merge authorization is not a verdict.
 
 At an external inventory join, roll a PR up in this order: `defects_found` if
 any effective occurrence confirms a finding (a later clean round does not

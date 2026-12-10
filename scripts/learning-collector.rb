@@ -83,7 +83,8 @@ observation_report = {
   "dispositions" => { "defects_found" => 0, "no_defect" => 0, "unknown" => 0 },
   "findings" => { "distinct" => 0, "classified" => 0 },
   "possible_overlaps" => [],
-  "invalid" => 0
+  "invalid" => 0,
+  "excluded_tasks" => []
 }
 by_prefix = Hash.new { |h, k| h[k] = { "runs" => 0, "done" => 0, "runs_with_debugging" => 0, "debugging_cycles" => 0 } }
 by_class = Hash.new { |h, k| h[k] = { "count" => 0, "tasks" => [] } }
@@ -157,6 +158,7 @@ Dir.children(RUNS_DIR).sort.each do |id|
   observation_report["dispositions"].each_key { |key| observation_report["dispositions"][key] += observations["dispositions"][key] }
   observation_report["findings"].each_key { |key| observation_report["findings"][key] += observations["findings"][key] }
   observation_report["invalid"] += observations["invalid"]
+  observation_report["excluded_tasks"] << id if observations["invalid"].positive?
   observations["possible_overlaps"].each do |item|
     observation_report["possible_overlaps"] << item.merge("task" => id)
   end
@@ -228,7 +230,14 @@ out << "Descriptive counts of structured review observations. This is not a revi
 out << ""
 out << "Occurrences: #{obs['occurrences']['observed']} observed, #{obs['occurrences']['effective']} effective, #{obs['occurrences']['superseded']} superseded."
 out << "Dispositions (effective): defects_found #{obs['dispositions']['defects_found']}, no_defect #{obs['dispositions']['no_defect']}, unknown #{obs['dispositions']['unknown']}."
-out << "Findings: #{obs['findings']['classified']} classified / #{obs['findings']['distinct']} distinct. Invalid observation rows: #{obs['invalid']}."
+out << "Findings: #{obs['findings']['classified']} classified / #{obs['findings']['distinct']} distinct."
+out << "Structured totals above include only tasks whose observation rows all validated."
+if obs["excluded_tasks"].empty?
+  out << "Dropped tasks: none. Dropped-task observation rows: 0. This count is not a coverage percentage and not a count of malformed occurrences."
+else
+  out << "Dropped tasks: #{obs['excluded_tasks'].join(', ')}. Their observation rows, including any valid rows in the same task, are excluded from the structured totals. Dropped-task observation rows: #{obs['invalid']}."
+  out << "That row count is not a coverage percentage and not a count of malformed occurrences."
+end
 unless obs["possible_overlaps"].empty?
   out << "Possible finding-id overlap (same class, different ids, same PR — an upper bound, not an error):"
   obs["possible_overlaps"].each do |item|

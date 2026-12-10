@@ -136,7 +136,12 @@ module ReviewObservations
     classes = defect_classes
     parsed = parse_rows(history, classes, label, now: now)
     errors = parsed[:errors]
-    if task_dir
+    # Same rule as the writer: a ledger that cannot be parsed matters only
+    # when an observation cites office:evidence. Direct-source history, and a
+    # legacy task with no observations, stay valid. Directory validation of
+    # evidence.yaml itself is unchanged.
+    cited = parsed[:entries].any? { |entry| cites_office_evidence?(entry) }
+    if task_dir && cited
       known = known_evidence_ids(task_dir)
       if known.nil?
         errors << "#{label} evidence.yaml is unreadable"
@@ -479,6 +484,7 @@ module ReviewObservations
 
       errors << "forked supersession of #{format_key(predecessor)}"
     end
+    errors.concat(supersession_cycle_errors(entries, by_key))
 
     superseded = superseded_keys(entries)
     classes_for = Hash.new { |hash, key| hash[key] = [] }
@@ -495,6 +501,48 @@ module ReviewObservations
       next if values.uniq.size < 2
 
       errors << "conflicting defect class for #{key[0]}##{key[1]} finding #{key[2]}"
+    end
+    errors
+  end
+
+  # A correction chain is a tree. A cycle (A supersedes B and B supersedes A,
+  # or a longer loop) would mark every occurrence superseded and drop its
+  # findings. Reject the whole set instead. An equal verdict_at is still a
+  # legal chain; only the loop is an error.
+  def supersession_cycle_errors(entries, by_key)
+    parent = {}
+    entries.each do |entry|
+      supersedes = entry[:stored]["supersedes"]
+      next unless supersedes
+
+      predecessor = [
+        entry[:stored]["repository"], entry[:stored]["pr"],
+        supersedes["reviewed_revision"], supersedes["verdict_ref"]
+      ]
+      next if predecessor == entry[:key] || !by_key.key?(predecessor)
+
+      parent[entry[:key]] = predecessor
+    end
+
+    errors = []
+    reported = {}
+    parent.each_key do |start|
+      next if reported[start]
+
+      path = []
+      index = {}
+      node = start
+      while parent.key?(node) && !reported[node]
+        if index.key?(node)
+          cycle = path[index[node]..-1]
+          errors << "supersession cycle #{cycle.map { |key| format_key(key) }.sort.join('; ')}"
+          cycle.each { |key| reported[key] = true }
+          break
+        end
+        index[node] = path.length
+        path << node
+        node = parent[node]
+      end
     end
     errors
   end

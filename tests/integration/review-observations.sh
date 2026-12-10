@@ -614,6 +614,331 @@ roles="$(ruby -e 'require ARGV.shift; puts ReviewGate.roles_that_ran(ARGV.shift)
 assert_eq "$roles" "dev" "review-gate does not treat the observation as a role that ran"
 ok "previous-output selection and review-gate roles"
 
+echo "== a supersession cycle rejects the whole batch; a same-second chain does not =="
+seed TASK-VS-907
+cycle_same="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-907/status.yaml")"
+reject_cycle() {
+  local name="$1" file="$2"
+  run ruby "$GATE" TASK-VS-907 record-review --actor pm --reason "Record product-code verdicts from their original sources" --review-observations-file "$file"
+  [[ "$rc" -eq 2 ]] || fail "$name: expected exit 2, got $rc ($(cat "$TMP/err"))"
+  grep -qF "supersession cycle" "$TMP/err" || fail "$name message: $(cat "$TMP/err")"
+  assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-907/status.yaml")" "$cycle_same" "$name rewrote status.yaml"
+  ok "$name"
+}
+cat > "$TMP/cycle2.yaml" <<YAML
+- repository: example/payments
+  pr: 61
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8101
+  verdict_at: "$V1"
+  scope: Mutual supersession
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_B
+    verdict_ref: github:review:8102
+- repository: example/payments
+  pr: 61
+  reviewed_revision: $SHA_B
+  verdict_ref: github:review:8102
+  verdict_at: "$V1"
+  scope: Mutual supersession
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_A
+    verdict_ref: github:review:8101
+YAML
+reject_cycle "two-item cycle" "$TMP/cycle2.yaml"
+cat > "$TMP/cycle3.yaml" <<YAML
+- repository: example/payments
+  pr: 62
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8201
+  verdict_at: "$V1"
+  scope: Three-item supersession cycle
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_C
+    verdict_ref: github:review:8203
+- repository: example/payments
+  pr: 62
+  reviewed_revision: $SHA_B
+  verdict_ref: github:review:8202
+  verdict_at: "$V1"
+  scope: Three-item supersession cycle
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_A
+    verdict_ref: github:review:8201
+- repository: example/payments
+  pr: 62
+  reviewed_revision: $SHA_C
+  verdict_ref: github:review:8203
+  verdict_at: "$V1"
+  scope: Three-item supersession cycle
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_B
+    verdict_ref: github:review:8202
+YAML
+reject_cycle "three-item cycle" "$TMP/cycle3.yaml"
+cat > "$TMP/cycle-mixed.yaml" <<YAML
+- repository: example/payments
+  pr: 61
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8101
+  verdict_at: "$V1"
+  scope: Mutual supersession
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_B
+    verdict_ref: github:review:8102
+- repository: example/payments
+  pr: 61
+  reviewed_revision: $SHA_B
+  verdict_ref: github:review:8102
+  verdict_at: "$V1"
+  scope: Mutual supersession
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_A
+    verdict_ref: github:review:8101
+- repository: example/payments
+  pr: 63
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8301
+  verdict_at: "$V1"
+  scope: Unrelated clean verdict in the same batch
+  disposition: no_defect
+YAML
+reject_cycle "cycle mixed with a new occurrence" "$TMP/cycle-mixed.yaml"
+cat > "$TMP/chain.yaml" <<YAML
+- repository: example/payments
+  pr: 60
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8001
+  verdict_at: "$V1"
+  scope: Same-second chain
+  disposition: no_defect
+- repository: example/payments
+  pr: 60
+  reviewed_revision: $SHA_B
+  verdict_ref: github:review:8002
+  verdict_at: "$V1"
+  scope: Same-second chain
+  disposition: no_defect
+  supersedes:
+    reviewed_revision: $SHA_A
+    verdict_ref: github:review:8001
+YAML
+record TASK-VS-907 "$TMP/chain.yaml"
+assert_eq "$(cat "$TMP/out")" "review observations: recorded 2" "same-second chain records both occurrences"
+ruby -ryaml -rdate -e '
+  require ARGV.shift
+  data = YAML.safe_load(File.read(ARGV.shift), permitted_classes: [Date, Time])
+  counts = ReviewObservations.summarize(data["history"])["occurrences"]
+  abort counts.inspect unless counts["observed"] == 2 && counts["effective"] == 1 && counts["superseded"] == 1
+' "$ROOT/scripts/review-observations.rb" "$AI_OFFICE_RUNS_DIR/TASK-VS-907/status.yaml"
+ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-907/status.yaml" >"$TMP/validate.out"
+mkdir -p "$TMP/cycle-task"
+cp "$AI_OFFICE_RUNS_DIR/TASK-VS-907/status.yaml" "$TMP/cycle-task/status.yaml"
+ruby -ryaml -rdate -e '
+  path, sha_a, sha_b = ARGV
+  data = YAML.safe_load(File.read(path), permitted_classes: [Date, Time])
+  data["history"] = [{
+    "phase" => "review_observations_recorded",
+    "agent" => "pm",
+    "reason" => "stored cycle",
+    "at" => "2026-12-10T12:00:00Z",
+    "review_observations" => [
+      {
+        "repository" => "example/payments", "pr" => 61, "reviewed_revision" => sha_a,
+        "verdict_ref" => "github:review:8101", "verdict_at" => "2026-12-01T10:00:00Z",
+        "scope" => "Mutual supersession", "disposition" => "no_defect",
+        "supersedes" => { "reviewed_revision" => sha_b, "verdict_ref" => "github:review:8102" }
+      },
+      {
+        "repository" => "example/payments", "pr" => 61, "reviewed_revision" => sha_b,
+        "verdict_ref" => "github:review:8102", "verdict_at" => "2026-12-01T10:00:00Z",
+        "scope" => "Mutual supersession", "disposition" => "no_defect",
+        "supersedes" => { "reviewed_revision" => sha_a, "verdict_ref" => "github:review:8101" }
+      }
+    ]
+  }]
+  File.write(path, YAML.dump(data))
+' "$TMP/cycle-task/status.yaml" "$SHA_A" "$SHA_B"
+run ruby "$VALIDATOR" "$TMP/cycle-task/status.yaml"
+[[ "$rc" -eq 1 ]] || fail "stored cycle validated ($rc)"
+grep -qF "supersession cycle" "$TMP/err" || fail "stored cycle message: $(cat "$TMP/err")"
+ok "cycle rejected; same-second chain is 2/1/1"
+
+echo "== an unreadable ledger is checked only when an observation cites office evidence =="
+seed TASK-VS-908
+printf 'evidence: [\n' > "$AI_OFFICE_RUNS_DIR/TASK-VS-908/evidence.yaml"
+ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-908/status.yaml" >"$TMP/validate.out"
+ok "legacy status ignores an unreadable ledger"
+cat > "$TMP/github-only.yaml" <<YAML
+- repository: example/payments
+  pr: 64
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8401
+  verdict_at: "$V1"
+  scope: Direct source only
+  disposition: no_defect
+YAML
+record TASK-VS-908 "$TMP/github-only.yaml"
+ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-908/status.yaml" >"$TMP/validate.out"
+ledger_same="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-908/status.yaml")"
+cat > "$TMP/office-unread.yaml" <<YAML
+- repository: example/payments
+  pr: 65
+  reviewed_revision: $SHA_A
+  verdict_ref: office:evidence:ev-011
+  verdict_at: "$V1"
+  scope: Local evidence while the ledger cannot be read
+  disposition: no_defect
+YAML
+run ruby "$GATE" TASK-VS-908 record-review --actor pm --reason "Record product-code verdicts from their original sources" --review-observations-file "$TMP/office-unread.yaml"
+[[ "$rc" -eq 3 ]] || fail "unreadable ledger with an office ref: expected exit 3, got $rc ($(cat "$TMP/err"))"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" || fail "unreadable ledger message: $(cat "$TMP/err")"
+assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-908/status.yaml")" "$ledger_same" "unreadable ledger wrote status.yaml"
+ok "github-only observations skip a broken ledger; an office ref still fails closed"
+
+echo "== a dropped task keeps its row count and its legacy class, and the peer still counts =="
+seed TASK-VS-910
+cat > "$TMP/peer.yaml" <<YAML
+- repository: example/payments
+  pr: 70
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:9001
+  verdict_at: "$V1"
+  scope: Peer task that stays valid
+  disposition: defects_found
+  findings:
+    - id: peer-finding
+      defect_class: idempotency
+      evidence_refs: ["github:review:9001"]
+YAML
+record TASK-VS-910 "$TMP/peer.yaml"
+seed TASK-VS-911
+ruby "$GATE" TASK-VS-911 declare independent_review --actor pm >/dev/null
+ruby "$GATE" TASK-VS-911 pass independent_review --actor pm --reason "reviewed" --defect-class regression >/dev/null
+cat > "$TMP/dropped-valid.yaml" <<YAML
+- repository: example/payments
+  pr: 71
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:9101
+  verdict_at: "$V1"
+  scope: Valid row on a task that also has a bad row
+  disposition: defects_found
+  findings:
+    - id: should-not-count
+      defect_class: logic_error
+      evidence_refs: ["github:review:9101"]
+- repository: example/payments
+  pr: 72
+  reviewed_revision: $SHA_B
+  verdict_ref: github:review:9103
+  verdict_at: "$V1"
+  scope: Second valid occurrence on the dropped task
+  disposition: defects_found
+  findings:
+    - id: also-should-not-count
+      defect_class: logic_error
+      evidence_refs: ["github:review:9103"]
+YAML
+record TASK-VS-911 "$TMP/dropped-valid.yaml"
+ruby -ryaml -rdate -e '
+  path, sha = ARGV
+  data = YAML.safe_load(File.read(path), permitted_classes: [Date, Time])
+  data["history"] << {
+    "phase" => "review_observations_recorded",
+    "agent" => "pm",
+    "reason" => "malformed observation row",
+    "at" => "2026-12-10T12:00:00Z",
+    "review_observations" => [{
+      "repository" => "example/payments",
+      "pr" => 73,
+      "reviewed_revision" => sha,
+      "verdict_ref" => "github:review:9104",
+      "verdict_at" => "2026-12-01T10:00:00Z",
+      "scope" => "Explicit missing is not a disposition",
+      "disposition" => "missing"
+    }]
+  }
+  File.write(path, YAML.dump(data))
+' "$AI_OFFICE_RUNS_DIR/TASK-VS-911/status.yaml" "$SHA_C"
+json2="$(ruby "$COLLECTOR" --json)"
+j2() { ruby -rjson -e 'v = JSON.parse(STDIN.read).dig(*ARGV.map { |k| k =~ /\A\d+\z/ ? k.to_i : k }); print(v.nil? ? "null" : (v.is_a?(String) ? v : JSON.generate(v)))' "$@" <<<"$json2"; }
+assert_eq "$(j2 review_observations invalid)" "2" "dropped-task observation rows include the valid row"
+assert_eq "$(j2 review_observations excluded_tasks)" '["TASK-VS-911"]' "the dropped task is named"
+assert_eq "$(j2 review_observations occurrences observed)" "15" "structured totals omit the dropped task"
+ruby -rjson -e '
+  data = JSON.parse(STDIN.read)
+  logic = data.dig("defect_classes", "logic_error", "tasks").sort
+  abort "logic_error #{logic.inspect}" unless logic == %w[TASK-VS-901 TASK-VS-903 TASK-VS-905]
+  regression = data.dig("defect_classes", "regression", "tasks").sort
+  abort "regression #{regression.inspect}" unless regression == %w[TASK-VS-905 TASK-VS-911]
+  peer = data.dig("defect_classes", "idempotency", "tasks")
+  abort "idempotency #{peer.inspect}" unless peer == %w[TASK-VS-910]
+' <<<"$json2"
+md2="$(ruby "$COLLECTOR")"
+grep -qF "only tasks whose observation rows all validated" <<<"$md2" || fail "markdown did not limit structured totals: $md2"
+grep -qF "TASK-VS-911" <<<"$md2" || fail "markdown did not name the dropped task: $md2"
+grep -qF "not a count of malformed occurrences" <<<"$md2" || fail "markdown still reads as a malformed-occurrence count: $md2"
+ok "dropped task, legacy class, and peer task"
+
+echo "== workflow summary still shows the latest transition after metadata rows =="
+SUM_RUNS="$(mktemp -d)"
+mkdir -p "$SUM_RUNS/TASK-VS-912"
+cat > "$SUM_RUNS/TASK-VS-912/status.yaml" <<YAML
+task_id: TASK-VS-912
+phase: in_review
+state: in_review
+iteration: 1
+current_agent: dev
+created_at: "2026-12-01"
+updated_at: "2026-12-01"
+history:
+  - phase: "pending -> in_review"
+    agent: dev
+    reason: implemented
+    at: "2026-12-01T00:00:00Z"
+YAML
+ruby -ryaml -rdate -e '
+  path = ARGV[0]
+  data = YAML.safe_load(File.read(path), permitted_classes: [Date, Time])
+  5.times do |i|
+    data["history"] << {
+      "phase" => "review_observations_recorded",
+      "agent" => "pm",
+      "reason" => "metadata #{i}",
+      "at" => "2026-12-10T12:00:0#{i}Z",
+      "review_observations" => [{
+        "repository" => "example/payments",
+        "pr" => 80 + i,
+        "reviewed_revision" => "a" * 40,
+        "verdict_ref" => "github:review:#{8500 + i}",
+        "verdict_at" => "2026-12-01T10:00:00Z",
+        "scope" => "metadata",
+        "disposition" => "no_defect"
+      }]
+    }
+  end
+  File.write(path, YAML.dump(data))
+' "$SUM_RUNS/TASK-VS-912/status.yaml"
+assert_eq "$(status_eval "$SUM_RUNS/TASK-VS-912/status.yaml" 'd["history"].size')" "6" "raw history keeps the transition and the metadata rows"
+summary="$(AI_OFFICE_RUNS_DIR="$SUM_RUNS" ruby "$ROOT/scripts/adapter-status.rb" TASK-VS-912)"
+ruby -rjson -e '
+  recent = JSON.parse(STDIN.read)["recent_history"]
+  phases = recent.map { |row| row["phase"] }
+  abort phases.inspect unless phases.include?("pending -> in_review")
+' <<<"$summary"
+status_out="$(AI_OFFICE_RUNS_DIR="$SUM_RUNS" "$ROOT/run-agent.sh" status TASK-VS-912 2>&1)" || true
+grep -qF "implemented" <<<"$status_out" || fail "status Recent hid the latest transition: $status_out"
+grep -qF "Next: ./run-agent.sh TASK-VS-912 dev" <<<"$status_out" || fail "next command changed: $status_out"
+rm -rf "$SUM_RUNS"
+ok "workflow summary keeps the latest transition"
+
 echo "== a hand-written observation still has to validate =="
 ruby -ryaml -rdate -e '
   path = ARGV[0]
