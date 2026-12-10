@@ -84,8 +84,35 @@ module ReviewObservations
     return nil unless ledger.is_a?(Hash)
 
     Array(ledger["evidence"]).map { |entry| entry["id"] if entry.is_a?(Hash) && entry["id"].is_a?(String) }.compact
-  rescue Psych::SyntaxError, ArgumentError
+  rescue Psych::Exception, ArgumentError, SystemCallError
+    # Syntax errors, classes the safe loader rejects, and a file this process
+    # cannot open are the same outcome: the ledger cannot be resolved.
     nil
+  end
+
+  # True when stored history or the incoming batch names an office evidence
+  # id. The writer uses this to avoid opening evidence.yaml otherwise.
+  def office_evidence_cited?(history, submission)
+    raw = []
+    Array(history).each do |row|
+      next unless observation_row?(row)
+
+      raw.concat(Array(row["review_observations"]))
+    end
+    raw.concat(Array(submission))
+    raw.any? { |entry| raw_cites_office_evidence?(entry) }
+  end
+
+  def raw_cites_office_evidence?(entry)
+    return false unless entry.is_a?(Hash)
+
+    refs = [entry["verdict_ref"]]
+    Array(entry["findings"]).each do |finding|
+      next unless finding.is_a?(Hash)
+
+      refs.concat(Array(finding["evidence_refs"]))
+    end
+    refs.any? { |ref| ref.is_a?(String) && ref.strip.downcase.start_with?("office:evidence:") }
   end
 
   # Returns a plan for the writer.

@@ -214,8 +214,13 @@ if record_review
     warn load_errors.join("\n")
     exit 2
   end
+  known_evidence = if ReviewObservations.office_evidence_cited?(status["history"], submission)
+                     ReviewObservations.known_evidence_ids(task_dir)
+                   else
+                     []
+                   end
   plan = ReviewObservations.plan_append(
-    status["history"], submission, now: pass_time, known_evidence: ReviewObservations.known_evidence_ids(task_dir)
+    status["history"], submission, now: pass_time, known_evidence: known_evidence
   )
   if plan["action"] == "reject"
     warn plan["errors"].join("\n")

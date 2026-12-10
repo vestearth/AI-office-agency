@@ -951,5 +951,143 @@ run ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-904/status.yaml"
 grep -qF "pm or orchestrator" "$TMP/err" || fail "validator message: $(cat "$TMP/err")"
 ok "validator rejects a reviewer observation row"
 
+echo "== a ledger the process cannot read is opened only for an office ref =="
+seed TASK-VS-914
+printf 'evidence: []\n' > "$AI_OFFICE_RUNS_DIR/TASK-VS-914/evidence.yaml"
+chmod 000 "$AI_OFFICE_RUNS_DIR/TASK-VS-914/evidence.yaml"
+ruby -e 'abort "process can still read the ledger" if File.readable?(ARGV[0])' \
+  "$AI_OFFICE_RUNS_DIR/TASK-VS-914/evidence.yaml"
+cat > "$TMP/eacces-github.yaml" <<YAML
+- repository: example/payments
+  pr: 90
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8601
+  verdict_at: "$V1"
+  scope: Direct source while the ledger is unreadable
+  disposition: no_defect
+YAML
+record TASK-VS-914 "$TMP/eacces-github.yaml"
+eacces_same="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml")"
+cat > "$TMP/eacces-office.yaml" <<YAML
+- repository: example/payments
+  pr: 91
+  reviewed_revision: $SHA_A
+  verdict_ref: office:evidence:ev-011
+  verdict_at: "$V1"
+  scope: Office ref while the ledger is unreadable
+  disposition: no_defect
+YAML
+run ruby "$GATE" TASK-VS-914 record-review --actor pm --reason "Record product-code verdicts from their original sources" --review-observations-file "$TMP/eacces-office.yaml"
+[[ "$rc" -eq 3 ]] || fail "EACCES office ref: expected exit 3, got $rc ($(cat "$TMP/err"))"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" || fail "EACCES office ref message: $(cat "$TMP/err")"
+grep -qE '\.rb:[0-9]+:in `|Errno::|Psych::' "$TMP/err" && fail "EACCES office ref leaked a stack: $(cat "$TMP/err")"
+assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml")" "$eacces_same" "EACCES office ref rewrote status.yaml"
+ruby -ryaml -rdate -e '
+  path, sha = ARGV
+  data = YAML.safe_load(File.read(path), permitted_classes: [Date, Time])
+  data["history"] << {
+    "phase" => "review_observations_recorded",
+    "agent" => "pm",
+    "reason" => "stored office ref",
+    "at" => "2026-12-10T12:00:00Z",
+    "review_observations" => [{
+      "repository" => "example/payments", "pr" => 91, "reviewed_revision" => sha,
+      "verdict_ref" => "office:evidence:ev-011", "verdict_at" => "2026-12-01T10:00:00Z",
+      "scope" => "Office ref while the ledger is unreadable", "disposition" => "no_defect"
+    }]
+  }
+  File.write(path, YAML.dump(data))
+' "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml" "$SHA_A"
+before_validate="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml")"
+run ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml"
+[[ "$rc" -eq 1 ]] || fail "EACCES validator: expected exit 1, got $rc ($(cat "$TMP/err"))"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" || fail "EACCES validator message: $(cat "$TMP/err")"
+grep -qE '\.rb:[0-9]+:in `|Errno::|Psych::' "$TMP/err" && fail "EACCES validator leaked a stack: $(cat "$TMP/err")"
+assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-914/status.yaml")" "$before_validate" "validator rewrote status.yaml"
+chmod 644 "$AI_OFFICE_RUNS_DIR/TASK-VS-914/evidence.yaml"
+ok "EACCES: github-only records, office ref fails closed, validator has no stack"
+
+echo "== a disallowed ledger class uses the same diagnostic =="
+seed TASK-VS-915
+cat > "$AI_OFFICE_RUNS_DIR/TASK-VS-915/evidence.yaml" <<'YAML'
+--- !ruby/regexp /not-allowed/
+YAML
+ruby -ryaml -rdate -e '
+  begin
+    YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time], aliases: true)
+    abort "disallowed-class fixture was accepted by safe_load"
+  rescue Psych::DisallowedClass
+  end
+' "$AI_OFFICE_RUNS_DIR/TASK-VS-915/evidence.yaml"
+cat > "$TMP/disallowed-github.yaml" <<YAML
+- repository: example/payments
+  pr: 92
+  reviewed_revision: $SHA_A
+  verdict_ref: github:review:8602
+  verdict_at: "$V1"
+  scope: Direct source while the ledger class is rejected
+  disposition: no_defect
+YAML
+record TASK-VS-915 "$TMP/disallowed-github.yaml"
+disallowed_same="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-915/status.yaml")"
+cat > "$TMP/disallowed-office.yaml" <<YAML
+- repository: example/payments
+  pr: 93
+  reviewed_revision: $SHA_A
+  verdict_ref: office:evidence:ev-011
+  verdict_at: "$V1"
+  scope: Office ref while the ledger class is rejected
+  disposition: no_defect
+YAML
+run ruby "$GATE" TASK-VS-915 record-review --actor pm --reason "Record product-code verdicts from their original sources" --review-observations-file "$TMP/disallowed-office.yaml"
+[[ "$rc" -eq 3 ]] || fail "DisallowedClass office ref: expected exit 3, got $rc ($(cat "$TMP/err"))"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" || fail "DisallowedClass office ref message: $(cat "$TMP/err")"
+grep -qE '\.rb:[0-9]+:in `|Errno::|Psych::' "$TMP/err" && fail "DisallowedClass office ref leaked a stack: $(cat "$TMP/err")"
+assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-915/status.yaml")" "$disallowed_same" "DisallowedClass office ref rewrote status.yaml"
+ruby -ryaml -rdate -e '
+  path, sha = ARGV
+  data = YAML.safe_load(File.read(path), permitted_classes: [Date, Time])
+  data["history"] << {
+    "phase" => "review_observations_recorded",
+    "agent" => "pm",
+    "reason" => "stored office ref",
+    "at" => "2026-12-10T12:00:00Z",
+    "review_observations" => [{
+      "repository" => "example/payments", "pr" => 93, "reviewed_revision" => sha,
+      "verdict_ref" => "office:evidence:ev-011", "verdict_at" => "2026-12-01T10:00:00Z",
+      "scope" => "Office ref while the ledger class is rejected", "disposition" => "no_defect"
+    }]
+  }
+  File.write(path, YAML.dump(data))
+' "$AI_OFFICE_RUNS_DIR/TASK-VS-915/status.yaml" "$SHA_A"
+run ruby "$VALIDATOR" "$AI_OFFICE_RUNS_DIR/TASK-VS-915/status.yaml"
+[[ "$rc" -eq 1 ]] || fail "DisallowedClass validator: expected exit 1, got $rc ($(cat "$TMP/err"))"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" || fail "DisallowedClass validator message: $(cat "$TMP/err")"
+grep -qE '\.rb:[0-9]+:in `|Errno::|Psych::' "$TMP/err" && fail "DisallowedClass validator leaked a stack: $(cat "$TMP/err")"
+ok "DisallowedClass: github-only records, office ref fails closed, validator has no stack"
+
+echo "== a missing evidence id stays a different diagnostic =="
+seed TASK-VS-916
+cat > "$AI_OFFICE_RUNS_DIR/TASK-VS-916/evidence.yaml" <<YAML
+task_id: TASK-VS-916
+evidence: []
+YAML
+missing_same="$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-916/status.yaml")"
+cat > "$TMP/missing-id.yaml" <<YAML
+- repository: example/payments
+  pr: 94
+  reviewed_revision: $SHA_A
+  verdict_ref: office:evidence:ev-099
+  verdict_at: "$V1"
+  scope: Office ref that is not in the ledger
+  disposition: no_defect
+YAML
+run ruby "$GATE" TASK-VS-916 record-review --actor pm --reason "Record product-code verdicts from their original sources" --review-observations-file "$TMP/missing-id.yaml"
+[[ "$rc" -eq 3 ]] || fail "missing id: expected exit 3, got $rc ($(cat "$TMP/err"))"
+grep -qF "unresolved evidence id ev-099" "$TMP/err" || fail "missing id message: $(cat "$TMP/err")"
+grep -qF "evidence.yaml is unreadable" "$TMP/err" && fail "missing id was reported as an unreadable ledger: $(cat "$TMP/err")"
+assert_eq "$(file_sum "$AI_OFFICE_RUNS_DIR/TASK-VS-916/status.yaml")" "$missing_same" "missing id rewrote status.yaml"
+ok "missing evidence id"
+
 SUITE_DONE=1
 echo "[PASS] review-observations"
