@@ -11,7 +11,7 @@ export { RUNG_ALIASES };
 import { isOwnRunWait } from '../../../shared/waitKinds';
 import { config } from '../config';
 import { RunScanner, globalScanner, asObject } from './runScanner';
-import { GateViewService, globalGateViews, hasCompletionGates } from './gateView';
+import { GateViewService, globalGateViews, hasCompletionGates, type ReadGateView } from './gateView';
 
 // Insights › Readiness: which rung of the release ladder each task has proven,
 // per product, straight from completion gates. "done" is not a rung: 14 of the
@@ -45,9 +45,10 @@ function ownCells(gates: GateView | null): Record<ReleaseRung, ReleaseRungCell> 
   return Object.fromEntries(RELEASE_LADDER.map((rung) => {
     const alias = byName.has(rung) ? undefined : RUNG_ALIASES[rung]?.find((name) => byName.has(name));
     const gate = byName.get(alias ?? rung);
+    const acceptance = rung === 'staging_acceptance' || rung === 'production_acceptance';
     const cell: ReleaseRungCell = gate ? {
       status: gate.status, ran: gate.ran, grant: gate.grant,
-      ...(alias && { from: alias }), ...(gate.record && { record: gate.record }),
+      ...(alias && { from: alias }), ...(acceptance && gate.record && { record: gate.record }),
     } : { status: 'absent', ran: null, grant: null };
     return [rung, cell];
   })) as Record<ReleaseRung, ReleaseRungCell>;
@@ -171,7 +172,7 @@ export class ReleaseLadderService {
     private readonly runsDir: string = config.runsDir,
   ) {}
 
-  async get(): Promise<ReleaseLadderResponse> {
+  async get(readGate: ReadGateView = (taskDir) => this.gateViews.load(taskDir)): Promise<ReleaseLadderResponse> {
     const runs = await this.scanner.listRuns();
     const entries: LadderEntry[] = new Array(runs.length);
     let next = 0;
@@ -188,7 +189,7 @@ export class ReleaseLadderService {
         const waitsOn = Array.isArray(statusData.waits_on)
           ? statusData.waits_on.map((w) => asObject(w)).filter((w) => typeof w.kind === 'string').map((w) => ({ kind: String(w.kind), ...(typeof w.ref === 'string' ? { ref: w.ref } : {}) }))
           : undefined;
-        entries[i] = { run, carries, waitsOn, gates: hasCompletionGates(statusData) ? await this.gateViews.load(path.join(this.runsDir, run.id)) : null };
+        entries[i] = { run, carries, waitsOn, gates: hasCompletionGates(statusData) ? await readGate(path.join(this.runsDir, run.id)) : null };
       }
     };
     await Promise.all(Array.from({ length: Math.min(LOAD_CONCURRENCY, runs.length) }, worker));

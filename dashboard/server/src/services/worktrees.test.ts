@@ -183,6 +183,40 @@ test('the base comes from task.md when it names one, and the operator can overri
   assert.equal((await planWorktree(ctx, { repo: 'svc', base: '--upload-pack=x' })).action, 'refuse', 'nothing option-like reaches git');
 });
 
+test('release preview for TASK-EAR-406 proposes origin/prod and shows the task.md source', async (t) => {
+  const { root, repoPath, ctx } = workspace('Games-Labs-backoffice', 'TASK-EAR-406');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  git(repoPath, 'update-ref', 'refs/remotes/origin/prod', 'origin/main');
+  ctx.taskMarkdown = fs.readFileSync(path.join(__dirname, '../../../../runs/TASK-EAR-406/task.md'), 'utf8');
+
+  const targets = defaultTargets(proposeRepos(ctx.taskMarkdown, listRepos(ctx.workspaceRoot)).proposed);
+  assert.deepEqual(targets, [{ repo: 'Games-Labs-backoffice' }]);
+  const plan = await planWorktree(ctx, targets[0]);
+  assert.equal(plan.action, 'create');
+  assert.equal(plan.base, 'origin/prod');
+  assert.match(plan.reason, /named in task\.md line \d+: .*Base branch:.*origin\/prod/);
+  assert.ok(!fs.existsSync(plan.path!), 'preview does not create a worktree');
+});
+
+test('release preview waits for a base choice when the plan leaves it blank or names a missing ref', async (t) => {
+  const { root, ctx } = workspace('Games-Labs-backoffice');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = 'Games-Labs-backoffice';
+  const task = '- Type: release / devops\n- Repo: Games-Labs-backoffice';
+  for (const taskMarkdown of [task, `${task}\n- Base branch: missing`]) {
+    ctx.taskMarkdown = taskMarkdown;
+    const preview = await planWorktree(ctx, { repo });
+    assert.equal(preview.action, 'refuse');
+    assert.match(preview.reason, /Choose a base/);
+    assert.equal(preview.base, undefined);
+    assert.deepEqual(preview.baseOptions?.map((option) => option.ref), ['origin/main']);
+    const chosen = await planWorktree(ctx, { repo, base: 'origin/main' });
+    assert.equal(chosen.action, 'create');
+    assert.match(chosen.reason, /chosen by you/);
+    assert.ok(!fs.existsSync(chosen.path!), 'choosing a base only updates the preview');
+  }
+});
+
 test('the default base follows the workspace Git policy (AGENTS.md): Games Labs services and api-gateway from staging, the rest from main', async () => {
   // Review of slice 2 (2026-10-17): every plan picked origin/main (origin/HEAD), but the
   // existing task/TASK-EAR-* branches in Games-Labs-Game/Missions/Order had 74-201

@@ -48,7 +48,7 @@ export function TaskReposField({ taskId, workspace, targets, plans, disabled, on
                   onClick={() => onChange(targets.filter((t) => t.repo !== target.repo))}>Remove</button>
               </div>
               {plan && <p className="handoff-help">{plan.reason}</p>}
-              {plan?.action === 'create' && (
+              {(plan?.action === 'create' || (plan?.action === 'refuse' && plan.baseOptions !== undefined)) && (
                 <label className="repo-base">
                   Base
                   <input key={plan.base} className="form-input" list={`base-${target.repo}`} disabled={disabled} defaultValue={target.base ?? plan.base ?? ''}

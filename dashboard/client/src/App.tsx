@@ -22,7 +22,7 @@ import { ReviewView } from './views/ReviewView';
 import { CommandView } from './views/CommandView';
 import { KnowledgeReviewsView } from './views/knowledge/KnowledgeReviewsView';
 import { apiFetch, apiEventSourceUrl, apiFetchJson } from './api';
-import { publishDashboardStream } from './dashboardStream';
+import { INSIGHTS_REFRESH_EVENT, publishDashboardStream } from './dashboardStream';
 import { ToastProvider } from './components/Toast';
 import { NAV_EVENT, defaultPanel, parseAttentionKind, readUrlState, writeUrlState, type NavDetail } from './navigation';
 import { distinctTitle } from './views/runTitle';
@@ -241,6 +241,9 @@ const App: React.FC = () => {
       const update = JSON.parse(event.data) as DashboardSseEvent;
       console.log('Update received:', update);
 
+      // Insights fetches its own data, independent of the shared refresh below.
+      window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT));
+
       // Deduplicate: skip if a refresh is already in flight
       if (refreshInFlightRef.current) return;
       refreshInFlightRef.current = true;
@@ -267,7 +270,7 @@ const App: React.FC = () => {
         refreshInFlightRef.current = false;
       }
 
-      // Views (Command, Flow, Review…) refetch on this via useDashboardRefresh.
+      // Command and Review refresh after the shared data has been reconciled.
       window.dispatchEvent(new CustomEvent('dashboard:refresh', { detail: update }));
     };
     eventSource.addEventListener('runs.changed', onRunsChanged);

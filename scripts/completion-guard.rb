@@ -35,6 +35,7 @@ require "yaml"
 require "date"
 require "time"
 require_relative "authorization-ledger"
+require_relative "review-observations"
 
 module CompletionGuard
   GATE_STATUSES = %w[pending pass na].freeze
@@ -51,6 +52,10 @@ module CompletionGuard
   # Phase 2C: the keys of a gate's `ran` record and the shape of its url.
   RAN_KEYS = %w[by ref url].freeze
   RAN_URL_PATTERN = %r{\Ahttps://\S+\z}.freeze
+  # Slice 0B: the only history rows that may carry `defect_class`, a passing
+  # independent_review transition (the gate_history_row phase). validate-yaml.rb
+  # and learning-collector.rb both read it (docs/workflow-learning.md).
+  CLASSIFIED_REVIEW_PHASE = /\Agate independent_review: (?:pending|na|pass) -> pass\z/.freeze
   # Exit code a status writer uses when the guard refuses `done`. Distinct from
   # 3 (malformed output -> validation_failed) on purpose: a legitimate wait for
   # runtime acceptance is not a validation defect.
@@ -188,6 +193,13 @@ module CompletionGuard
       "A pass/na gate must also carry actor, reason and updated_at. " \
       "A gate bound to an authorization also needs authorization_refs to valid grants in authorization.yaml. " \
       "A gate that requires a record also needs a ran record (--ran-by plus --ran-ref/--ran-url)."
+  end
+
+  # SPAR-98 Step 0D. Readers that derive workflow state from history skip these
+  # metadata rows. The recording actor is pm or orchestrator; the reviewer is
+  # the verdict_ref, not this row.
+  def observation_row?(entry)
+    ReviewObservations.observation_row?(entry)
   end
 
   # meta.yaml event `agent` must be a STATUS_ACTORS value. `actor` on a gate is

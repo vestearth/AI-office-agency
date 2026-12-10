@@ -20,8 +20,6 @@ require_relative "gate-status-text"
 module GateViewJson
   module_function
 
-  ACCEPTANCE_GATES = %w[staging_acceptance authenticated_staging production_acceptance].freeze
-
   def unreadable(problem)
     {
       "readable" => false, "problem" => problem, "finished_phase" => nil, "ledger_readable" => nil,
@@ -38,13 +36,16 @@ module GateViewJson
     finished = view["finished_phase"]
     gates = view["gates"].map do |gate|
       entry = gate.merge("detail" => GateStatusText.suffix(gate, finished).sub(/\A — /, ""))
-      if ACCEPTANCE_GATES.include?(gate["name"]) && %w[pass na].include?(gate["status"])
-        record = status["completion_gates"].fetch(gate["name"])
+      record = status["completion_gates"].fetch(gate["name"])
+      reason = record["reason"].is_a?(String) ? record["reason"].scrub : ""
+      if %w[pass na].include?(gate["status"])
         entry["record"] = {
           "actor" => record["actor"].is_a?(String) ? record["actor"].scrub : "",
-          "reason" => record["reason"].is_a?(String) ? record["reason"].scrub : "",
+          "reason" => reason,
           "evidence_refs" => Array(record["evidence_refs"]).grep(/\Aev-\d+\z/)
         }
+      elsif gate["status"] == "pending" && !reason.strip.empty?
+        entry["pending_reason"] = reason
       end
       entry
     end

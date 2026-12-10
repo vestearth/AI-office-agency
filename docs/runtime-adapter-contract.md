@@ -156,6 +156,11 @@ never a missing key):
 }
 ```
 
+`recent_history` is the last five workflow transitions. Rows whose phase is
+`review_observations_recorded` stay in `status.yaml` history and are left
+out of this window, so a trailing observation cannot hide the latest
+transition.
+
 When a role's output file already exists on disk but has not yet been
 synced into `status.yaml` — the exact "did the work by hand, saved the
 file, about to re-run to record it" state

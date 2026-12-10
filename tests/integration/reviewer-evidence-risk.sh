@@ -464,7 +464,8 @@ for broken_key in risk_rules risk_depth; do
     # A real copy, not a symlink: __dir__ resolves symlinks and would point the
     # CLI back at the healthy office.
     cp "$ROOT/scripts/review-gate.rb" "$ROOT/scripts/classify-risk.rb" \
-       "$ROOT/scripts/resolve-office-config.rb" "$CLI_OFFICE/scripts/"
+       "$ROOT/scripts/resolve-office-config.rb" "$ROOT/scripts/review-observations.rb" \
+       "$CLI_OFFICE/scripts/"
     cp "$BROKEN_OFFICE/office.config.yaml" "$CLI_OFFICE/office.config.yaml"
     cli_out="$(AI_OFFICE_RUNS_DIR="$TMP_RUNS" ruby "$CLI_OFFICE/scripts/review-gate.rb" "$TASK" 2>&1)"
     cli_rc=$?

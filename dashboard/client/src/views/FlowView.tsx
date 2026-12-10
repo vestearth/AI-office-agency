@@ -1,9 +1,10 @@
 import { FLOW_BACKLOG_DAYS } from '../../../shared/flow';
 import { phaseLabel } from '../../../shared/statusLabels';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { ActionKind, FlowHealthStatus, FlowInsights, FlowMover } from '../../../shared/types';
 import { apiFetchJson } from '../api';
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { agentGlyph } from './agentDisplay';
 import { formatSpan } from './flowFormat';
 import { navigateTo } from '../navigation';
@@ -34,33 +35,19 @@ export function FlowView() {
   const [data, setData] = useState<FlowInsights | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    let controller: AbortController | null = null;
-    const load = () => {
-      controller?.abort();
-      controller = new AbortController();
-      const { signal } = controller;
-      apiFetchJson<FlowInsights>(`/api/analytics/flow?days=${days}`, { signal })
-        .then((next) => {
-          if (!active || signal.aborted) return;
-          setData(next);
-          setError(null);
-        })
-        .catch((err: unknown) => {
-          if (!active || signal.aborted) return;
-          setError(err instanceof Error ? err.message : String(err));
-        });
-    };
-    load();
-    const onRefresh = () => { if (active) load(); };
-    window.addEventListener('dashboard:refresh', onRefresh);
-    return () => {
-      active = false;
-      controller?.abort();
-      window.removeEventListener('dashboard:refresh', onRefresh);
-    };
+  const load = useCallback((signal: AbortSignal) => {
+    apiFetchJson<FlowInsights>(`/api/analytics/flow?days=${days}`, { signal })
+      .then((next) => {
+        if (signal.aborted) return;
+        setData(next);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (signal.aborted) return;
+        setError(err instanceof Error ? err.message : String(err));
+      });
   }, [days]);
+  useDashboardRefresh(load);
 
   const changeDays = (d: number) => {
     setDays(d);

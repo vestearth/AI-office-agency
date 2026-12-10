@@ -9,7 +9,7 @@ import { GatesCard } from './GatesCard';
 import { distinctTitle } from './runTitle';
 import { gateRungProgress } from './releaseProgress';
 import { formatMoved, formatStamp } from './monitorList';
-import { closedNote, idleLabel, metadataTag, timelinePreview, timelineView } from './monitorDetail';
+import { chronological, closedNote, idleLabel, metadataTag, timelinePreview, timelineView } from './monitorDetail';
 import { NextActionPreviewCard } from './NextActionPreviewCard';
 import { ACTOR_KEY, DecisionDialog } from './DecisionDialog';
 import { StartTaskDialog } from './StartTaskDialog';
@@ -85,6 +85,8 @@ export function MonitorView({
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [taskExpanded, setTaskExpanded] = useState(false);
   const [fileView, setFileView] = useState<RunFileResponse | null>(null);
+  const [gateSource, setGateSource] = useState<{ kind: 'file' | 'timeline'; id: string } | null>(null);
+  const gateSourceRef = useRef<HTMLDivElement>(null);
   const [decision, setDecision] = useState<{ action: DecisionAction; label: string } | null>(null);
   const [handoff, setHandoff] = useState(false);
 
@@ -94,11 +96,20 @@ export function MonitorView({
     }
   }, [logContent, logError, followTail, selectedLogFile]);
 
+  useEffect(() => {
+    const target = gateSourceRef.current;
+    if (gateSource && target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }, [gateSource]);
+
   // A new run starts collapsed with no file open; a refresh of the same run keeps the view.
   useEffect(() => {
     setTimelineExpanded(false);
     setTaskExpanded(false);
     setFileView(null);
+    setGateSource(null);
     setDecision(null);
     setHandoff(false);
   }, [selectedRunId]);
@@ -113,12 +124,19 @@ export function MonitorView({
   const openArtifact = async (name: string, type: string) => {
     if (!runDetail) return;
     if (type === 'log') { onSelectLogFile(name); return; }
-    setFileView({ name, content: 'Loading…', truncated: false });
+    const loadingFile = { name, content: 'Loading…', truncated: false };
+    setFileView(loadingFile);
     try {
-      setFileView(await apiFetchJson<RunFileResponse>(`/api/runs/${runDetail.id}/file/${encodeURIComponent(name)}`));
+      const file = await apiFetchJson<RunFileResponse>(`/api/runs/${runDetail.id}/file/${encodeURIComponent(name)}`);
+      setFileView((current) => current === loadingFile ? file : current);
     } catch {
-      setFileView({ name, content: '(failed to load file)', truncated: false });
+      setFileView((current) => current === loadingFile ? { name, content: '(failed to load file)', truncated: false } : current);
     }
+  };
+
+  const openGateArtifact = (name: string) => {
+    setGateSource({ kind: 'file', id: name });
+    void openArtifact(name, 'yaml');
   };
 
   const healthHeadline =
@@ -142,6 +160,15 @@ export function MonitorView({
 
   const idle = idleLabel(review);
   const closed = closedNote(review);
+  const actionReason = !closed && review?.requiresAction ? review.actionReason : null;
+  const needsGrant = Boolean(actionReason && review?.actionKind === 'authorization_required');
+  const waitsOn = closed ? [] : (runDetail?.waitsOn ?? []).filter(
+    (wait) => !(needsGrant && wait.kind === 'operator_approval' && !wait.ref),
+  );
+  const showUnblock = needsGrant || waitsOn.length > 0;
+  const actionFirst = Boolean(actionReason || showUnblock);
+  const actor = runDetail ? runActor(runDetail.currentStep, runDetail.currentAgent) : undefined;
+  const actorShownInHandoff = actionFirst && actor && actor === runDetail?.nextActionPreview?.targetRole;
   // Review decisions mean something only while a run is in review or a decision is pending;
   // elsewhere the buttons stay folded so an opened-only task is not one click from "Approve".
   const reviewable = runDetail?.status === 'waiting_review'
@@ -149,6 +176,21 @@ export function MonitorView({
   const timeline = runDetail ? timelineView(runDetail.timeline, timelineExpanded) : null;
   const preview = runDetail ? timelinePreview(runDetail.timeline) : null;
   const logArtifacts = runDetail?.artifacts.filter((a) => a.type === 'log') ?? [];
+  const gateHistory = runDetail?.gates ? chronological(runDetail.timeline).reverse() : [];
+  const hasYamlArtifact = (name: string) => runDetail?.artifacts.some((a) => a.name === name && a.type === 'yaml');
+  const sourceForGate = (name: string) => {
+    const prefix = `gate ${name}:`;
+    const event = gateHistory.find((entry) => entry.action.trim().replace(/^['"]/, '').startsWith(prefix));
+    if (event) return {
+      label: 'View in Timeline',
+      open: () => {
+        setTimelineExpanded(true);
+        setGateSource({ kind: 'timeline', id: event.id });
+      },
+    };
+    return hasYamlArtifact('status.yaml') ? { label: 'Open status.yaml', open: () => openGateArtifact('status.yaml') } : null;
+  };
+  const focusFile = gateSource?.kind === 'file' && gateSource.id === fileView?.name;
 
   return (
     <div>
@@ -221,7 +263,7 @@ export function MonitorView({
                   {runDetail.id}{distinctTitle(runDetail.id, runDetail.title) && `: ${distinctTitle(runDetail.id, runDetail.title)}`}
                 </h1>
                 <div className="monitor-run-meta">
-                  <span>{agentGlyph(runActor(runDetail.currentStep, runDetail.currentAgent))} {runActor(runDetail.currentStep, runDetail.currentAgent) || 'no agent'}</span>
+                  {!actorShownInHandoff && <span>{agentGlyph(actor)} {actor || 'no agent'}</span>}
                   {runDetail.currentConductor && (
                     <span style={{ color: KIND_COLOR.operator }}>
                       conducted by {agentGlyph(runDetail.currentConductor)} {runDetail.currentConductor}
@@ -251,29 +293,37 @@ export function MonitorView({
                   {closed.reason && <span>{closed.reason}</span>}
                 </div>
               )}
-              {review?.requiresAction && review.actionReason && (
-                <div className="monitor-action-reason">
-                  <strong>Why it needs you</strong>
-                  <span>{review.actionReason}{review.recommendedAction && !isShellCommand(review.recommendedAction) ? ` ${review.recommendedAction}` : ''}</span>
-                  {review.recommendedAction && isShellCommand(review.recommendedAction) && (
-                    <CommandCopy command={review.recommendedAction} label={`Copy the command for ${runDetail.id}`} />
+              {actionFirst && (
+                <section className="monitor-action-reason" aria-labelledby="monitor-unblock-heading">
+                  <h2 id="monitor-unblock-heading">{showUnblock ? 'What unblocks this task' : 'Why it needs you'}</h2>
+                  {actionReason && (
+                    <div className="monitor-action-summary">
+                      {needsGrant && <strong>Operator grant required</strong>}
+                      <span>{actionReason}{review?.recommendedAction && !isShellCommand(review.recommendedAction) ? ` ${review.recommendedAction}` : ''}</span>
+                      {review?.recommendedAction && isShellCommand(review.recommendedAction) && (
+                        <CommandCopy command={review.recommendedAction}
+                          label={`Copy the ${needsGrant ? 'grant ' : ''}command for ${runDetail.id}`} />
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-              {runDetail.waitsOn && runDetail.waitsOn.length > 0 && (
-                <div className="monitor-waits" aria-label="Waits on">
-                  <strong>Waits on</strong>
-                  {runDetail.waitsOn.map((w) => (
-                    <span key={`${w.kind}|${w.ref ?? ''}`} className="monitor-wait-chip">
-                      {WAIT_KIND_LABEL[w.kind]}
-                      {w.ref && <> via <button type="button" className="action-waits-link" onClick={() => onSelectRun(w.ref!)}>{w.ref}</button></>}
-                    </span>
-                  ))}
-                </div>
+                  {waitsOn.length > 0 && (
+                    <ul className="monitor-waits" aria-label="Waits on">
+                      {waitsOn.map(({ kind, ref }) => {
+                        const productionDependency = kind === 'prod_run' && ref && ref !== runDetail.id;
+                        return (
+                          <li key={`${kind}|${ref ?? ''}`}>
+                            {productionDependency ? 'Waiting on production task' : `Waiting for ${WAIT_KIND_LABEL[kind]}`}
+                            {ref && <>{productionDependency ? ' ' : ' via '}<button type="button" className="action-waits-link" onClick={() => onSelectRun(ref)}>{ref}</button></>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
               )}
               <div className="monitor-decision-grid">
                 {runDetail.nextActionPreview && !closed && (
-                  <NextActionPreviewCard preview={runDetail.nextActionPreview} onOpen={() => setHandoff(true)} />
+                  <NextActionPreviewCard preview={runDetail.nextActionPreview} secondary={actionFirst} onOpen={() => setHandoff(true)} />
                 )}
                 <div className="monitor-decision-side">
                   {review && (
@@ -330,10 +380,11 @@ export function MonitorView({
             <div className="monitor-detail-grid">
               <div className="monitor-primary-column">
                 {fileView && (
-                  <div className="card monitor-section-card">
+                  <div className={`card monitor-section-card${focusFile ? ' monitor-source-target' : ''}`}
+                    tabIndex={focusFile ? -1 : undefined} ref={focusFile ? gateSourceRef : undefined}>
                     <div className="panel-heading">
                       <span>File · {fileView.name}</span>
-                      <button type="button" className="monitor-icon-button" aria-label="Close file" onClick={() => setFileView(null)}>
+                      <button type="button" className="monitor-icon-button" aria-label="Close file" onClick={() => { setFileView(null); setGateSource(null); }}>
                         <X size={14} />
                       </button>
                     </div>
@@ -361,8 +412,12 @@ export function MonitorView({
                             </button>
                           );
                         }
-                        const event = entry.event; const tag = metadataTag(event.action); return (
-                        <div key={event.id} className={`timeline-item ${tag ? 'timeline-meta' : ''}`}>
+                        const event = entry.event;
+                        const tag = metadataTag(event.action);
+                        const focusEvent = gateSource?.kind === 'timeline' && gateSource.id === event.id;
+                        return (
+                        <div key={event.id} className={`timeline-item ${tag ? 'timeline-meta' : ''}${focusEvent ? ' monitor-source-target' : ''}`}
+                          tabIndex={focusEvent ? -1 : undefined} ref={focusEvent ? gateSourceRef : undefined}>
                           <div className="timeline-dot"></div>
                           <div style={{ fontWeight: 600, fontSize: '14px' }}>
                             <span>{agentGlyph(event.agent)} </span>
@@ -445,8 +500,8 @@ export function MonitorView({
                 {runDetail.gates && (
                   <GatesCard
                     view={runDetail.gates}
-                    onOpenEvidence={runDetail.artifacts.some((a) => a.name === 'evidence.yaml' && a.type === 'yaml')
-                      ? () => openArtifact('evidence.yaml', 'yaml') : undefined}
+                    onOpenEvidence={hasYamlArtifact('evidence.yaml') ? () => openGateArtifact('evidence.yaml') : undefined}
+                    sourceForGate={sourceForGate}
                   />
                 )}
 

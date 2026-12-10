@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { globalReviewModel } from '../services/reviewModel';
+import { globalGateViews } from '../services/gateView';
 import type { ReviewModelResponse } from '@shared/types';
 
 const router = Router();
 
 router.get('/', async (_req, res) => {
   try {
-    const reviews = await globalReviewModel.getReviewSummaries();
+    const reviews = await globalGateViews.withReportGateReads((readGate) => globalReviewModel.getReviewSummaries(readGate));
     // Phase 2F gate kinds first, in classification order; the existing kinds keep
     // their relative order.
     const priority = {

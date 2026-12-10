@@ -36,6 +36,7 @@
 #   ruby scripts/update-completion-gate.rb <TASK_ID> na      <GATE> --actor <A> --reason <R>
 #   ruby scripts/update-completion-gate.rb <TASK_ID> depend  <GATE> --after G1,G2 --actor <A> --reason <R>
 #   ruby scripts/update-completion-gate.rb <TASK_ID> require-record <GATE> --actor <A> --reason <R>
+#   ruby scripts/update-completion-gate.rb <TASK_ID> record-review --actor <pm|orchestrator> --reason <R> --review-observations-file <PATH>
 #
 # Exit: 0 ok; 2 usage error or invalid transition; 3 unreadable or missing
 # status.yaml / authorization ledger, non-map completion_gates, malformed
@@ -60,7 +61,8 @@ def usage!(message = nil)
   warn message if message
   warn "Usage: update-completion-gate.rb <TASK_ID> <declare|pass|na|depend|require-record> <GATE> --actor <A> [--reason <R>] " \
        "[--evidence ev-001,ev-002] [--requires-authorization <action>] [--authorization authz-001,authz-002] " \
-       "[--after G1,G2] [--requires-record] [--ran-by B --ran-ref R --ran-url https://...]"
+       "[--defect-class CLASS (pass independent_review only)] [--after G1,G2] [--requires-record] [--ran-by B --ran-ref R --ran-url https://...]"
+  warn "       update-completion-gate.rb <TASK_ID> record-review --actor <pm|orchestrator> --reason <R> --review-observations-file <PATH>"
   exit 2
 end
 
@@ -68,10 +70,16 @@ args, not_utf8 = CompletionGuard.utf8_argv(ARGV)
 usage!("argument #{not_utf8.scrub.inspect} is not valid UTF-8") if not_utf8
 task_id = args.shift
 action = args.shift
-gate_name = args.shift
-usage! if task_id.nil? || action.nil? || gate_name.nil?
-usage!("unknown action '#{action}' (expected declare, pass, na, depend or require-record)") unless TRANSITIONS.key?(action)
-usage!("gate name '#{gate_name}' must match #{CompletionGuard::GATE_NAME_PATTERN.inspect}") unless gate_name.match?(CompletionGuard::GATE_NAME_PATTERN)
+usage! if task_id.nil? || action.nil?
+record_review = action == "record-review"
+if record_review
+  gate_name = nil
+else
+  gate_name = args.shift
+  usage! if gate_name.nil?
+  usage!("unknown action '#{action}' (expected declare, pass, na, depend, require-record or record-review)") unless TRANSITIONS.key?(action)
+  usage!("gate name '#{gate_name}' must match #{CompletionGuard::GATE_NAME_PATTERN.inspect}") unless gate_name.match?(CompletionGuard::GATE_NAME_PATTERN)
+end
 
 opts = {}
 until args.empty?
@@ -88,6 +96,12 @@ until args.empty?
   # would otherwise swallow it and silently drop the requirement.
   usage!("flag #{flag} needs a value, not --requires-record") if value == "--requires-record"
   case flag
+  when "--defect-class"
+    usage!("duplicate --defect-class") if opts.key?(:defect_class)
+    opts[:defect_class] = value
+  when "--review-observations-file"
+    usage!("duplicate --review-observations-file") if opts.key?(:review_observations_file)
+    opts[:review_observations_file] = value
   when "--actor" then opts[:actor] = value.strip
   when "--reason" then opts[:reason] = value.strip
   when "--evidence" then opts[:evidence] = value.split(",").map(&:strip).reject(&:empty?)
@@ -100,6 +114,28 @@ until args.empty?
     opts[key] = value.strip
   else usage!("unknown flag #{flag}")
   end
+end
+
+if record_review
+  allowed = %i[actor reason review_observations_file]
+  extra = opts.keys - allowed
+  unless extra.empty?
+    usage!("record-review does not accept #{extra.map { |key| "--#{key.to_s.tr('_', '-')}" }.join(', ')}")
+  end
+  usage!("--reason is required for record-review") if opts[:reason].to_s.empty?
+  usage!("--review-observations-file is required") if opts[:review_observations_file].to_s.empty?
+  unless opts[:actor].to_s.empty? || ReviewObservations::RECORDING_ACTORS.include?(opts[:actor])
+    usage!("record-review actor must be pm or orchestrator")
+  end
+elsif opts.key?(:review_observations_file)
+  usage!("--review-observations-file is only valid with record-review")
+end
+
+if opts.key?(:defect_class)
+  usage!("--defect-class requires pass independent_review") unless action == "pass" && gate_name == "independent_review"
+  schema = YAML.safe_load(File.read(File.join(OFFICE_DIR, "schemas/reviewer-output.schema.yaml")))
+  classes = schema.fetch("properties").fetch("defect_class").fetch("enum")
+  usage!("unknown defect class: #{opts[:defect_class]}") unless classes.include?(opts[:defect_class])
 end
 
 usage!("--actor is required") if opts[:actor].to_s.empty?
@@ -166,6 +202,53 @@ status = begin
 rescue Psych::SyntaxError => e
   warn "status.yaml is corrupt for #{task_id}: #{e.message}"
   exit 3
+end
+
+if record_review
+  unless status.is_a?(Hash)
+    warn "status.yaml is not a map for #{task_id}"
+    exit 3
+  end
+  submission, load_errors = ReviewObservations.load_submission(opts[:review_observations_file])
+  unless load_errors.empty?
+    warn load_errors.join("\n")
+    exit 2
+  end
+  known_evidence = if ReviewObservations.office_evidence_cited?(status["history"], submission)
+                     ReviewObservations.known_evidence_ids(task_dir)
+                   else
+                     []
+                   end
+  plan = ReviewObservations.plan_append(
+    status["history"], submission, now: pass_time, known_evidence: known_evidence
+  )
+  if plan["action"] == "reject"
+    warn plan["errors"].join("\n")
+    exit plan["exit_code"]
+  end
+  if plan["action"] == "noop"
+    puts "review observations: unchanged"
+    exit 0
+  end
+  row = {
+    "phase" => ReviewObservations::PHASE,
+    "agent" => opts[:actor],
+    "reason" => opts[:reason],
+    "at" => now,
+    "review_observations" => plan["entries"]
+  }
+  status["history"] = [] unless status["history"].is_a?(Array)
+  status["history"] << CompletionGuard.with_operator(row)
+  tmp_path = "#{status_path}.tmp.#{$$}"
+  begin
+    File.write(tmp_path, YAML.dump(status))
+    File.rename(tmp_path, status_path)
+  rescue StandardError => e
+    File.delete(tmp_path) if File.exist?(tmp_path)
+    raise e
+  end
+  puts "review observations: recorded #{plan['entries'].size}"
+  exit 0
 end
 
 phase = status["phase"].to_s.strip
@@ -307,7 +390,9 @@ else
   )
   history_row = CompletionGuard.gate_history_row(gate_name, old_status, new_status,
                                                  actor: opts[:actor], reason: opts[:reason], at: now)
+  history_row["defect_class"] = opts[:defect_class] if opts.key?(:defect_class)
   event_details = CompletionGuard.gate_transition_details(gate_name, old_status, new_status, opts[:actor])
+  event_details += " defect_class=#{opts[:defect_class]}" if opts.key?(:defect_class)
   summary = "gate #{gate_name}: #{old_status} -> #{new_status}"
 end
 

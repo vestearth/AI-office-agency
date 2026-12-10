@@ -1,12 +1,20 @@
 import { useEffect } from 'react';
+import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream';
 
-// Shared by the dashboard views. App.tsx bridges the SSE 'runs.changed' stream to
-// a window 'dashboard:refresh' event; this re-runs `callback` on each one so a
-// view refetches its data live. (Views that need the event detail — e.g. Command
-// for incremental loads — keep their own listener.)
-export function useDashboardRefresh(callback: () => void) {
+/** Load the active Insights view on mount and whenever the run stream changes. */
+export function useDashboardRefresh(load: (signal: AbortSignal) => void) {
   useEffect(() => {
-    window.addEventListener('dashboard:refresh', callback);
-    return () => window.removeEventListener('dashboard:refresh', callback);
-  }, [callback]);
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      controller = new AbortController();
+      load(controller.signal);
+    };
+    refresh();
+    window.addEventListener(INSIGHTS_REFRESH_EVENT, refresh);
+    return () => {
+      controller?.abort();
+      window.removeEventListener(INSIGHTS_REFRESH_EVENT, refresh);
+    };
+  }, [load]);
 }

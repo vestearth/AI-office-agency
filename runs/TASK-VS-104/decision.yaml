@@ -1,0 +1,15 @@
+---
+task_id: TASK-VS-104
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-01T12:14:46Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth said "ปิดเลย" after confirming
+    the fix on prod. slip-api #201 (main 68633a8) and slip-admin #72 (main d37f57b)
+    merged after independent review (slip-api round 1 REQUEST CHANGES, fixed; round
+    2 APPROVE). Staging via slip-api#202 / slip-admin#73 (authz-001); prod via slip-api#203
+    (with TASK-VS-103 and migration 091, by Earth''s choice) / slip-admin#74 (authz-002),
+    checks ev-008 / ev-009. Acceptance observed by Earth on prod: the reported user''s
+    Free Trial and Free Trial Line (claimed 2026-10-12) now listed. All four gates
+    passed; knowledge closeout routed to capture.'

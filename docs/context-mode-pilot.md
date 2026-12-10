@@ -1,8 +1,7 @@
 # context-mode pilot plan (one lane)
 
-Status: **phase 0 done, not installed** (2026-10-18). The guard and its rule
-exist; context-mode itself is not installed and the guard is not yet wired in
-`settings.json`.
+Status: **closed 2026-12-10 — INSUFFICIENT_EVIDENCE (adoption criteria not
+demonstrated).** See [Pilot closeout](#pilot-closeout-2026-12-10).
 
 [context-mode](https://github.com/mksglu/context-mode) keeps large tool output
 (logs, `gh api` JSON, CloudWatch pages) out of the context window by running it
@@ -239,8 +238,8 @@ root `CLAUDE.md` pilot section. A slip counts as an evidence incident (below).
 
 ### Pilot log
 
-One row per session that called a `ctx_*` tool. The decision (about
-2026-10-25) is made from these rows only.
+The pilot log was intended to have one row per session that called a `ctx_*`
+tool, with a decision around 2026-10-25.
 
 An **evidence incident** is any of the following:
 - a sandboxed or filtered result left out a line that changed a conclusion,
@@ -253,6 +252,27 @@ An **evidence incident** is any of the following:
 | Date | Session / task | Investigation? | `ctx_stats` saved (bytes, %) | Guard blocks (what) | Evidence incidents | Notes |
 |---|---|---|---|---|---|---|
 | 2026-10-18 | live guard canary (phase 1 check) | no | n/a (checks only) | 2 (Android canary, `go test`) — both intended | 0 | not counted toward savings |
+
+### Pilot closeout (2026-12-10)
+
+**INSUFFICIENT_EVIDENCE — adoption criteria not demonstrated.** The
+2026-10-18 canary recorded two intended guard blocks. At closeout, 405
+per-PID telemetry files from 2026-10-18 through 2026-12-10 contained one
+call-bearing record, for that canary (`ctx_doctor` and `ctx_execute`,
+zero reported token savings). PID reuse can overwrite files; the telemetry
+does not label investigation sessions. The available evidence contains no
+qualifying investigation measurement for the ≥30% criterion. The planned
+decision window around 2026-10-25 had elapsed.
+
+Applied the exit rule on 2026-12-10. Confirmed a single workspace-local Claude
+Code MCP registration pointing at its dedicated npm prefix
+(`context-mode@1.0.169`), then ran
+`claude mcp remove -s local context-mode` from the workspace root. Checked the
+other Claude MCP registrations and the shared MCP and hook/settings files
+against their before-state. The dedicated prefix was moved out of its
+registered location as a reversible rollback copy; telemetry was retained.
+The full plugin remains unapproved. Any future experiment needs a separate
+operator decision and a bounded measurement plan.
 
 **Phase 2 — full plugin (only if phase 1 passes, separate decision)**
 - Needs answers for C2 (curl smoke convention, or patch the routing),

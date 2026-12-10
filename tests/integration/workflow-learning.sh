@@ -119,5 +119,57 @@ validator_enum="$(ruby -e 'src = File.read(ARGV[0], encoding: "UTF-8"); m = src.
 collector_enum="$(ruby "$COLLECTOR" --json | ruby -rjson -e 'print JSON.parse(STDIN.read)["classes"].sort.join(",")')"
 assert_eq "$collector_enum" "$validator_enum" "collector reports the validator's classes"
 
+echo "== Opt-in conductor review classifications =="
+gate() { ruby "$ROOT/scripts/update-completion-gate.rb" "$@"; }
+for id in TASK-VS-901 TASK-VS-902 TASK-VS-903; do
+  status "$id" assigned 2026-10-11 "pending -> assigned"
+  gate "$id" declare independent_review --actor pm
+done
+review() { gate "$1" pass independent_review --actor reviewer --reason "$2" "${@:3}"; }
+cp "$RUNS/TASK-VS-901/status.yaml" "$TMP_DIR/before.yaml"
+# Refused as a usage error (exit 2) with its own message: a crash also exits
+# non-zero and must not pass for a refusal.
+rc=0; review TASK-VS-901 "time source" --defect-class unknown >"$TMP_DIR/gate.log" 2>&1 || rc=$?
+assert_eq "$rc" "2" "an unknown class is a usage error"
+grep -qF "unknown defect class: unknown" "$TMP_DIR/gate.log" || fail "unknown class refused for another reason: $(cat "$TMP_DIR/gate.log")"
+cmp "$TMP_DIR/before.yaml" "$RUNS/TASK-VS-901/status.yaml"
+if gate TASK-VS-901 pass another_gate --actor reviewer --reason test --defect-class logic_error >"$TMP_DIR/gate.log" 2>&1; then
+  fail "classifier accepted a non-review gate"
+fi
+grep -qF -- "--defect-class requires pass independent_review" "$TMP_DIR/gate.log"
+cmp "$TMP_DIR/before.yaml" "$RUNS/TASK-VS-901/status.yaml"
+review TASK-VS-901 "corrected time source" --defect-class logic_error
+review TASK-VS-902 "corrected receipt selection" --defect-class logic_error
+review TASK-VS-903 "review complete"
+if grep -q 'defect_class:' "$RUNS/TASK-VS-903/status.yaml"; then fail "opt-out wrote a class"; fi
+# The meta.yaml event mirrors the class; an opt-out event names none.
+gate_event() { ruby -rdate -ryaml -e 'm = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]); print m["events"].select { |e| e["type"] == "completion_gate_updated" }.last["details"]' "$RUNS/$1/meta.yaml"; }
+assert_eq "$(gate_event TASK-VS-901)" "gate=independent_review pending->pass actor=reviewer defect_class=logic_error" "meta event records the class"
+assert_eq "$(gate_event TASK-VS-903)" "gate=independent_review pending->pass actor=reviewer" "an opt-out meta event names no class"
+# A class on any other row (here a review gate leaving pass) is not a review
+# classification: the collector skips it, as the validator rejects it.
+ruby -rdate -ryaml -e 'f = ARGV[0]; d = YAML.safe_load(File.read(f), permitted_classes: [Date, Time]); d["history"] << { "phase" => "gate independent_review: pass -> na", "agent" => "pm", "reason" => "x", "defect_class" => "regression" }; File.write(f, YAML.dump(d))' "$RUNS/TASK-VS-903/status.yaml"
+printf 'review_verdict: changes_requested\ndefect_class: logic_error\n' > "$RUNS/TASK-VS-901/reviewer-output.yaml"
+json="$(ruby "$COLLECTOR" --json)"
+assert_eq "$(j defect_classes regression)" "null" "a class off a passing review row is not counted"
+assert_eq "$(j defect_classes logic_error tasks)" '["TASK-VS-901","TASK-VS-902"]' "one count per distinct task"
+assert_eq "$(j defect_classes logic_error count)" 2 "duplicate sources counted once"
+
+# Feed a row produced by the real writer into an otherwise valid task fixture.
+ruby -ryaml -e '
+  dst, src = ARGV
+  opts = { permitted_classes: [Date, Time] }
+  data = YAML.safe_load(File.read(dst), **opts)
+  row = YAML.safe_load(File.read(src), **opts).fetch("history").last
+  abort "classification missing in gate history" unless row["defect_class"] == "logic_error"
+  data.fetch("history") << row
+  File.write(dst, YAML.dump(data))
+' -rdate "$V/status.yaml" "$RUNS/TASK-VS-901/status.yaml"
+ruby -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0])); d.delete("defect_class"); File.write(ARGV[0], YAML.dump(d))' "$V/reviewer-output.yaml"
+ruby "$VALIDATOR" "$V" >"$TMP_DIR/v.log" 2>&1 || fail "writer output must validate: $(cat "$TMP_DIR/v.log")"
+ruby -rdate -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]); d["history"].last["phase"] = "assigned -> done"; File.write(ARGV[0], YAML.dump(d))' "$V/status.yaml"
+if ruby "$VALIDATOR" "$V" >"$TMP_DIR/v.log" 2>&1; then fail "classification on a non-review history row validated"; fi
+grep -qF "requires a passing independent_review transition" "$TMP_DIR/v.log"
+
 SUITE_DONE=1
 echo "[PASS] workflow-learning: defect_class and read-only collector (#58)"

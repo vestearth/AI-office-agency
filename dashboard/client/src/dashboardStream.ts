@@ -1,4 +1,5 @@
 const EVENT = 'dashboard:stream';
+export const INSIGHTS_REFRESH_EVENT = 'dashboard:insights-refresh';
 
 /** `connecting` until the first SSE open or error. A later close is `closed`, not still connecting. */
 export type StreamPhase = 'connecting' | 'open' | 'closed';

@@ -756,6 +756,13 @@ def validate_status(data, label, errors, task_dir: nil)
         %w[phase agent reason].each do |key|
           expect_string(entry[key], "#{label}.history[#{index}].#{key}", errors)
         end
+        if entry.key?("defect_class")
+          field = "#{label}.history[#{index}].defect_class"
+          expect_enum(entry["defect_class"], DEFECT_CLASSES, field, errors)
+          unless entry["phase"].to_s.match?(CompletionGuard::CLASSIFIED_REVIEW_PHASE)
+            errors << "#{field} requires a passing independent_review transition"
+          end
+        end
         # Optional: the AI tool that wrote the row; never a role (ADR-0003).
         if entry.key?("operator")
           expect_enum(entry["operator"], CompletionGuard::HISTORY_OPERATORS, "#{label}.history[#{index}].operator", errors)
@@ -764,6 +771,7 @@ def validate_status(data, label, errors, task_dir: nil)
         errors << "#{label}.history[#{index}] must be a map"
       end
     end
+    errors.concat(ReviewObservations.history_errors(data["history"], "#{label}.history", task_dir: task_dir)) if data["history"].is_a?(Array)
   end
 
   if data.key?("handoff")

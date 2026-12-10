@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { stat } from 'node:fs/promises';
 import path from 'path';
 import { promisify } from 'node:util';
 import { config } from '../config';
@@ -91,6 +92,7 @@ function parseGateEntry(value: unknown, i: number): GateEntry {
     passable: bool(gate.passable, field('passable')),
     unresolvedReason: strOrNull(gate.unresolved_reason, field('unresolved_reason')),
     detail: str(gate.detail, field('detail')),
+    ...(gate.pending_reason !== undefined && { pendingReason: str(gate.pending_reason, field('pending_reason')) }),
     ...(basis && { record: {
       actor: str(basis.actor, field('record.actor')),
       reason: str(basis.reason, field('record.reason')),
@@ -136,6 +138,25 @@ export interface ExpiryTimers {
   set: (callback: () => void, ms: number) => NodeJS.Timeout;
   clear: (timer: NodeJS.Timeout) => void;
 }
+export type ReadGateView = (taskDir: string) => Promise<GateView>;
+
+type ReportGateRead = {
+  version: string;
+  result: Promise<{ view: GateView; reusable: boolean }>;
+};
+
+// These are the inputs read by gate-view-json.rb and CompletionGuard.
+async function gateInputVersion(taskDir: string): Promise<string | null> {
+  const versions = await Promise.all(['status.yaml', 'decision.yaml', 'authorization.yaml'].map(async (file) => {
+    try {
+      const { dev, ino, ctimeNs, mtimeNs, size } = await stat(path.join(taskDir, file), { bigint: true });
+      return `${dev}:${ino}:${ctimeNs}:${mtimeNs}:${size}`;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : null;
+    }
+  }));
+  return versions.includes(null) ? null : versions.join('|');
+}
 
 const REAL_TIMERS: ExpiryTimers = { now: Date.now, set: (callback, ms) => setTimeout(callback, ms).unref(), clear: clearTimeout };
 // The guard floors "now" to whole seconds, so a re-read lands a second after the expiry.
@@ -146,6 +167,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 export class GateViewService {
   private running = 0;
   private readonly queued: Array<() => void> = [];
+  private reportReads: { active: number; entries: Map<string, ReportGateRead> } | null = null;
   private expiry: { at: number; timer: NodeJS.Timeout } | null = null;
   private expiryListener: ((taskDir: string) => void) | null = null;
 
@@ -166,6 +188,41 @@ export class GateViewService {
    */
   onGrantExpiry(listener: (taskDir: string) => void): void {
     this.expiryListener = listener;
+  }
+
+  async withReportGateReads<T>(report: (read: ReadGateView) => Promise<T>): Promise<T> {
+    // Keep completed reads available to an overlapping report as it walks the same tasks.
+    const reads = this.reportReads ??= { active: 0, entries: new Map() };
+    reads.active++;
+    try {
+      return await report((taskDir) => this.readForReport(reads.entries, taskDir));
+    } finally {
+      if (--reads.active === 0) this.reportReads = null;
+    }
+  }
+
+  private async readForReport(entries: Map<string, ReportGateRead>, taskDir: string): Promise<GateView> {
+    const version = await gateInputVersion(taskDir);
+    if (version === null) return this.load(taskDir);
+    const existing = entries.get(taskDir);
+    if (existing?.version === version) {
+      const { view, reusable } = await existing.result;
+      if (reusable && await gateInputVersion(taskDir) === version) return view;
+      return this.load(taskDir);
+    }
+
+    const result = this.load(taskDir).then(async (view) => ({
+      view,
+      // Pending grants can start or expire without a file change. Leave those reads to Ruby.
+      reusable: view.readable && view.ledgerReadable === true &&
+        !view.gates.some((gate) => gate.status === 'pending' && gate.requiresAuthorization !== null) &&
+        await gateInputVersion(taskDir) === version,
+    }));
+    const entry = { version, result };
+    entries.set(taskDir, entry);
+    const { view, reusable } = await result;
+    if (!reusable && entries.get(taskDir) === entry) entries.delete(taskDir);
+    return view;
   }
 
   /** Never rejects: any failure is an unreadable view, never an empty all-clear. */
