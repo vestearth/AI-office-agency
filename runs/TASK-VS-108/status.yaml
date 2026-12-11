@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-108
 task_label: 'slip-api: filter GET /v1/admin/kyc by from/to (SPAR-99)'
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -111,8 +111,22 @@ history:
   operator: claude
 - phase: 'promotion: staging and prod'
   agent: devops
-  reason: 'Earth approved staging (2026-12-11 "Merge และขึ้น staging", authz-001) and prod (2026-12-11 "ขึ้น prod", authz-002). slip-api main b88e84f (735e0e9): staging e8e6ea7..4941997 (#213; Deploy STAGING red only on the 10-min services-stable wait after a first task hit SQLSTATE 53300; slip-api-staging:244 COMPLETED, clean boot, ev-010), then prod e18c60c..aa0a683 (#215 from release/TASK-VS-108-production, tree = T2 18e951f, Deploy PRODUCTION success, slip-api-production:187, image production-sha-aa0a683, 3/3). Env and secrets unchanged from :186 (27 entries). 05:10:47-05:32:45Z: 10684 requests, 0 5xx, 0 ERROR lines (ev-013). Rollback: slip-api-production:186. Competing PR #214 closed on Earth instruction (ev-012). Run stays open until Earth says to close it.'
+  reason: 'Earth approved staging (2026-12-11 "Merge และขึ้น staging", authz-001)
+    and prod (2026-12-11 "ขึ้น prod", authz-002). slip-api main b88e84f (735e0e9):
+    staging e8e6ea7..4941997 (#213; Deploy STAGING red only on the 10-min services-stable
+    wait after a first task hit SQLSTATE 53300; slip-api-staging:244 COMPLETED, clean
+    boot, ev-010), then prod e18c60c..aa0a683 (#215 from release/TASK-VS-108-production,
+    tree = T2 18e951f, Deploy PRODUCTION success, slip-api-production:187, image production-sha-aa0a683,
+    3/3). Env and secrets unchanged from :186 (27 entries). 05:10:47-05:32:45Z: 10684
+    requests, 0 5xx, 0 ERROR lines (ev-013). Rollback: slip-api-production:186. Competing
+    PR #214 closed on Earth instruction (ev-012). Run stays open until Earth says
+    to close it.'
   at: '2026-12-11T05:34:58Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T06:01:26Z'
   operator: claude
 completion_gates:
   implementation_verification:
@@ -231,3 +245,4 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T053406Z-slip-api-admin-kyc.yaml'
     updated_at: '2026-12-11T05:34:06Z'
     evidence_refs: []
+decision_applied_at: '2026-12-11T06:01:26Z'
