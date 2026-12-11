@@ -1,0 +1,23 @@
+---
+task_id: TASK-VS-114
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: 'Earth replied ''อนุมัติ staging'' in Claude chat on 2026-12-11 after reviewing
+    PR #86'
+  at: '2026-12-11T12:30:57Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-admin PR #86 (e35fb22) merged to main and promoted main to
+    staging'
+- id: authz-002
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth replied 'อนุมัติ prod' in Claude chat on 2026-12-11 after the staging
+    check of TASK-VS-114
+  at: '2026-12-11T12:41:23Z'
+  action: deploy_production
+  scope: 'SparqLab/slip-admin staging b48c883 (only new commit e35fb22, PR #86) promoted
+    to prod via PR; rollback slip-admin-production:125'

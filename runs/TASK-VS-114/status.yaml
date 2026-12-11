@@ -1,0 +1,150 @@
+---
+task_id: TASK-VS-114
+task_label: 'slip-admin Overview: skip the capped slip scan and stop it blocking the
+  page'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-11T12:17:27Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-11T12:17:27Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-11T12:17:27Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-11T12:17:27Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T12:17:27Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'Verified slip-admin e35fb22 (PR #86): new overview-slip-usage test fails
+    on origin/main (40 list requests, Finance loading held) and passes on the fix;
+    bun test 49 pass, typecheck and build pass'
+  at: '2026-12-11T12:22:12Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'PR #86 merged to main (4f90a03), PR #87 main->staging (b48c883, tree =
+    main); Deploy STAGING 48783182238 success; slip-admin-staging:142 COMPLETED 1/1
+    on staging-sha-b48c883'
+  at: '2026-12-11T12:37:34Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: dev
+  reason: 'Claude browser on staging: Today page un-dimmed 1170 ms before the slip
+    list scan (1219 ms); This month un-dimmed 757 ms, slip usage done 2068 ms; Peak
+    hours still shown (09:00-12:00, 39%, 148 slips). Over-cap skip covered by unit
+    test only (staging under 4,000)'
+  at: '2026-12-11T12:37:34Z'
+  operator: claude
+- phase: 'production: slip-admin-production:125 -> :126'
+  agent: devops
+  reason: 'Earth approved prod in chat after the staging check (2026-12-11, authz-002).
+    slip-admin #88 merged staging to prod as 253e0a8 (343f839..253e0a8, tree 09d7ead
+    = main = staging; only new commit e35fb22). Deploy PRODUCTION run 48784736675
+    success; slip-admin-production:126 (production-sha-253e0a8) COMPLETED 1/1; env,
+    secret and other container hashes of :126 equal :125; container log only "Listening";
+    slip-api 0 /v1/admin/* 5xx and 0 list calls 12:43-12:48Z (ev-004). Claude browser
+    on prod: Today un-dims 649 ms, all requests done 730 ms, 0 list requests (was
+    ~7 s with 40); This month done 896 ms (was ~4 s); Peak hours still "not available"
+    at 5.57M slips (ev-005). Rollback: slip-admin-production:125.'
+  at: '2026-12-11T12:49:00Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261211T124852Z-verifyslip-admin-overview-slip-scan.yaml'
+  at: '2026-12-11T12:48:52Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T13:45:04Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'Verified slip-admin e35fb22 (PR #86): new overview-slip-usage test fails
+      on origin/main (40 list requests, Finance loading held) and passes on the fix;
+      bun test 49 pass, typecheck and build pass'
+    updated_at: '2026-12-11T12:22:12Z'
+    evidence_refs:
+    - ev-001
+    requires_record: true
+    ran:
+      by: claude
+      ref: e35fb22
+      url: https://github.com/SparqLab/slip-admin/pull/86
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'PR #86 merged to main (4f90a03), PR #87 main->staging (b48c883, tree
+      = main); Deploy STAGING 48783182238 success; slip-admin-staging:142 COMPLETED
+      1/1 on staging-sha-b48c883'
+    updated_at: '2026-12-11T12:37:34Z'
+    evidence_refs:
+    - ev-002
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: b48c883
+      url: https://github.com/SparqLab/slip-admin/actions/runs/48783182238
+  staging_acceptance:
+    status: pass
+    actor: dev
+    reason: 'Claude browser on staging: Today page un-dimmed 1170 ms before the slip
+      list scan (1219 ms); This month un-dimmed 757 ms, slip usage done 2068 ms; Peak
+      hours still shown (09:00-12:00, 39%, 148 slips). Over-cap skip covered by unit
+      test only (staging under 4,000)'
+    updated_at: '2026-12-11T12:37:34Z'
+    evidence_refs:
+    - ev-003
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: claude
+      ref: b48c883
+      url: https://admin-staging.up-slip.com/
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261211T124852Z-verifyslip-admin-overview-slip-scan.yaml'
+    updated_at: '2026-12-11T12:48:52Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-11T13:44:00Z'

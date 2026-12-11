@@ -1,0 +1,7 @@
+task_id: TASK-VS-114
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T13:44:00Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth asked to close TASK-VS-114 as done and push ("ปิดและ push", 2026-12-11). slip-admin #86 merged to main (4f90a03); #87 put it on staging (slip-admin-staging:142, authz-001) and Claude checked it in the browser; #88 put it on prod (slip-admin-production:126, rollback :125, authz-002) with equal env hashes, no 5xx, and prod Today down from about 7 s to 0.73 s with no list calls. All four gates passed: implementation (ev-001), staging deploy (ev-002), staging acceptance (ev-003), knowledge closeout (knowledge-base d1e2116); prod evidence ev-004, ev-005. Server-side Peak hours is TASK-VS-115, outside this task.'
