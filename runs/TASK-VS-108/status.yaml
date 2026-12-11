@@ -59,6 +59,30 @@ history:
     filter removed'
   at: '2026-12-11T04:12:42Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: pm
+  reason: 'staging = PR #213 merge 4941997 (tree = dry-run T1 18e951f, contains 735e0e9);
+    slip-api-staging:244 image staging-sha-4941997 COMPLETED 04:43:40Z, task HEALTHY,
+    0 ERROR lines since 04:36Z. Workflow run is red only because aws ecs wait services-stable
+    gave up at 04:38:44Z: the first new task could not get a Postgres connection (SQLSTATE
+    53300, connection slots full on upslip-postgres-dev) and ECS replaced it; the
+    second task booted cleanly at 04:35:49Z. Rollback revision slip-api-staging:243'
+  at: '2026-12-11T04:46:21Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Observed on staging 2026-12-11 04:55-05:02Z on slip-api-staging:244 (staging-sha-4941997),
+    admin-staging overview > Users in the Claude in-app browser (Earth signed in).
+    e-KYC Passed split now follows the range and the same from/to as the approved
+    total: This month (1-11 Dec) individual 1, juristic 0, approved users 1; 7 days
+    (5-11 Dec) 0/0/0; Custom 2025-01-01..2026-12-11 individual 8, juristic 2, approved
+    users 9 (sum 10 = 9 + 1, consistent with one user approved for both). Browser
+    resource timing: /v1/admin/kyc?status=approved&entity_type=...&from=2025-01-01T00:00:00+07:00&to=2026-12-11T23:59:59+07:00
+    -> 200, matching the /v1/admin/users?kyc_status=approved range. Logs: 26 x /v1/admin/kyc
+    200, 0 5xx, 0 ERROR (ev-011). The 4 x 400 in the window are /v1/admin/verifications/summary
+    on the 2-year custom range, outside this change'
+  at: '2026-12-11T05:02:19Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -80,24 +104,52 @@ completion_gates:
       ref: 'slip-api 735e0e9 (PR #212)'
       url: https://github.com/SparqLab/slip-api/pull/212
   deploy_staging:
-    status: pending
+    status: pass
     actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-11T03:50:46Z'
-    evidence_refs: []
+    reason: 'staging = PR #213 merge 4941997 (tree = dry-run T1 18e951f, contains
+      735e0e9); slip-api-staging:244 image staging-sha-4941997 COMPLETED 04:43:40Z,
+      task HEALTHY, 0 ERROR lines since 04:36Z. Workflow run is red only because aws
+      ecs wait services-stable gave up at 04:38:44Z: the first new task could not
+      get a Postgres connection (SQLSTATE 53300, connection slots full on upslip-postgres-dev)
+      and ECS replaced it; the second task booted cleanly at 04:35:49Z. Rollback revision
+      slip-api-staging:243'
+    updated_at: '2026-12-11T04:46:21Z'
+    evidence_refs:
+    - ev-010
     requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
     after:
     - implementation_verification
     requires_record: true
+    ran:
+      by: GitHub Actions Deploy STAGING + ECS rollout
+      ref: 'slip-api 4941997 (PR #213), slip-api-staging:244'
+      url: https://github.com/SparqLab/slip-api/actions/runs/48713188133
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-11T03:50:46Z'
-    evidence_refs: []
+    reason: 'Observed on staging 2026-12-11 04:55-05:02Z on slip-api-staging:244 (staging-sha-4941997),
+      admin-staging overview > Users in the Claude in-app browser (Earth signed in).
+      e-KYC Passed split now follows the range and the same from/to as the approved
+      total: This month (1-11 Dec) individual 1, juristic 0, approved users 1; 7 days
+      (5-11 Dec) 0/0/0; Custom 2025-01-01..2026-12-11 individual 8, juristic 2, approved
+      users 9 (sum 10 = 9 + 1, consistent with one user approved for both). Browser
+      resource timing: /v1/admin/kyc?status=approved&entity_type=...&from=2025-01-01T00:00:00+07:00&to=2026-12-11T23:59:59+07:00
+      -> 200, matching the /v1/admin/users?kyc_status=approved range. Logs: 26 x /v1/admin/kyc
+      200, 0 5xx, 0 ERROR (ev-011). The 4 x 400 in the window are /v1/admin/verifications/summary
+      on the 2-year custom range, outside this change'
+    updated_at: '2026-12-11T05:02:19Z'
+    evidence_refs:
+    - ev-011
     after:
     - deploy_staging
     requires_record: true
+    ran:
+      by: claude in-app browser, Earth signed in
+      ref: slip-api-staging:244 staging-sha-4941997
+      url: https://admin-staging.up-slip.com/
   deploy_production:
     status: pending
     actor: pm

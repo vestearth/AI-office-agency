@@ -57,6 +57,30 @@ superseded.
   - ev-009 negative control: filter removed in a temp worktree ->
     `TestKYCListSignupDateFilter` fails 5 sub-tests (as expected).
 - Gate `implementation_verification`: pass (2026-12-11).
+- Merged to `main`: PR #212 -> `b88e84f`. Staging: PR #213 -> `4941997`
+  (tree = dry-run T1 `18e951f`, no migration, no other commits),
+  `slip-api-staging:244` image `staging-sha-4941997` COMPLETED 04:43:40Z.
+  Rollback revision `slip-api-staging:243`. Earth's approval: "Merge และขึ้น
+  staging" (authz-001, staging only).
+- Deploy STAGING run 48713188133 is red only because `aws ecs wait
+  services-stable` gave up after 10 min: the first new task hit
+  `SQLSTATE 53300` (staging Postgres connection slots full) and ECS replaced
+  it; the second task booted cleanly (ev-010). Gate `deploy_staging`: pass.
+- Staging acceptance (in-app browser, Earth signed in, 04:55-05:02Z),
+  overview > Users > e-KYC Passed:
+
+  | Range | Individual | Juristic | Approved users |
+  |---|---:|---:|---:|
+  | This month (1-11 Dec) | 1 | 0 | 1 |
+  | 7 days (5-11 Dec) | 0 | 0 | 0 |
+  | 2025-01-01 .. 2026-12-11 | 8 | 2 | 9 |
+
+  The split follows the range; 8 + 2 = 9 + 1 fits one user approved for
+  both types. `/v1/admin/kyc` 26 x 200, 0 5xx, 0 ERROR (ev-011). Gate
+  `staging_acceptance`: pass.
+- Seen in passing, outside this change: `/v1/admin/verifications/summary`
+  returned 400 four times for the 2-year custom range.
+- Not done: production (needs Earth's approval for prod), knowledge closeout.
 - Pre-existing, out of scope: `TestBankFlowFirstPageCanUseNativeUUIDIndexOrder`
   fails against the local test DB on `origin/main` too.
 - Callers passing `from`/`to` to `/v1/admin/kyc`: only slip-admin
