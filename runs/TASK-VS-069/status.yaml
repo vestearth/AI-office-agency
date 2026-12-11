@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-069
 task_label: Partner sub-branch API with pay-per-use credit - planning only
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-11-10'
-updated_at: '2026-11-25'
+updated_at: '2026-12-12'
 history:
 - phase: created -> pending
   agent: pm
@@ -49,6 +49,37 @@ history:
     2026-11-25), relayed by Earth; follow-up decisions DEC-09..12 recorded
   at: '2026-11-25T10:32:44Z'
   operator: claude
+- phase: 'gate design_decision: pending -> pass'
+  agent: pm
+  reason: Earth's decisions are recorded as DEC-01..14 in agent-slip-api PRD.md (origin/prod
+    f8e2417); DEC-13 (user wallet buys branch quota, no expiry) replaced the postpaid
+    and pool options, and the balance callback is out of release 1. Recorded by the
+    Claude conductor on 2026-12-11 when Earth closed this run.
+  at: '2026-12-11T17:57:45Z'
+  operator: claude
+- phase: 'gate implementation_split: pending -> pass'
+  agent: pm
+  reason: 'The team built the product directly in SparqLab/agent-slip-api, outside
+    office runs; prod f8e2417 runs as agent-slip-api-production:14 (3/3, deploy run
+    48504364321) with admin and portal. Checked against the partner''s 7 requests:
+    branch create/list/close by account key, quota bought from the wallet and spent
+    per charged verify with no expiry, per-branch quota read, branch keys with rotate/revoke
+    are in the code; the balance callback was dropped by decision; FR-15 (source on
+    verify) and one security item (S3, local findings) are not on prod. No partner
+    traffic in prod logs as of 2026-12-11.'
+  at: '2026-12-11T17:57:45Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261211T175745Z-verifyslip-agent-slip-partner-product.yaml'
+  at: '2026-12-11T17:57:45Z'
+  operator: claude
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T17:57:53Z'
+  operator: claude
 completion_gates:
   partner_requirements:
     status: pass
@@ -58,23 +89,32 @@ completion_gates:
     updated_at: '2026-11-25T10:32:44Z'
     evidence_refs: []
   design_decision:
-    status: pending
+    status: pass
     actor: pm
-    reason: the operator picks the balance model, key model, callback trigger and
-      phase 1 scope, recorded in decision-memo.md
-    updated_at: '2026-11-10T10:32:30Z'
+    reason: Earth's decisions are recorded as DEC-01..14 in agent-slip-api PRD.md
+      (origin/prod f8e2417); DEC-13 (user wallet buys branch quota, no expiry) replaced
+      the postpaid and pool options, and the balance callback is out of release 1.
+      Recorded by the Claude conductor on 2026-12-11 when Earth closed this run.
+    updated_at: '2026-12-11T17:57:45Z'
     evidence_refs: []
   implementation_split:
-    status: pending
+    status: pass
     actor: pm
-    reason: follow-up implementation tasks are opened, or this run is closed as not
-      pursued
-    updated_at: '2026-11-10T10:32:30Z'
+    reason: 'The team built the product directly in SparqLab/agent-slip-api, outside
+      office runs; prod f8e2417 runs as agent-slip-api-production:14 (3/3, deploy
+      run 48504364321) with admin and portal. Checked against the partner''s 7 requests:
+      branch create/list/close by account key, quota bought from the wallet and spent
+      per charged verify with no expiry, per-branch quota read, branch keys with rotate/revoke
+      are in the code; the balance callback was dropped by decision; FR-15 (source
+      on verify) and one security item (S3, local findings) are not on prod. No partner
+      traffic in prod logs as of 2026-12-11.'
+    updated_at: '2026-12-11T17:57:45Z'
     evidence_refs: []
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-11-10T10:32:30Z'
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261211T175745Z-verifyslip-agent-slip-partner-product.yaml'
+    updated_at: '2026-12-11T17:57:45Z'
     evidence_refs: []
+decision_applied_at: '2026-12-11T17:52:56Z'

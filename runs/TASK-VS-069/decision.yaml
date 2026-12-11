@@ -1,0 +1,7 @@
+task_id: TASK-VS-069
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T17:52:56Z'
+  against_phase: pending
+  note: 'recorded from chat by the Claude conductor: Earth asked to close TASK-VS-069 as done because the agent-slip team has built almost all of it, and asked for confirmation from that system (2026-12-11). The Claude conductor checked SparqLab/agent-slip-api origin/prod f8e2417, running as agent-slip-api-production:14 (3/3) with admin and portal in upslip-production-ecs. In the code: branch create/list/read/close by account key, quota bought from the THB user wallet at the branch slip price and spent per charged verify before any bank call, no quota expiry, per-branch quota read, branch keys with rotate/revoke, and the DEC-14 IP allowlist. Dropped by decision: the balance callback (out of release 1). Not on prod: FR-15 (optional source on verify) and one security item (S3 in the local findings file). Customer self top-up was removed on 2026-12-10. Prod logs held only boot lines up to 2026-12-11, so the partner has not started traffic; go-live was expected 2026-12-15. This run was planning only; the implementation happened in agent-slip-api outside office runs.'
