@@ -1,0 +1,167 @@
+---
+task_id: TASK-VS-115
+task_label: slip-api admin hourly slip aggregate for Overview Peak hours and verified
+  amount
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-11T12:41:33Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-11T12:41:33Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-11T12:41:33Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-11T12:41:33Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T12:41:33Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: slip-api go test (no DSN) + build -mod=readonly pass; DSN -p 1 pass in slip-api-gate.log
+    (ev-003 rerun hit the shared-test-DB alert-claim flake, unrelated to this diff);
+    slip-admin bun 51 pass, nuxt typecheck + build pass
+  at: '2026-12-11T13:06:26Z'
+  operator: claude
+- phase: 'staging: slip-api-staging:245 -> :246, slip-admin-staging:142 -> :143'
+  agent: devops
+  reason: 'authz-001 (task brief; prod excluded). slip-api #219 merged to main 433252a;
+    #220 promoted main to staging (staging now d3237d0, tree = dry-run T1 0d56641,
+    14 files, no migrations). Deploy STAGING run 48788467397 success; slip-api-staging:246
+    (staging-sha-d3237d0) COMPLETED 1/1; hourly route 401 without a token (ev-006).
+    Boot logged 1,170 SQLSTATE 53300 lines until 13:12:43Z while old and new tasks
+    shared the db.t3.micro staging DB, none after (ev-008). slip-admin #89 merged to
+    main eedbc3f; #90 promoted main to staging (staging now c3dd966, tree = T1 3fb6114,
+    8 files). Deploy STAGING run 48790940338 success; slip-admin-staging:143 (staging-sha-c3dd966)
+    COMPLETED 1/1. Rollback: slip-api-staging:245, slip-admin-staging:142.'
+  at: '2026-12-11T13:20:30Z'
+  operator: claude
+- phase: 'staging check: Overview Peak hours and verified amount from /hourly'
+  agent: dev
+  reason: 'Claude browser on admin-staging, Earth signed in. This month: 148 slips,
+    Peak hours 09:00-12:00 39%; 7 days: 102 slips, 08:00-11:00 37%. One /hourly request
+    per period, 0 list requests (old build: 2). Raw-table oracle gives the same values;
+    rollup verified amount equals raw (ev-009). Production not started: every prod
+    merge needs Earth''s fresh yes.'
+  at: '2026-12-11T13:26:30Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-api #219 -> main 433252a, #220 -> staging d3237d0, rollout COMPLETED
+    1/1, run success, route 401 unauth. Boot hit SQLSTATE 53300 on the db.t3.micro
+    staging DB while old and new tasks overlapped, until 13:12:43Z, none after (evidence/staging-deploy.md).
+    slip-admin #89 -> main eedbc3f, #90 (https://github.com/SparqLab/slip-admin/pull/90)
+    -> staging c3dd966, rollout COMPLETED 1/1, run success. Rollback: slip-api-staging:245,
+    slip-admin-staging:142. authz-001 was written after the merges, from the task
+    brief.'
+  at: '2026-12-11T13:27:09Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: reviewer
+  reason: 'In-app browser, Earth signed in: Overview Slip checks shows Peak hours
+    09:00-12:00 39% (148 slips, This month) and 08:00-11:00 37% (102 slips, 7 days),
+    one /v1/admin/verifications/hourly request per period and zero /v1/admin/verifications
+    list requests (old build: 2). Raw-table oracle ev-009 gives the same peak, window
+    and share; rollup verified amount equals raw. Details: evidence/staging-overview.md'
+  at: '2026-12-11T13:27:09Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261211T132755Z-verifyslip-admin-overview-hourly.yaml'
+  at: '2026-12-11T13:27:55Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: slip-api go test (no DSN) + build -mod=readonly pass; DSN -p 1 pass in
+      slip-api-gate.log (ev-003 rerun hit the shared-test-DB alert-claim flake, unrelated
+      to this diff); slip-admin bun 51 pass, nuxt typecheck + build pass
+    updated_at: '2026-12-11T13:06:26Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    - ev-004
+    - ev-005
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api 76a4e3a; slip-admin 1bddf99
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'slip-api #219 -> main 433252a, #220 -> staging d3237d0, rollout COMPLETED
+      1/1, run success, route 401 unauth. Boot hit SQLSTATE 53300 on the db.t3.micro
+      staging DB while old and new tasks overlapped, until 13:12:43Z, none after (evidence/staging-deploy.md).
+      slip-admin #89 -> main eedbc3f, #90 (https://github.com/SparqLab/slip-admin/pull/90)
+      -> staging c3dd966, rollout COMPLETED 1/1, run success. Rollback: slip-api-staging:245,
+      slip-admin-staging:142. authz-001 was written after the merges, from the task
+      brief.'
+    updated_at: '2026-12-11T13:27:09Z'
+    evidence_refs:
+    - ev-006
+    - ev-008
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging d3237d0 (slip-api-staging:246); slip-admin staging c3dd966
+        (slip-admin-staging:143)
+      url: https://github.com/SparqLab/slip-api/pull/220
+  staging_acceptance:
+    status: pass
+    actor: reviewer
+    reason: 'In-app browser, Earth signed in: Overview Slip checks shows Peak hours
+      09:00-12:00 39% (148 slips, This month) and 08:00-11:00 37% (102 slips, 7 days),
+      one /v1/admin/verifications/hourly request per period and zero /v1/admin/verifications
+      list requests (old build: 2). Raw-table oracle ev-009 gives the same peak, window
+      and share; rollup verified amount equals raw. Details: evidence/staging-overview.md'
+    updated_at: '2026-12-11T13:27:09Z'
+    evidence_refs:
+    - ev-009
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: claude
+      ref: admin-staging.up-slip.com Overview, slip-admin c3dd966 + slip-api d3237d0
+      url: https://github.com/SparqLab/slip-admin/pull/90
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261211T132755Z-verifyslip-admin-overview-hourly.yaml'
+    updated_at: '2026-12-11T13:27:55Z'
+    evidence_refs: []

@@ -1,0 +1,15 @@
+---
+task_id: TASK-VS-115
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-session-brief
+  reason: 'The TASK-VS-115 brief, relayed to this side session by Earth''s parent
+    Claude session on 2026-12-11, asks for slip-api then slip-admin merged and promoted
+    to staging (''Done: Both PRs merged and running on staging'') and reserves every
+    prod merge for Earth''s fresh yes. Not a direct chat reply from Earth.'
+  at: '2026-12-11T13:27:00Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-api PR #219 (76a4e3a) and SparqLab/slip-admin PR #89 (1bddf99)
+    merged to main and promoted main to staging via PRs (#220, #90); production excluded'
