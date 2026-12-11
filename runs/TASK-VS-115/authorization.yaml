@@ -13,3 +13,14 @@ authorizations:
   action: deploy_staging
   scope: 'SparqLab/slip-api PR #219 (76a4e3a) and SparqLab/slip-admin PR #89 (1bddf99)
     merged to main and promoted main to staging via PRs (#220, #90); production excluded'
+- id: authz-002
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth answered 'Approve prod' in this Claude session on 2026-12-11, to the
+    question 'Promote TASK-VS-115 to production?' asked after the staging check
+  at: '2026-12-11T13:44:43Z'
+  action: deploy_production
+  scope: 'TASK-VS-115 only: SparqLab/slip-api staging d3237d0 (new commit 76a4e3a,
+    PR #219) and SparqLab/slip-admin staging c3dd966 (new commit 1bddf99, PR #89)
+    promoted to prod via PRs; any other commit on staging stops the promotion'

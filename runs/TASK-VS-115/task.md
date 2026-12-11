@@ -91,3 +91,12 @@ No schema change, so no migration.
   on `origin/main` too. This task's fixtures use full quota, so they are not
   alert-eligible. ev-003 is one of those failed runs; the earlier `-p 1` run in
   `evidence/slip-api-gate.log` passed.
+
+## Status (2026-12-11)
+
+- On production with Earth's approval (authz-002):
+  - slip-api: `slip-api-production:189` (`production-sha-763b865`, PR #221).
+  - slip-admin: `slip-admin-production:127` (`production-sha-d545078`, PR #91).
+- Prod Overview now shows Peak hours (1–11 Dec: 19:00–22:00, 17%) and the
+  verified amount, from one `/hourly` request and no list scan.
+- Rollback: `slip-api-production:188` and `slip-admin-production:126`.

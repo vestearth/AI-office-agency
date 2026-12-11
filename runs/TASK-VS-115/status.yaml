@@ -97,6 +97,29 @@ history:
     in knowledge-reviews/closeouts/20261211T132755Z-verifyslip-admin-overview-hourly.yaml'
   at: '2026-12-11T13:27:55Z'
   operator: claude
+- phase: 'production: slip-api-production:188 -> :189, slip-admin-production:126 -> :127'
+  agent: devops
+  reason: 'authz-002: Earth answered "Approve prod" in this Claude session after the
+    staging check. slip-api #221 (release/TASK-VS-115-production, from prod with
+    staging merged) merged 2ecd7c8..763b865, tree = dry-run T2 0d56641, only new commit
+    76a4e3a. Deploy PRODUCTION run 48795322195 success; slip-api-production:189 (production-sha-763b865)
+    COMPLETED 5/5; env and secret hashes equal :188. ALB 13:46-14:00Z 7,665 requests,
+    target 5xx 0; 5xx and ERROR log lines 0 before, during and after, with positive
+    controls (ev-011; ev-010 Insights denied). slip-admin #91 (staging to prod) merged
+    253e0a8..d545078, tree = T2 3fb6114, only new commit 1bddf99. Deploy PRODUCTION run
+    48800658960 success; slip-admin-production:127 (production-sha-d545078) COMPLETED
+    1/1; env hashes equal :126. Rollback: slip-api-production:188, slip-admin-production:126.'
+  at: '2026-12-11T14:18:30Z'
+  operator: claude
+- phase: 'prod check: Overview Peak hours and verified amount from /hourly'
+  agent: dev
+  reason: 'Claude browser on admin.up-slip.com, Earth signed in. Before: Peak hours
+    "not available", no verified amount. After: This month 19:00-22:00, 17% of 5,617,774
+    slips; verified amount shown; one /hourly request (200, 178 ms), 0 list requests.
+    Rollup query on prod gives the same window and share, and the last complete hour
+    matches raw (29,182 = 29,182) (ev-012). KB note updated (knowledge-base b665968).'
+  at: '2026-12-11T14:25:00Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
