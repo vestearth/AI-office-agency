@@ -1,0 +1,14 @@
+---
+task_id: TASK-VS-106
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T03:38:02Z'
+  against_phase: pending
+  note: 'recorded from chat by the Claude conductor: Earth said "ปิด run VS-099 กับ VS-106 ให้ด้วย".
+    Regression tests failed before the fix (ev-001, ev-002) and passed after (ev-003, full suite ev-004).
+    slip-api #207 (6cceca9) and #210 (8c8b932, migration 092) merged to main; staging acceptance
+    on 2026-12-04 (bank-flow 1-30 Nov, 13.5 s under the 15 s bar, recorded in Multica SPAR-95, which is done).
+    ev-017 (2026-12-11): both commits are ancestors of origin/prod e18c60c; slip-api-production:186
+    runs production-sha-e18c60c, 3/3, rollout COMPLETED; goose OK up 092 on prod at 2026-12-04T08:32:47Z
+    (7m49s). Production rollout was outside SPAR-95 scope; it is recorded here only as observed state.'

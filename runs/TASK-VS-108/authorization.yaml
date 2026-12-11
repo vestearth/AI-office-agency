@@ -1,0 +1,21 @@
+---
+task_id: TASK-VS-108
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: claude-chat
+  reason: 'Earth replied ''Merge และขึ้น staging'' on 2026-12-11 to the question whether
+    to merge #212 into main and promote to staging'
+  at: '2026-12-11T04:45:35Z'
+  action: deploy_staging
+  scope: 'slip-api staging for TASK-VS-108 only (PR #212 via #213)'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: claude-chat
+  reason: 'Earth replied ''ขึ้น prod'' on 2026-12-11 to the question whether to promote
+    to prod, after staging acceptance and closing PR #214'
+  at: '2026-12-11T05:10:13Z'
+  action: deploy_production
+  scope: slip-api prod for TASK-VS-108 only (735e0e9 via release/TASK-VS-108-production)

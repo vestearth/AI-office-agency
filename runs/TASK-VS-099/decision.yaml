@@ -1,0 +1,17 @@
+---
+task_id: TASK-VS-099
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T03:47:40Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth said "ปิด run VS-099 กับ VS-106 ให้ด้วย",
+    then chose (a) to pass implementation_verification on the production measurement instead of the
+    staging manual TrueMoney check, which was never run (no staging test account), and (b) not to
+    refund the quota charged for TrueMoney P2P checks before the fix (1,846 in the 31 days to
+    2026-11-27, ev-013, about 34 a day until the 2026-11-30 deploy). slip-api #193 and
+    slip-front-end #56 merged after independent review; prod via slip-api #195 (slip-api-production:178,
+    2026-11-30); portal reached prod through a teammate merge (slip-front-end-production:114, ev-008).
+    Fix effect ev-022 PASS; ev-023 (2026-12-11) shows 4391617 in the running image
+    slip-api-production:186. Open follow-up, not in scope: a JSON payload
+    {"sendingBank":"01","transRef":"P2P"} still skips the bank-code check.'
