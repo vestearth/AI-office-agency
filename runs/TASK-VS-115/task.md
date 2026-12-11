@@ -96,7 +96,10 @@ No schema change, so no migration.
 
 - On production with Earth's approval (authz-002):
   - slip-api: `slip-api-production:189` (`production-sha-763b865`, PR #221).
-  - slip-admin: `slip-admin-production:127` (`production-sha-d545078`, PR #91).
+  - slip-admin: `slip-admin-production:127` (`production-sha-d545078`, PR #91),
+    then `:128` (`production-sha-39af900`, PR #94) for the test-only `node --test`
+    fix (#92, authz-003).
 - Prod Overview now shows Peak hours (1–11 Dec: 19:00–22:00, 17%) and the
   verified amount, from one `/hourly` request and no list scan.
-- Rollback: `slip-api-production:188` and `slip-admin-production:126`.
+- Rollback: `slip-api-production:188`, and `slip-admin-production:126` (feature)
+  or `:127` (test fix only).

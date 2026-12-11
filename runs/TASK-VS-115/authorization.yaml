@@ -24,3 +24,15 @@ authorizations:
   scope: 'TASK-VS-115 only: SparqLab/slip-api staging d3237d0 (new commit 76a4e3a,
     PR #219) and SparqLab/slip-admin staging c3dd966 (new commit 1bddf99, PR #89)
     promoted to prod via PRs; any other commit on staging stops the promotion'
+- id: authz-003
+  type: grant
+  actor: earth
+  via: claude-chat-relayed
+  reason: Earth wrote 'ขึ้น prod แล้ว push ทั้งหมด' in the parent Claude session on
+    2026-12-11, after this session asked whether to promote the test-only fix; the
+    parent session relayed the quote to this session. Not typed in this session.
+  at: '2026-12-11T15:10:04Z'
+  action: deploy_production
+  scope: 'SparqLab/slip-admin staging 30dfe19 (only new commit 2b33df7, test-only,
+    PR #92) promoted to prod via PR; plus push of ai-dev-office main and knowledge-base
+    main for TASK-VS-115'

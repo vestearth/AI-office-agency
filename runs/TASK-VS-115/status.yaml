@@ -132,6 +132,16 @@ history:
     Earth''s yes.'
   at: '2026-12-11T14:32:00Z'
   operator: claude
+- phase: 'production: slip-admin-production:127 -> :128 (test-only fix)'
+  agent: devops
+  reason: 'authz-003: Earth wrote "ขึ้น prod แล้ว push ทั้งหมด" in the parent session,
+    relayed here. slip-admin #94 (staging to prod) merged d545078..39af900, tree =
+    dry run 0ad99db, only new commit 2b33df7 (tests/ only). Deploy PRODUCTION run 48810532579
+    success; slip-admin-production:128 (production-sha-39af900) COMPLETED 1/1; env
+    and secret hashes equal :127; served entry chunk unchanged (ev-015). Rollback:
+    slip-admin-production:127.'
+  at: '2026-12-11T15:16:07Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
