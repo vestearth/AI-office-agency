@@ -104,8 +104,10 @@ superseded.
   | 2026-11-01 .. 2026-12-11 | 51 | 0 | 51 |
 
 - Knowledge closeout: skip (the decision is in the slip-api README and here).
-- All 6 gates pass. Not done: moving the run to `done` (needs Earth's
-  word), a SPAR-99 summary in Multica (needs Earth's yes).
+- All 6 gates pass. Earth closed the run ("ปิด run เลย", decision.yaml).
+- Earth said "โพสต์และปิด": summary posted on SPAR-99 and the issue set to
+  `done` (2026-12-11 06:04Z, `--no-start`); the comment started a squad
+  leader run.
 - Pre-existing, out of scope: `TestBankFlowFirstPageCanUseNativeUUIDIndexOrder`
   fails against the local test DB on `origin/main` too.
 - Callers passing `from`/`to` to `/v1/admin/kyc`: only slip-admin
