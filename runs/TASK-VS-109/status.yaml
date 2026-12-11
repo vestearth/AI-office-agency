@@ -1,0 +1,173 @@
+---
+task_id: TASK-VS-109
+task_label: SPAR-100 — VerifySlip Admin System overview real-data APIs (slip-api)
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-11T03:53:08Z'
+  operator: codex
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-11T03:53:08Z'
+  operator: codex
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-11T03:53:08Z'
+  operator: codex
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-11T03:53:08Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T03:53:08Z'
+  operator: codex
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'slip-api #216 merged to main as 147006d (tree b93e94c = reviewed 0ff7e2a).
+    Independent reviewer approved 0ff7e2a after the ledger/event pairing fix; its
+    regression test TestPackageSalesPairsLedgerWithItsOwnTransaction fails on the
+    time-only join and passes on the fix. Re-run on 2ecd7c8 (same tree) with real
+    Postgres: go build, go vet, go test of service, models, middleware and migrations
+    packages, and the 7 new repository tests all pass (ev-001).'
+  at: '2026-12-11T10:10:48Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'Reviewed 0ff7e2a promoted to staging via slip-api #217 (3004e42, tree b93e94c
+    = main; only TASK-VS-109 commits). Deploy STAGING run 48748344991 success. ECS
+    slip-api-staging:245 (staging-sha-3004e42) rollout COMPLETED 1/1; boot log 08:52:44Z
+    goose OK up 093_package_manual_renew.sql (43ms); 0 ERROR-level events 08:49-09:05Z
+    (ev-002). Rollback: slip-api-staging:244. Authorized: authz-001.'
+  at: '2026-12-11T10:10:48Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: reviewer
+  reason: 'Observed on staging 2026-12-11 on slip-api-staging:245: admin-staging Overview
+    (existing admin session in the Claude app browser pane), period 1-11 Dec 2026,
+    against read-only calls of the new and extended APIs. Package sales 63 / 31,637
+    credits with kind, channel and per-package splits equal to the page; total accounts
+    29, signups 5 and the per-day peak equal; acquisition counts equal and paid_buyer_count
+    never above count; merchants?business_type totals equal business-types (163 /
+    online 4 / unspecified 159); every existing /v1/admin call the page made returned
+    200; reversed range and unknown business_type return 400. Expected differences:
+    the page''s ''Accounts with active package'' uses account status (27 vs active_package_accounts
+    3) and Shop types is mock until slip-admin wiring (SPAR-101). Artifact staging-qa.md
+    and route probe: ev-003.'
+  at: '2026-12-11T10:10:48Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261211T101203Z-verifyslip-admin-overview-real-data.yaml'
+  at: '2026-12-11T10:12:03Z'
+  operator: claude
+- phase: 'production: slip-api-production:187 -> :188'
+  agent: devops
+  reason: 'Earth approved the production promote, including boot-time migration 093,
+    after staging QA (chat, 2026-12-11). slip-api #218 merged to prod as 2ecd7c8 (aa0a683..2ecd7c8,
+    tree b93e94c = main = staging; 20 TASK-VS-109 files, no other commits). Deploy
+    PRODUCTION run 48753076737 success; slip-api-production:188 (production-sha-2ecd7c8,
+    same digest as staging-sha-3004e42) COMPLETED 3/3; env and secret hashes of :188
+    equal :187; boot 09:21:01Z goose OK up 093_package_manual_renew.sql (28ms); 09:20-10:00Z
+    ERROR 0, 5xx 0, panic 0, fatal 0 (4xx control 912); new routes 401 and unknown
+    route 404 without a token (ev-004). slip-system-production stays :31. Rollback:
+    slip-api-production:187.'
+  at: '2026-12-11T10:12:10Z'
+  operator: claude
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T10:12:22Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'slip-api #216 merged to main as 147006d (tree b93e94c = reviewed 0ff7e2a).
+      Independent reviewer approved 0ff7e2a after the ledger/event pairing fix; its
+      regression test TestPackageSalesPairsLedgerWithItsOwnTransaction fails on the
+      time-only join and passes on the fix. Re-run on 2ecd7c8 (same tree) with real
+      Postgres: go build, go vet, go test of service, models, middleware and migrations
+      packages, and the 7 new repository tests all pass (ev-001).'
+    updated_at: '2026-12-11T10:10:48Z'
+    evidence_refs:
+    - ev-001
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api 2ecd7c8 (tree b93e94c = reviewed 0ff7e2a)
+      url: https://github.com/SparqLab/slip-api/pull/216
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'Reviewed 0ff7e2a promoted to staging via slip-api #217 (3004e42, tree
+      b93e94c = main; only TASK-VS-109 commits). Deploy STAGING run 48748344991 success.
+      ECS slip-api-staging:245 (staging-sha-3004e42) rollout COMPLETED 1/1; boot log
+      08:52:44Z goose OK up 093_package_manual_renew.sql (43ms); 0 ERROR-level events
+      08:49-09:05Z (ev-002). Rollback: slip-api-staging:244. Authorized: authz-001.'
+    updated_at: '2026-12-11T10:10:48Z'
+    evidence_refs:
+    - ev-002
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api 3004e42, slip-api-staging:245
+      url: https://github.com/SparqLab/slip-api/actions/runs/48748344991
+  staging_acceptance:
+    status: pass
+    actor: reviewer
+    reason: 'Observed on staging 2026-12-11 on slip-api-staging:245: admin-staging
+      Overview (existing admin session in the Claude app browser pane), period 1-11
+      Dec 2026, against read-only calls of the new and extended APIs. Package sales
+      63 / 31,637 credits with kind, channel and per-package splits equal to the page;
+      total accounts 29, signups 5 and the per-day peak equal; acquisition counts
+      equal and paid_buyer_count never above count; merchants?business_type totals
+      equal business-types (163 / online 4 / unspecified 159); every existing /v1/admin
+      call the page made returned 200; reversed range and unknown business_type return
+      400. Expected differences: the page''s ''Accounts with active package'' uses
+      account status (27 vs active_package_accounts 3) and Shop types is mock until
+      slip-admin wiring (SPAR-101). Artifact staging-qa.md and route probe: ev-003.'
+    updated_at: '2026-12-11T10:10:48Z'
+    evidence_refs:
+    - ev-003
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-staging:245, admin-staging Overview
+      url: https://admin-staging.up-slip.com/
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261211T101203Z-verifyslip-admin-overview-real-data.yaml'
+    updated_at: '2026-12-11T10:12:03Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-11T10:12:22Z'

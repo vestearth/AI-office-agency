@@ -1,0 +1,7 @@
+task_id: TASK-VS-109
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T10:12:22Z'
+  against_phase: pending
+  note: 'recorded from chat by the Claude conductor: Earth accepted SPAR-100 and asked to close it as done and to record the gates (2026-12-11). slip-api #216 merged to main (147006d) after an independent review approved 0ff7e2a; #217 put it on staging (slip-api-staging:245, authz-001) and Claude QA matched the API to the staging Overview; #218 put it on prod (slip-api-production:188, rollback :187) with clean boot and 0 ERROR/5xx (ev-004). All four gates passed: implementation (ev-001), staging deploy (ev-002, authz-001), staging acceptance (ev-003), knowledge closeout (knowledge-base 0981ee9). slip-admin wiring is SPAR-101, outside this task.'

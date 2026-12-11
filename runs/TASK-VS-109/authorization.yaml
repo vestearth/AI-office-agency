@@ -1,0 +1,15 @@
+---
+task_id: TASK-VS-109
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: chat
+  reason: 'Earth approved in the Claude conductor chat on 2026-12-11 after Michael
+    approved the xmin fix SHA: merge to main and promote to staging with migration
+    093 (answer: อนุมัติทั้ง merge และ 093). Production was approved separately after
+    staging QA.'
+  at: '2026-12-11T10:10:26Z'
+  action: deploy_staging
+  scope: 'slip-api main->staging: PR #216 (reviewed 0ff7e2a) via PR #217 at 3004e42,
+    including boot-time migration 093'
