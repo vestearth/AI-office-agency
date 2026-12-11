@@ -80,6 +80,15 @@ superseded.
   `staging_acceptance`: pass.
 - Seen in passing, outside this change: `/v1/admin/verifications/summary`
   returned 400 four times for the 2-year custom range.
+- Competing PR #214 (another dev, 80ed463, opened 04:53Z on top of
+  `b88e84f`) switched the filter back to `COALESCE(submitted_at,
+  created_at)` of `kyc_users`. That reverts decision D: the overview card is
+  "Signups in period" and its approved total filters `users.created_at`,
+  and the overview is the only caller sending `from`/`to`. On that head
+  `TestKYCListSignupDateFilter` fails 5 of 8 subtests (ev-012); the PR adds
+  no test, and its description says the opposite of its code. Earth said
+  to close it if ours is more solid; closed 2026-12-11 05:06Z with the
+  reasons in a comment. Its branch was left in place.
 - Not done: production (needs Earth's approval for prod), knowledge closeout.
 - Pre-existing, out of scope: `TestBankFlowFirstPageCanUseNativeUUIDIndexOrder`
   fails against the local test DB on `origin/main` too.
