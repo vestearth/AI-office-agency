@@ -83,6 +83,37 @@ history:
     on the 2-year custom range, outside this change'
   at: '2026-12-11T05:02:19Z'
   operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: pm
+  reason: 'Earth approved prod (''ขึ้น prod'', authz-002). Release PR #215 (release/TASK-VS-108-production,
+    prod e18c60c..aa0a683, scope 735e0e9 only, tree = dry-run T2 18e951f, no migration)
+    merged 05:10:47Z. Deploy PRODUCTION run 48718716601 success; slip-api-production:187
+    image production-sha-aa0a683 COMPLETED 3/3 at 05:20:41Z. Env and secrets (27)
+    hash-identical to :186. 05:10:47-05:32:45Z: 10684 requests, 0 5xx, 0 ERROR (baseline
+    22 min before: 9643, 0 5xx, 0 ERROR) (ev-013). Rollback: slip-api-production:186
+    (production-sha-e18c60c)'
+  at: '2026-12-11T05:33:40Z'
+  operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Observed on prod 2026-12-11 05:21-05:25Z on slip-api-production:187, admin.up-slip.com
+    overview > Users in the Claude in-app browser (Earth signed in). e-KYC Passed
+    split follows the range and equals the approved users total, from the same from/to:
+    Today 2/0 vs 2, 7 days (5-11 Dec) 29/0 vs 29, This month (1-11 Dec) 43/0 vs 43,
+    Custom 2026-11-01..2026-12-11 51/0 vs 51 (individual/juristic vs approved users).
+    /v1/admin/kyc 75 x 200 in the post-deploy window, 0 5xx (ev-013)'
+  at: '2026-12-11T05:33:47Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T053406Z-slip-api-admin-kyc.yaml'
+  at: '2026-12-11T05:34:06Z'
+  operator: claude
+- phase: 'promotion: staging and prod'
+  agent: devops
+  reason: 'Earth approved staging (2026-12-11 "Merge และขึ้น staging", authz-001) and prod (2026-12-11 "ขึ้น prod", authz-002). slip-api main b88e84f (735e0e9): staging e8e6ea7..4941997 (#213; Deploy STAGING red only on the 10-min services-stable wait after a first task hit SQLSTATE 53300; slip-api-staging:244 COMPLETED, clean boot, ev-010), then prod e18c60c..aa0a683 (#215 from release/TASK-VS-108-production, tree = T2 18e951f, Deploy PRODUCTION success, slip-api-production:187, image production-sha-aa0a683, 3/3). Env and secrets unchanged from :186 (27 entries). 05:10:47-05:32:45Z: 10684 requests, 0 5xx, 0 ERROR lines (ev-013). Rollback: slip-api-production:186. Competing PR #214 closed on Earth instruction (ev-012). Run stays open until Earth says to close it.'
+  at: '2026-12-11T05:34:58Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -151,28 +182,52 @@ completion_gates:
       ref: slip-api-staging:244 staging-sha-4941997
       url: https://admin-staging.up-slip.com/
   deploy_production:
-    status: pending
+    status: pass
     actor: pm
-    reason: the production deploy ran from the commit accepted on staging
-    updated_at: '2026-12-11T03:50:46Z'
-    evidence_refs: []
+    reason: 'Earth approved prod (''ขึ้น prod'', authz-002). Release PR #215 (release/TASK-VS-108-production,
+      prod e18c60c..aa0a683, scope 735e0e9 only, tree = dry-run T2 18e951f, no migration)
+      merged 05:10:47Z. Deploy PRODUCTION run 48718716601 success; slip-api-production:187
+      image production-sha-aa0a683 COMPLETED 3/3 at 05:20:41Z. Env and secrets (27)
+      hash-identical to :186. 05:10:47-05:32:45Z: 10684 requests, 0 5xx, 0 ERROR (baseline
+      22 min before: 9643, 0 5xx, 0 ERROR) (ev-013). Rollback: slip-api-production:186
+      (production-sha-e18c60c)'
+    updated_at: '2026-12-11T05:33:40Z'
+    evidence_refs:
+    - ev-013
     requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
     after:
     - staging_acceptance
     requires_record: true
+    ran:
+      by: GitHub Actions Deploy PRODUCTION + ECS rollout
+      ref: 'slip-api aa0a683 (PR #215), slip-api-production:187'
+      url: https://github.com/SparqLab/slip-api/actions/runs/48718716601
   production_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working in production
-    updated_at: '2026-12-11T03:50:46Z'
-    evidence_refs: []
+    reason: 'Observed on prod 2026-12-11 05:21-05:25Z on slip-api-production:187,
+      admin.up-slip.com overview > Users in the Claude in-app browser (Earth signed
+      in). e-KYC Passed split follows the range and equals the approved users total,
+      from the same from/to: Today 2/0 vs 2, 7 days (5-11 Dec) 29/0 vs 29, This month
+      (1-11 Dec) 43/0 vs 43, Custom 2026-11-01..2026-12-11 51/0 vs 51 (individual/juristic
+      vs approved users). /v1/admin/kyc 75 x 200 in the post-deploy window, 0 5xx
+      (ev-013)'
+    updated_at: '2026-12-11T05:33:47Z'
+    evidence_refs:
+    - ev-013
     after:
     - deploy_production
     requires_record: true
+    ran:
+      by: claude in-app browser, Earth signed in
+      ref: slip-api-production:187 production-sha-aa0a683
+      url: https://admin.up-slip.com/
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-11T03:50:46Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T053406Z-slip-api-admin-kyc.yaml'
+    updated_at: '2026-12-11T05:34:06Z'
     evidence_refs: []

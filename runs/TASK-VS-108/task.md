@@ -89,7 +89,23 @@ superseded.
   no test, and its description says the opposite of its code. Earth said
   to close it if ours is more solid; closed 2026-12-11 05:06Z with the
   reasons in a comment. Its branch was left in place.
-- Not done: production (needs Earth's approval for prod), knowledge closeout.
+- Production (Earth: "ขึ้น prod", authz-002): release PR #215 ->
+  prod `aa0a683` (tree = T2 `18e951f`), `slip-api-production:187` image
+  `production-sha-aa0a683` COMPLETED 3/3 at 05:20:41Z; env and secrets
+  unchanged from `:186`. Post-deploy 05:10:47-05:32:45Z: 10684 requests,
+  0 5xx, 0 ERROR (ev-013). Rollback revision `slip-api-production:186`.
+- Production acceptance (admin.up-slip.com, in-app browser, Earth signed in):
+
+  | Range | Individual | Juristic | Approved users |
+  |---|---:|---:|---:|
+  | Today (11 Dec) | 2 | 0 | 2 |
+  | 7 days (5-11 Dec) | 29 | 0 | 29 |
+  | This month (1-11 Dec) | 43 | 0 | 43 |
+  | 2026-11-01 .. 2026-12-11 | 51 | 0 | 51 |
+
+- Knowledge closeout: skip (the decision is in the slip-api README and here).
+- All 6 gates pass. Not done: moving the run to `done` (needs Earth's
+  word), a SPAR-99 summary in Multica (needs Earth's yes).
 - Pre-existing, out of scope: `TestBankFlowFirstPageCanUseNativeUUIDIndexOrder`
   fails against the local test DB on `origin/main` too.
 - Callers passing `from`/`to` to `/v1/admin/kyc`: only slip-admin
