@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-106
 task_label: SPAR-95 Fix admin verification report timeouts
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-03'
-updated_at: '2026-12-03'
+updated_at: '2026-12-11'
 history:
 - phase: created -> pending
   agent: pm
@@ -33,6 +33,11 @@ history:
     in knowledge-reviews/closeouts/20261203T041215Z-spar-95-verifyslip-admin-timeouts.yaml'
   at: '2026-12-03T04:12:15Z'
   operator: codex
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T03:38:02Z'
+  operator: claude
 completion_gates:
   knowledge_closeout:
     status: pass
@@ -41,3 +46,4 @@ completion_gates:
       in knowledge-reviews/closeouts/20261203T041215Z-spar-95-verifyslip-admin-timeouts.yaml'
     updated_at: '2026-12-03T04:12:15Z'
     evidence_refs: []
+decision_applied_at: '2026-12-11T03:38:02Z'

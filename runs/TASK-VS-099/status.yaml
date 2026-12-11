@@ -2,18 +2,18 @@
 task_id: TASK-VS-099
 task_label: Reject non-bank slip QR before the bank call; portal shows the real 422
   quota
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: dev
   parallel: false
 created_at: '2026-11-27'
-updated_at: '2026-11-27'
+updated_at: '2026-12-11'
 history:
 - phase: created -> assigned
   agent: pm
@@ -54,18 +54,69 @@ history:
   operator: claude
 - phase: 'promotion: staging and prod'
   agent: devops
-  reason: 'Earth approved staging (2026-11-27 "Merge + ขึ้น staging") and prod (2026-11-30 "ขึ้น prod slip-api เลย"). slip-api main 3b3a099: staging d31dd87..df411e9 (#194, Deploy STAGING success, slip-api-staging:232, clean boot), then prod 11df770..4391617 (#195 from release/TASK-VS-099-production, tree = T2 30fe2a2, Deploy PRODUCTION success, slip-api-production:178, image production-sha-4391617, 3/3). Env and secrets unchanged from :177 (27 entries). 03:47:30-04:00Z: 4,800 requests, 0 5xx other than 3 KBank bank_network 502 (156 the same day before deploy), 3 ERROR lines = those 502 (ev-017). Portal reached prod through a teammate merge (slip-front-end-production:114, production-sha-d597d54, ev-008). Census ev-013, top-up checks ev-014..ev-016. Rollback: slip-api-production:177.'
+  reason: 'Earth approved staging (2026-11-27 "Merge + ขึ้น staging") and prod (2026-11-30
+    "ขึ้น prod slip-api เลย"). slip-api main 3b3a099: staging d31dd87..df411e9 (#194,
+    Deploy STAGING success, slip-api-staging:232, clean boot), then prod 11df770..4391617
+    (#195 from release/TASK-VS-099-production, tree = T2 30fe2a2, Deploy PRODUCTION
+    success, slip-api-production:178, image production-sha-4391617, 3/3). Env and
+    secrets unchanged from :177 (27 entries). 03:47:30-04:00Z: 4,800 requests, 0 5xx
+    other than 3 KBank bank_network 502 (156 the same day before deploy), 3 ERROR
+    lines = those 502 (ev-017). Portal reached prod through a teammate merge (slip-front-end-production:114,
+    production-sha-d597d54, ev-008). Census ev-013, top-up checks ev-014..ev-016.
+    Rollback: slip-api-production:177.'
   at: '2026-11-30T04:03:00Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: reviewer
+  reason: 'Regression tests seen failing then green: slip-api ev-001 -> ev-002/ev-006,
+    portal ev-003 -> ev-004/ev-007 (the 3 portal failures also fail on clean main,
+    ev-005). The staging manual check (TrueMoney slip -> 400, no quota_history row)
+    was NOT run: no staging test account. Earth chose on 2026-12-11 to accept the
+    production measurement instead: ev-022 (2026-12-01) shows 0 rejected/not_found
+    rows with a non-three-digit sending bank in the 24 h after the fix, against 34
+    (all 01/P2P, KBank 6501) in the 24 h before, with 10,326 rejected/not_found rows
+    in the post windows. ev-023 (2026-12-11): 4391617 is in origin/prod e18c60c and
+    in the running image slip-api-production:186 (3/3, COMPLETED).'
+  at: '2026-12-11T03:47:22Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261211T034727Z-vs-099-non-bank-qr-rejection.yaml'
+  at: '2026-12-11T03:47:27Z'
+  operator: claude
+- phase: 'check_after: cleared'
+  agent: pm
+  reason: 'check_after 2026-12-01T04:00Z was run: ev-022 PASS (0 non-three-digit rejected/not_found
+    rows after the fix, 34 in the 24 h before)'
+  at: '2026-12-11T03:47:40Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T03:47:40Z'
   operator: claude
 completion_gates:
   implementation_verification:
-    status: pending
-    actor: pm
-    reason: regression tests seen failing then green in slip-api and slip-front-end;
-      staging check that a TrueMoney slip gets 400 with no quota and a non-8404 422
-      shows the charge
-    updated_at: '2026-11-27T10:07:30Z'
-    evidence_refs: []
+    status: pass
+    actor: reviewer
+    reason: 'Regression tests seen failing then green: slip-api ev-001 -> ev-002/ev-006,
+      portal ev-003 -> ev-004/ev-007 (the 3 portal failures also fail on clean main,
+      ev-005). The staging manual check (TrueMoney slip -> 400, no quota_history row)
+      was NOT run: no staging test account. Earth chose on 2026-12-11 to accept the
+      production measurement instead: ev-022 (2026-12-01) shows 0 rejected/not_found
+      rows with a non-three-digit sending bank in the 24 h after the fix, against
+      34 (all 01/P2P, KBank 6501) in the 24 h before, with 10,326 rejected/not_found
+      rows in the post windows. ev-023 (2026-12-11): 4391617 is in origin/prod e18c60c
+      and in the running image slip-api-production:186 (3/3, COMPLETED).'
+    updated_at: '2026-12-11T03:47:22Z'
+    evidence_refs:
+    - ev-001
+    - ev-003
+    - ev-006
+    - ev-007
+    - ev-022
+    - ev-023
   independent_review:
     status: pass
     actor: reviewer
@@ -76,15 +127,10 @@ completion_gates:
     updated_at: '2026-11-27T10:24:05Z'
     evidence_refs: []
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-11-27T10:07:30Z'
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261211T034727Z-vs-099-non-bank-qr-rejection.yaml'
+    updated_at: '2026-12-11T03:47:27Z'
     evidence_refs: []
-check_after:
-  at: '2026-12-01T04:00:00Z'
-  what: 'prod read-only: rejected verifications with sending_bank not three digits
-    since 2026-11-30T03:49Z must be 0 (ev-013 query shape; was 32-89/day, KBank 6501);
-    slip-api 400 ''slip QR missing sendingBank/transRef'' should rise from ~108/day
-    by about the same amount'
+decision_applied_at: '2026-12-11T03:47:40Z'
