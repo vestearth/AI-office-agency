@@ -2,11 +2,11 @@
 task_id: TASK-VS-115
 task_label: slip-api admin hourly slip aggregate for Overview Peak hours and verified
   amount
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -56,10 +56,10 @@ history:
     14 files, no migrations). Deploy STAGING run 48788467397 success; slip-api-staging:246
     (staging-sha-d3237d0) COMPLETED 1/1; hourly route 401 without a token (ev-006).
     Boot logged 1,170 SQLSTATE 53300 lines until 13:12:43Z while old and new tasks
-    shared the db.t3.micro staging DB, none after (ev-008). slip-admin #89 merged to
-    main eedbc3f; #90 promoted main to staging (staging now c3dd966, tree = T1 3fb6114,
-    8 files). Deploy STAGING run 48790940338 success; slip-admin-staging:143 (staging-sha-c3dd966)
-    COMPLETED 1/1. Rollback: slip-api-staging:245, slip-admin-staging:142.'
+    shared the db.t3.micro staging DB, none after (ev-008). slip-admin #89 merged
+    to main eedbc3f; #90 promoted main to staging (staging now c3dd966, tree = T1
+    3fb6114, 8 files). Deploy STAGING run 48790940338 success; slip-admin-staging:143
+    (staging-sha-c3dd966) COMPLETED 1/1. Rollback: slip-api-staging:245, slip-admin-staging:142.'
   at: '2026-12-11T13:20:30Z'
   operator: claude
 - phase: 'staging check: Overview Peak hours and verified amount from /hourly'
@@ -97,17 +97,18 @@ history:
     in knowledge-reviews/closeouts/20261211T132755Z-verifyslip-admin-overview-hourly.yaml'
   at: '2026-12-11T13:27:55Z'
   operator: claude
-- phase: 'production: slip-api-production:188 -> :189, slip-admin-production:126 -> :127'
+- phase: 'production: slip-api-production:188 -> :189, slip-admin-production:126 ->
+    :127'
   agent: devops
   reason: 'authz-002: Earth answered "Approve prod" in this Claude session after the
-    staging check. slip-api #221 (release/TASK-VS-115-production, from prod with
-    staging merged) merged 2ecd7c8..763b865, tree = dry-run T2 0d56641, only new commit
-    76a4e3a. Deploy PRODUCTION run 48795322195 success; slip-api-production:189 (production-sha-763b865)
+    staging check. slip-api #221 (release/TASK-VS-115-production, from prod with staging
+    merged) merged 2ecd7c8..763b865, tree = dry-run T2 0d56641, only new commit 76a4e3a.
+    Deploy PRODUCTION run 48795322195 success; slip-api-production:189 (production-sha-763b865)
     COMPLETED 5/5; env and secret hashes equal :188. ALB 13:46-14:00Z 7,665 requests,
     target 5xx 0; 5xx and ERROR log lines 0 before, during and after, with positive
     controls (ev-011; ev-010 Insights denied). slip-admin #91 (staging to prod) merged
-    253e0a8..d545078, tree = T2 3fb6114, only new commit 1bddf99. Deploy PRODUCTION run
-    48800658960 success; slip-admin-production:127 (production-sha-d545078) COMPLETED
+    253e0a8..d545078, tree = T2 3fb6114, only new commit 1bddf99. Deploy PRODUCTION
+    run 48800658960 success; slip-admin-production:127 (production-sha-d545078) COMPLETED
     1/1; env hashes equal :126. Rollback: slip-api-production:188, slip-admin-production:126.'
   at: '2026-12-11T14:18:30Z'
   operator: claude
@@ -120,27 +121,33 @@ history:
     matches raw (29,182 = 29,182) (ev-012). KB note updated (knowledge-base b665968).'
   at: '2026-12-11T14:25:00Z'
   operator: claude
-- phase: 'test fix: overview-slip-usage under node --test, staging slip-admin-staging:143 -> :144'
+- phase: 'test fix: overview-slip-usage under node --test, staging slip-admin-staging:143
+    -> :144'
   agent: dev
   reason: 'Requested by the parent session (Earth: "fix it first"); it arrived after
     the slip-admin prod promotion. RED on main eedbc3f: node --test 3 pass 1 fail
-    (vm-realm prototype in strict deepEqual; bun skips it) (ev-013). Fix compares through
-    JSON like the file''s other asserts; a two-request mutation still fails. GREEN:
-    node 4/4, bun 51/51 (ev-014). slip-admin #92 -> main 5a1311b, #93 -> staging 30dfe19
-    (tree = dry run 0ad99db, tests/ only); slip-admin-staging:144 COMPLETED 1/1, run
-    48802536684 success. Prod d545078 lacks this test-only commit; promoting it needs
-    Earth''s yes.'
+    (vm-realm prototype in strict deepEqual; bun skips it) (ev-013). Fix compares
+    through JSON like the file''s other asserts; a two-request mutation still fails.
+    GREEN: node 4/4, bun 51/51 (ev-014). slip-admin #92 -> main 5a1311b, #93 -> staging
+    30dfe19 (tree = dry run 0ad99db, tests/ only); slip-admin-staging:144 COMPLETED
+    1/1, run 48802536684 success. Prod d545078 lacks this test-only commit; promoting
+    it needs Earth''s yes.'
   at: '2026-12-11T14:32:00Z'
   operator: claude
 - phase: 'production: slip-admin-production:127 -> :128 (test-only fix)'
   agent: devops
   reason: 'authz-003: Earth wrote "ขึ้น prod แล้ว push ทั้งหมด" in the parent session,
     relayed here. slip-admin #94 (staging to prod) merged d545078..39af900, tree =
-    dry run 0ad99db, only new commit 2b33df7 (tests/ only). Deploy PRODUCTION run 48810532579
-    success; slip-admin-production:128 (production-sha-39af900) COMPLETED 1/1; env
-    and secret hashes equal :127; served entry chunk unchanged (ev-015). Rollback:
-    slip-admin-production:127.'
+    dry run 0ad99db, only new commit 2b33df7 (tests/ only). Deploy PRODUCTION run
+    48810532579 success; slip-admin-production:128 (production-sha-39af900) COMPLETED
+    1/1; env and secret hashes equal :127; served entry chunk unchanged (ev-015).
+    Rollback: slip-admin-production:127.'
   at: '2026-12-11T15:16:07Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T16:02:47Z'
   operator: claude
 completion_gates:
   implementation_verification:
@@ -210,3 +217,4 @@ completion_gates:
       in knowledge-reviews/closeouts/20261211T132755Z-verifyslip-admin-overview-hourly.yaml'
     updated_at: '2026-12-11T13:27:55Z'
     evidence_refs: []
+decision_applied_at: '2026-12-11T15:58:06Z'

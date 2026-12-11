@@ -1,0 +1,7 @@
+task_id: TASK-VS-115
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T15:58:06Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth chose "close as done and push" for TASK-VS-115 when asked what was left (2026-12-11). slip-api #219 merged to main (433252a); #220 put it on staging (slip-api-staging:246) and #221 on prod (slip-api-production:189, 763b865). slip-admin #89 merged to main (eedbc3f); #90 put it on staging and #91 on prod (slip-admin-production:127, d545078). The node --test fix (#92 main, #93 staging) reached prod via #94 (slip-admin-production:128, 39af900, rollback :127, env/secret hashes equal to :127). The parent session re-checked prod: 0 ERROR and 0 5xx on slip-api since 14:16Z, /hourly 200 in 47-65 ms, staging Overview made 1 /hourly call per preset and 0 list calls. All four gates passed. authz-001 deploy_staging was recorded from the session brief rather than Earth in chat, as the run itself notes. The flaky DSN tests are TASK-VS-116, outside this task.'

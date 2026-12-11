@@ -1,0 +1,85 @@
+---
+task_id: TASK-VS-116
+task_label: 'slip-api: make two flaky DSN repository tests deterministic'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-11T13:46:52Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the before/after regression runs and the DSN gate (package x5, go test ./...,
+    build) pass on the PR commit
+  at: '2026-12-11T13:46:52Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T13:46:52Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'before on origin/main 433252a: seeded >1,000 older due deliveries fail
+    3 claim tests (ev-001, ev-004), concurrent writer fails both overview tests 3/3
+    (ev-005); after on 698fbf8: same repros pass (ev-006, ev-007), internal/repositories
+    with DSN 5/5 (ev-008), go test ./... with DSN (ev-009) and without (ev-010), build
+    -mod=readonly (ev-011); ev-002/ev-003 are repro-script seed errors before any
+    test ran'
+  at: '2026-12-11T14:07:03Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T140722Z-slip-api-repository-test-db.yaml'
+  at: '2026-12-11T14:07:22Z'
+  operator: claude
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T16:02:48Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'before on origin/main 433252a: seeded >1,000 older due deliveries fail
+      3 claim tests (ev-001, ev-004), concurrent writer fails both overview tests
+      3/3 (ev-005); after on 698fbf8: same repros pass (ev-006, ev-007), internal/repositories
+      with DSN 5/5 (ev-008), go test ./... with DSN (ev-009) and without (ev-010),
+      build -mod=readonly (ev-011); ev-002/ev-003 are repro-script seed errors before
+      any test ran'
+    updated_at: '2026-12-11T14:07:03Z'
+    evidence_refs:
+    - ev-001
+    - ev-004
+    - ev-005
+    - ev-006
+    - ev-007
+    - ev-008
+    - ev-009
+    - ev-010
+    - ev-011
+    ran:
+      by: claude (local)
+      ref: 698fbf8ec3d863022e928e229de6a339662f49b8
+      url: https://github.com/SparqLab/slip-api/pull/222
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T140722Z-slip-api-repository-test-db.yaml'
+    updated_at: '2026-12-11T14:07:22Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-11T15:58:06Z'
