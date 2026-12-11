@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-112
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: codex-chat
+  reason: Earth explicitly authorized merge, staging promotion, and authenticated
+    UI QA
+  at: '2026-12-11T11:44:39Z'
+  action: deploy_staging
+  scope: 'slip-admin API Map only, PR #83'

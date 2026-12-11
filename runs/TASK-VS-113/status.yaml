@@ -1,0 +1,107 @@
+---
+task_id: TASK-VS-113
+task_label: Promote API Map coverage to slip-admin production
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: devops
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: deploy_production, production_acceptance,
+    knowledge_closeout'
+  at: '2026-12-11T12:00:46Z'
+  operator: codex
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: the production deploy ran from the release tips this train carries
+  at: '2026-12-11T12:00:46Z'
+  operator: codex
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: the carried changes are observed working in production
+  at: '2026-12-11T12:00:46Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T12:00:46Z'
+  operator: codex
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'PR #85 merged as 343f839 with the accepted c35f2e0 source tree. Deploy
+    PRODUCTION succeeded; ECS :125 completed 1/1 and the image, target health, and
+    public health endpoint passed.'
+  at: '2026-12-11T12:06:07Z'
+  operator: codex
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: reviewer
+  reason: Authenticated production API Map returned 14 distinct GET methods and paths
+    for both English Overview and Thai ภาพรวม, exactly matching the TASK-VS-112 staging
+    set.
+  at: '2026-12-11T12:06:07Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T120607Z-verifyslip-admin-overview-wiring.yaml'
+  at: '2026-12-11T12:06:07Z'
+  operator: codex
+- phase: assigned -> done
+  agent: orchestrator
+  reason: User-authorized production promotion and bilingual search comparison completed.
+  at: '2026-12-11T12:06:07Z'
+  operator: codex
+completion_gates:
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'PR #85 merged as 343f839 with the accepted c35f2e0 source tree. Deploy
+      PRODUCTION succeeded; ECS :125 completed 1/1 and the image, target health, and
+      public health endpoint passed.'
+    updated_at: '2026-12-11T12:06:07Z'
+    evidence_refs:
+    - ev-002
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    requires_record: true
+    ran:
+      by: codex
+      ref: slip-admin-production:125 production-sha-343f839
+      url: https://github.com/SparqLab/slip-admin/actions/runs/48778463940
+  production_acceptance:
+    status: pass
+    actor: reviewer
+    reason: Authenticated production API Map returned 14 distinct GET methods and
+      paths for both English Overview and Thai ภาพรวม, exactly matching the TASK-VS-112
+      staging set.
+    updated_at: '2026-12-11T12:06:07Z'
+    evidence_refs:
+    - ev-001
+    after:
+    - deploy_production
+    requires_record: true
+    ran:
+      by: codex
+      ref: slip-admin-production:125 bilingual API Map QA
+      url: https://admin.up-slip.com/?view=apiMap
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T120607Z-verifyslip-admin-overview-wiring.yaml'
+    updated_at: '2026-12-11T12:06:07Z'
+    evidence_refs: []
+handoff:
+  from: orchestrator
+  to: done
+  artifact: forced-route

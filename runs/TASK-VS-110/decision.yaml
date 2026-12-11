@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-110
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-11T11:21:55Z'
+  against_phase: in_review
+  note: 'Earth accepted SPAR-101 in Codex chat on 2026-12-11 and requested Done. Staging
+    QA for Dec 1–11 on slip-admin-staging:140 / slip-api-staging:245 matched the saved
+    API sample: 29 accounts, 3 active-package accounts, 5 signups, 163 shops, 63 package
+    purchases and 31,637 credits. Prior-period deltas and the online merchant filter
+    checked. Live endpoint statuses: ev-005. Browser comparison: ev-006 and staging-qa.md.
+    Implementation and staging promotion: slip-admin PRs #80 and #81.'

@@ -1,0 +1,145 @@
+---
+task_id: TASK-VS-110
+task_label: SPAR-101 — VerifySlip Admin System Overview real data (slip-admin)
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-11'
+updated_at: '2026-12-11'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-11T10:52:14Z'
+  operator: codex
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-11T10:52:14Z'
+  operator: codex
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-11T10:52:14Z'
+  operator: codex
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-11T10:52:14Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-11T10:52:14Z'
+  operator: codex
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'Verified slip-admin 2e50f9e: typecheck, Bun 45 tests, build, and regression
+    observed on the old users service'
+  at: '2026-12-11T10:59:24Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T110118Z-verifyslip-admin-overview-wiring.yaml'
+  at: '2026-12-11T11:01:18Z'
+  operator: codex
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'PR #81 staging SHA 28af255 matches tested tree. Deploy run 48768884601
+    succeeded. ECS slip-admin-staging:140 COMPLETED 1/1 and public health plus the
+    served Overview bundle confirmed. Rollback revision :139.'
+  at: '2026-12-11T11:05:07Z'
+  operator: codex
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: reviewer
+  reason: Authenticated staging Overview on :140 matched the prior real API sample
+    on backend :245 for Dec 1–11 Bangkok dates. Fresh browser requests confirmed the
+    query bounds, CloudWatch recorded live 200s for relevant paths, and a separate
+    Nov 20–30 selection confirmed prior deltas. Verified online merchant navigation
+    and null vs zero. Detailed comparison in staging-qa.md.
+  at: '2026-12-11T11:13:20Z'
+  operator: codex
+- phase: assigned -> in_review
+  agent: reviewer
+  reason: Staging integration and API sample comparison passed. Ready for operator
+    review.
+  at: '2026-12-11T11:13:20Z'
+  operator: codex
+- phase: in_review -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-11T11:21:55Z'
+  operator: codex
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'Verified slip-admin 2e50f9e: typecheck, Bun 45 tests, build, and regression
+      observed on the old users service'
+    updated_at: '2026-12-11T10:59:24Z'
+    evidence_refs:
+    - ev-001
+    requires_record: true
+    ran:
+      by: codex
+      ref: 2e50f9e
+      url: https://github.com/SparqLab/slip-admin/pull/80
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'PR #81 staging SHA 28af255 matches tested tree. Deploy run 48768884601
+      succeeded. ECS slip-admin-staging:140 COMPLETED 1/1 and public health plus the
+      served Overview bundle confirmed. Rollback revision :139.'
+    updated_at: '2026-12-11T11:05:07Z'
+    evidence_refs:
+    - ev-004
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: codex
+      ref: slip-admin-staging:140 staging-sha-28af255
+      url: https://github.com/SparqLab/slip-admin/actions/runs/48768884601
+  staging_acceptance:
+    status: pass
+    actor: reviewer
+    reason: Authenticated staging Overview on :140 matched the prior real API sample
+      on backend :245 for Dec 1–11 Bangkok dates. Fresh browser requests confirmed
+      the query bounds, CloudWatch recorded live 200s for relevant paths, and a separate
+      Nov 20–30 selection confirmed prior deltas. Verified online merchant navigation
+      and null vs zero. Detailed comparison in staging-qa.md.
+    updated_at: '2026-12-11T11:13:20Z'
+    evidence_refs:
+    - ev-005
+    - ev-006
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: codex
+      ref: slip-admin-staging:140 / slip-api-staging:245, browser QA 2026-12-11
+      url: https://admin-staging.up-slip.com/?view=overview
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261211T110118Z-verifyslip-admin-overview-wiring.yaml'
+    updated_at: '2026-12-11T11:01:18Z'
+    evidence_refs: []
+handoff:
+  from: reviewer
+  to: reviewer
+  artifact: forced-route
+decision_applied_at: '2026-12-11T11:21:55Z'

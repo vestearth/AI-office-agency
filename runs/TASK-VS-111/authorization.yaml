@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-111
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: codex-chat
+  reason: Earth explicitly requested the production promotion and verification of
+    the Overview
+  at: '2026-12-11T11:28:39Z'
+  action: deploy_production
+  scope: SparqLab/slip-admin only, approved SPAR-101 staging SHA 28af255

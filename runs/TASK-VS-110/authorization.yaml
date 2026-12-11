@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-110
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: codex-chat
+  reason: User requested implementation and comparison on staging in this turn
+  at: '2026-12-11T10:59:24Z'
+  action: deploy_staging
+  scope: slip-admin SPAR-101 only, for authenticated staging comparison

@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-113
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: codex-chat
+  reason: Earth explicitly requested production promotion and bilingual API Map verification
+  at: '2026-12-11T12:00:46Z'
+  action: deploy_production
+  scope: 'slip-admin only, API Map staging PR #84, c35f2e0'
