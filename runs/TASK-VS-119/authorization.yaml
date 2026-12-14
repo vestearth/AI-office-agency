@@ -1,0 +1,14 @@
+---
+task_id: TASK-VS-119
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: "Earth answered 'Ship slip-api only' in this Claude session on 2026-12-14,
+    to the question 'Ship slip-api #224 on its own now?' after the slip-admin card
+    was put on hold for UX/UI sign-off"
+  at: '2026-12-14T09:10:00Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-api PR #224 (db68dc8) merged to main and main promoted to
+    staging via PR #227; slip-admin #98 and production excluded'
