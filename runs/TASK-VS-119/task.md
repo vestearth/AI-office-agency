@@ -37,3 +37,9 @@ list does not return the channel.
 - Package start as a step: every branch gets a package on creation, so it
   repeats the branch step.
 - Production promotion: needs Earth's approval.
+
+## Hold (2026-12-14)
+
+Earth: the card is not confirmed by UX/UI yet. slip-admin #98 is back to
+draft and must not merge until UX/UI signs off. slip-api #224 is additive
+(no UI) and may ship on its own with Earth's go-ahead.
