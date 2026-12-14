@@ -67,6 +67,14 @@ history:
     key. Rollback: slip-admin-staging:144'
   at: '2026-12-14T03:49:39Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: reviewer
+  reason: Overview acquisition channel card on staging slip-admin-staging:145 matches
+    the staging API for 1-14 Dec and 1 Nov-14 Dec, coverage note and short labels
+    shown, layout ok at 375px and 1280px. Staging has no paid buyers, so buyer bars
+    and best-rate ranking are covered only by unit tests and the pre-merge mock check
+  at: '2026-12-14T04:09:04Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -107,14 +115,23 @@ completion_gates:
       ref: fc9f18c
       url: https://github.com/SparqLab/slip-admin/actions/runs/49207366081
   staging_acceptance:
-    status: pending
-    actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-14T03:26:49Z'
-    evidence_refs: []
+    status: pass
+    actor: reviewer
+    reason: Overview acquisition channel card on staging slip-admin-staging:145 matches
+      the staging API for 1-14 Dec and 1 Nov-14 Dec, coverage note and short labels
+      shown, layout ok at 375px and 1280px. Staging has no paid buyers, so buyer bars
+      and best-rate ranking are covered only by unit tests and the pre-merge mock
+      check
+    updated_at: '2026-12-14T04:09:04Z'
+    evidence_refs:
+    - ev-008
     after:
     - deploy_staging
     requires_record: true
+    ran:
+      by: claude
+      ref: fc9f18c
+      url: https://admin-staging.up-slip.com/
   knowledge_closeout:
     status: pending
     actor: pm
