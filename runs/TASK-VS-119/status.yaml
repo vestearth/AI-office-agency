@@ -51,6 +51,20 @@ history:
     pass; browser pane on a local mock at 1280px and 375px, no page overflow'
   at: '2026-12-14T06:30:57Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'Earth approved staging only (authz-001). slip-api #224 merged to main (decaade;
+    merged tree tested locally first: unit + repository suites pass). Promoted main
+    to staging via #227 (tree = dry-run T1, no migrations). slip-api-staging:248 runs
+    staging-sha-66da888 1/1, Deploy STAGING success, clean boot. API on staging (browser
+    pane, signed-in admin) returns shop_count, branch_count, slip_check_count per
+    channel for Dec and Oct-Dec ranges. The 20 ERROR lines at 09:32Z are staging RDS
+    connection-slot exhaustion (SQLSTATE 53300) on /v1/admin/verifications/status-counts
+    when the Overview loaded; the same error appears on 12-11 and 12-14 04:50Z before
+    this deploy, and this change does not touch that endpoint. slip-admin #98 stays
+    draft (UX/UI hold); production not approved.'
+  at: '2026-12-14T09:33:41Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -70,15 +84,32 @@ completion_gates:
       ref: slip-api db68dc8, slip-admin 2388837
       url: https://github.com/SparqLab/slip-api/pull/224
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-14T06:21:53Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'Earth approved staging only (authz-001). slip-api #224 merged to main
+      (decaade; merged tree tested locally first: unit + repository suites pass).
+      Promoted main to staging via #227 (tree = dry-run T1, no migrations). slip-api-staging:248
+      runs staging-sha-66da888 1/1, Deploy STAGING success, clean boot. API on staging
+      (browser pane, signed-in admin) returns shop_count, branch_count, slip_check_count
+      per channel for Dec and Oct-Dec ranges. The 20 ERROR lines at 09:32Z are staging
+      RDS connection-slot exhaustion (SQLSTATE 53300) on /v1/admin/verifications/status-counts
+      when the Overview loaded; the same error appears on 12-11 and 12-14 04:50Z before
+      this deploy, and this change does not touch that endpoint. slip-admin #98 stays
+      draft (UX/UI hold); production not approved.'
+    updated_at: '2026-12-14T09:33:41Z'
+    evidence_refs:
+    - ev-003
     requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
     after:
     - implementation_verification
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging 66da888
+      url: https://github.com/SparqLab/slip-api/pull/227
   staging_acceptance:
     status: pending
     actor: pm
