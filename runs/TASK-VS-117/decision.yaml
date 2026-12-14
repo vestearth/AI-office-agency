@@ -1,0 +1,14 @@
+---
+task_id: TASK-VS-117
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-14T04:27:40Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth answered "Push and close"
+    on 2026-12-14 after the prod check. slip-admin #95 merged to main (1b6ccce), #96
+    put it on staging (slip-admin-staging:145, fc9f18c) and #97 on prod (slip-admin-production:129,
+    74b53ab, rollback :128). The prod Overview card matched the prod acquisition-channels
+    API for 1-14 Dec and 1 Nov-14 Dec, layout ok at 375px and desktop. All four gates
+    passed; knowledge-base note pushed as fc939cb. Buyer bars and best-rate ranking
+    are not yet seen with real buyers (none in range); unit tests cover them.'
