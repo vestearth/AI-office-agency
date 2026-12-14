@@ -75,6 +75,12 @@ history:
     and best-rate ranking are covered only by unit tests and the pre-merge mock check
   at: '2026-12-14T04:09:04Z'
   operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261214T042623Z-verifyslip-admin-acquisition-channels.yaml'
+  at: '2026-12-14T04:26:23Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -133,9 +139,9 @@ completion_gates:
       ref: fc9f18c
       url: https://admin-staging.up-slip.com/
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-14T03:26:49Z'
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261214T042623Z-verifyslip-admin-acquisition-channels.yaml'
+    updated_at: '2026-12-14T04:26:23Z'
     evidence_refs: []
