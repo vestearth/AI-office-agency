@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-117
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth wrote 'merge แล้วตรวจบน staging ต่อเลย' in this Claude session on
+    2026-12-14, answering 'Merge PR #95 to main and check it on staging?'
+  at: '2026-12-14T03:42:00Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-admin PR #95 (358c9d0) merged to main and main promoted to
+    staging via PR #96; production excluded'

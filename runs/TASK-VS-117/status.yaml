@@ -59,6 +59,14 @@ history:
     browser pane at 375px and 1280px against a local mock API'
   at: '2026-12-14T03:41:53Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-admin 95 merged to main 1b6ccce, promoted via PR 96 to staging fc9f18c;
+    Deploy STAGING run 49207366081 success; slip-admin-staging 144 to 145 image staging-sha-fc9f18c
+    rollout COMPLETED; staging bundle has the new card keys and no channelChannels
+    key. Rollback: slip-admin-staging:144'
+  at: '2026-12-14T03:49:39Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -78,15 +86,26 @@ completion_gates:
       ref: 358c9d0
       url: https://github.com/SparqLab/slip-admin/pull/95
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-14T03:26:49Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'slip-admin 95 merged to main 1b6ccce, promoted via PR 96 to staging fc9f18c;
+      Deploy STAGING run 49207366081 success; slip-admin-staging 144 to 145 image
+      staging-sha-fc9f18c rollout COMPLETED; staging bundle has the new card keys
+      and no channelChannels key. Rollback: slip-admin-staging:144'
+    updated_at: '2026-12-14T03:49:39Z'
+    evidence_refs:
+    - ev-007
     requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
     after:
     - implementation_verification
     requires_record: true
+    ran:
+      by: claude
+      ref: fc9f18c
+      url: https://github.com/SparqLab/slip-admin/actions/runs/49207366081
   staging_acceptance:
     status: pending
     actor: pm
