@@ -1,0 +1,25 @@
+---
+task_id: TASK-VS-118
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth answered "อนุมัติ staging → prod" in this Claude session on 2026-12-14,
+    to the question whether to deploy R1 through staging to prod
+  at: '2026-12-14T08:37:16Z'
+  action: deploy_staging
+  scope: 'TASK-VS-118 only: SparqLab/slip-api main d5f4bab (new commits 300238a R1,
+    698fbf8 TASK-VS-116 test-only) promoted to staging via PR #225; any other commit
+    stops the promotion'
+- id: authz-002
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Same answer "อนุมัติ staging → prod" (2026-12-14). Earth later waived the
+    staging behavior test ("ข้าม staging เลยก็ได้ครับ") and asked to close the work
+    ("ปิดงานให้จบเลย")
+  at: '2026-12-14T08:37:16Z'
+  action: deploy_production
+  scope: 'TASK-VS-118 only: SparqLab/slip-api staging 5980556 (new commits 300238a,
+    698fbf8) promoted to prod via release/TASK-VS-118-production PR #226'

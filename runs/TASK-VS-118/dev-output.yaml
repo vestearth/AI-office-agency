@@ -1,0 +1,38 @@
+summary: |
+  slip-api Enqueue now compares the stored slip and check before replaying a queue job.
+  The same Idempotency-Key with a different slip or check returns ErrIdempotencyConflict,
+  including after a unique-index conflict. POST /v1/slips/queue and the verify overflow
+  path both surface that as HTTP 409. Overflow still maps other enqueue errors to 429.
+  No schema change. PR is open and not merged.
+artifacts:
+  - path: slip-api/internal/core/service/queue.go
+    action: modified
+  - path: slip-api/internal/core/service/queue_test.go
+    action: modified
+  - path: slip-api/internal/handler/http/bank.go
+    action: modified
+  - path: slip-api/internal/handler/http/queue.go
+    action: modified
+  - path: slip-api/internal/handler/http/queue_idempotency_test.go
+    action: created
+  - path: slip-api/internal/repositories/queue_idempotency_test.go
+    action: created
+evidence_refs: []
+next_action:
+  agent: reviewer
+  reason: |
+    PR https://github.com/SparqLab/slip-api/pull/223 is open against main at 300238a.
+    Michael re-runs TestReviewQueueConflict on cf93ac5 and on this branch, and checks
+    the overflow 409 path. Do not merge or deploy.
+context_sources:
+  github:
+    branch: task/TASK-VS-118-queue-idempotency
+    pr: https://github.com/SparqLab/slip-api/pull/223
+  socraticode:
+    status: skipped
+    queries: []
+    relevant_symbols:
+      - internal/core/service/queue.go
+      - internal/handler/http/bank.go
+    notes: Localized to the current slip-api checkout. Compared Enqueue with EnqueueBatch and the stored verification_queue columns.
+blockers: []
