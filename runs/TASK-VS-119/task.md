@@ -43,3 +43,7 @@ list does not return the channel.
 Earth: the card is not confirmed by UX/UI yet. slip-admin #98 is back to
 draft and must not merge until UX/UI signs off. slip-api #224 is additive
 (no UI) and may ship on its own with Earth's go-ahead.
+
+slip-api #224 reached staging via #227 (staging-sha-66da888, 2026-12-14).
+Earth then held the whole run: no prod promotion of slip-api, and #98
+stays draft, until UX/UI approves the card.
