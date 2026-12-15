@@ -15,7 +15,7 @@ Worktree: `/Users/earth/Documents/GitHub/slip-api-TASK-VS-122`.
 ## Decisions
 
 - Holding is behind `PAYMENT_RECEIVER_NAME_REVIEW`, default `false`. Deploying this step changes no top-up. Turning it on is step 3.
-- With the switch on, a missing name and an unlisted name both go to the queue. The 2026-11-20 decision covers the missing name only. Holding an unlisted name meets the "not credited" criterion and keeps a real customer's slip recoverable. Earth can still choose an outright refusal for unlisted names before step 3.
+- With the switch on, a missing name and an unlisted name both go to the queue. The 2026-11-20 decision covers the missing name only. Holding an unlisted name meets the "not credited" criterion and keeps a real customer's slip recoverable. Earth confirmed on 2026-12-15 that both go to the queue, also in production.
 - Approval does not set `credit_transactions.admin_user_id`, because reports use it to tell `admin_top_up` from `credit_top_up`. The reviewer is stored on `payment_transactions`.
 - A slip that an admin rejected stays used. Otherwise the customer could send it again and, with the switch off, be credited.
 - Customer responses do not show the hold reason or the reviewer.
