@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-127
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: chat
+  reason: เปิด PR จาก staging เข้า prod แล้ว merge ได้เลย ทดสอบหน้า Manual ทั้ง 4
+    แบบกับหน้า Webhook บนมือถืออีกที
+  at: '2026-12-15T04:19:36Z'
+  action: deploy_production
+  scope: slip-front-end staging aefe66e Manual icons and Webhook width
