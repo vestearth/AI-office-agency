@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-121
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: chat
+  reason: เปิด PR merge เข้า main แล้วขึ้น staging ทดสอบหน้า Manual ให้ครบทั้ง 4 แบบเลย
+  at: '2026-12-15T03:28:23Z'
+  action: deploy_staging
+  scope: slip-front-end Manual callouts only, no production

@@ -1,0 +1,142 @@
+---
+task_id: TASK-VS-121
+task_label: Portal Manual callout icons match Admin preview
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-15T03:26:08Z'
+  operator: codex
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-15T03:26:08Z'
+  operator: codex
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-15T03:26:08Z'
+  operator: codex
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-15T03:26:08Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T03:26:08Z'
+  operator: codex
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 146 tests pass, CI green on implementation and main, staging tree matches
+    ad640e7.
+  at: '2026-12-15T03:28:08Z'
+  operator: codex
+- phase: pending -> assigned
+  agent: pm
+  reason: PRs 63 and 64 merged. Verify staging deployment 2943e0e and repeat browser
+    checks ev-002.
+  at: '2026-12-15T03:28:23Z'
+  operator: codex
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: PR 64 and Deploy STAGING succeeded. ECS 179 -> 180 completed on staging-sha-2943e0e
+    1/1. Boot listening, no error in startup log.
+  at: '2026-12-15T03:32:53Z'
+  operator: codex
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: devops
+  reason: Four tones match Admin on live staging at 1360 and 390 px. Extended ev-007
+    passed all 46 icon/color checks but failed separate layout assertion for three
+    boxes on mobile api/api-webhook.
+  at: '2026-12-15T03:33:13Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T033313Z-01a277b8-6a2e-78f3-a2e6-77828589e1dc-manual-callouts.yaml'
+  at: '2026-12-15T03:33:14Z'
+  operator: codex
+- phase: assigned -> done
+  agent: devops
+  reason: Staging icon scope accepted. Separate mobile Webhook overflow recorded in
+    task.md. No prod.
+  at: '2026-12-15T03:33:14Z'
+  operator: codex
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 146 tests pass, CI green on implementation and main, staging tree matches
+      ad640e7.
+    updated_at: '2026-12-15T03:28:08Z'
+    evidence_refs:
+    - ev-001
+    - ev-003
+    requires_record: true
+    ran:
+      by: codex
+      ref: ad640e77e8d7711df1ac8b83e405394d68b7f031
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49455023392
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: PR 64 and Deploy STAGING succeeded. ECS 179 -> 180 completed on staging-sha-2943e0e
+      1/1. Boot listening, no error in startup log.
+    updated_at: '2026-12-15T03:32:53Z'
+    evidence_refs:
+    - ev-003
+    - ev-004
+    - ev-005
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: github-actions
+      ref: 2943e0e
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49455074455
+  staging_acceptance:
+    status: pass
+    actor: devops
+    reason: Four tones match Admin on live staging at 1360 and 390 px. Extended ev-007
+      passed all 46 icon/color checks but failed separate layout assertion for three
+      boxes on mobile api/api-webhook.
+    updated_at: '2026-12-15T03:33:13Z'
+    evidence_refs:
+    - ev-002
+    - ev-006
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: codex
+      ref: 2943e0e
+      url: https://app-staging.up-slip.com/manual/getting-started/how-up-slip-works
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T033313Z-01a277b8-6a2e-78f3-a2e6-77828589e1dc-manual-callouts.yaml'
+    updated_at: '2026-12-15T03:33:14Z'
+    evidence_refs: []
+handoff:
+  from: devops
+  to: done
+  artifact: forced-route
