@@ -1,14 +1,13 @@
 ---
 task_id: TASK-VS-127
 task_label: Promote Portal Manual icons and mobile Webhook layout to production
-phase: blocked
-state: blocked
+phase: done
+state: done
 iteration: 0
-current_agent: devops
+current_agent: done
 ready: false
 blocked_on: []
-waiting_for:
-- Earth to confirm the published Webhook URL or decide on publication. Public route and API return 404.
+waiting_for: []
 assignment:
   primary: devops
   parallel: false
@@ -59,6 +58,19 @@ history:
     public URL or publication.
   at: '2026-12-15T04:27:07Z'
   operator: codex
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: devops
+  reason: All 52 published callouts passed. Earth confirmed Webhook is unpublished
+    and requested closure without waiting for publication. Webhook layout verified
+    with staging content only.
+  at: '2026-12-15T04:49:19Z'
+  operator: codex
+- phase: blocked -> done
+  agent: devops
+  reason: Earth confirmed Webhook is unpublished and approved closure without a live
+    article check.
+  at: '2026-12-15T04:49:19Z'
+  operator: codex
 completion_gates:
   deploy_production:
     status: pass
@@ -80,14 +92,23 @@ completion_gates:
       ref: b55517b
       url: https://github.com/SparqLab/slip-front-end/actions/runs/49462189716
   production_acceptance:
-    status: pending
-    actor: pm
-    reason: the carried changes are observed working in production
-    updated_at: '2026-12-15T04:19:36Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: All 52 published callouts passed. Earth confirmed Webhook is unpublished
+      and requested closure without waiting for publication. Webhook layout verified
+      with staging content only.
+    updated_at: '2026-12-15T04:49:19Z'
+    evidence_refs:
+    - ev-004
+    - ev-011
+    - ev-012
     after:
     - deploy_production
     requires_record: true
+    ran:
+      by: codex
+      ref: b55517b
+      url: https://app.up-slip.com/manual/account-settings/forgot-password
   knowledge_closeout:
     status: pass
     actor: pm
@@ -99,5 +120,5 @@ carries:
 - TASK-VS-126
 handoff:
   from: devops
-  to: devops
+  to: done
   artifact: forced-route
