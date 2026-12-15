@@ -1,0 +1,69 @@
+---
+task_id: TASK-VS-125
+task_label: 'SPAR-64: portal shows a top-up held for admin review'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-15T04:05:29Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression test red then green, full tests, typecheck and lint pass on the
+    PR commit
+  at: '2026-12-15T04:05:29Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T04:05:29Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 3 of 5 regression tests failed before the fix, 151 tests, typecheck and
+    lint pass on the PR 66 commit
+  at: '2026-12-15T04:10:02Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T090825Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-15T09:08:25Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All completion gates pass. Production and the switch there are step 3 of
+    SPAR-64 and need a separate yes from Earth.
+  at: '2026-12-15T09:11:25Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 3 of 5 regression tests failed before the fix, 151 tests, typecheck and
+      lint pass on the PR 66 commit
+    updated_at: '2026-12-15T04:10:02Z'
+    evidence_refs:
+    - ev-004
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T090825Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-15T09:08:25Z'
+    evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route

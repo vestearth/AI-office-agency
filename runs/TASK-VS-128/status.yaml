@@ -1,0 +1,115 @@
+---
+task_id: TASK-VS-128
+task_label: 'SPAR-64: portal history shows uncredited top-ups as received credit'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-15T08:39:46Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-15T08:39:46Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-15T08:39:46Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-15T08:39:46Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T08:39:46Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: reviewer
+  reason: '170 tests, lint and typecheck pass on 1af4ed9. 14 of 18 new tests fail
+    on the code before the fix. Reviewed in a second session: approved, no blocking
+    finding (PR 70 comment).'
+  at: '2026-12-15T09:08:07Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'PR 70 merged to main (37eafc4) and promoted with PR 71; the staging tree
+    equals the reviewed tree 5ea537f. slip-front-end-staging:183 runs staging-sha-9c82f1c
+    1/1 COMPLETED with a clean boot. The six served files that hold the changed text
+    and status code match the reviewed build byte for byte. Rollback: slip-front-end-staging:182.'
+  at: '2026-12-15T09:11:25Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T091125Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-15T09:11:25Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: reviewer
+    reason: '170 tests, lint and typecheck pass on 1af4ed9. 14 of 18 new tests fail
+      on the code before the fix. Reviewed in a second session: approved, no blocking
+      finding (PR 70 comment).'
+    updated_at: '2026-12-15T09:08:07Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-front-end 1af4ed9
+      url: https://github.com/SparqLab/slip-front-end/pull/70
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'PR 70 merged to main (37eafc4) and promoted with PR 71; the staging tree
+      equals the reviewed tree 5ea537f. slip-front-end-staging:183 runs staging-sha-9c82f1c
+      1/1 COMPLETED with a clean boot. The six served files that hold the changed
+      text and status code match the reviewed build byte for byte. Rollback: slip-front-end-staging:182.'
+    updated_at: '2026-12-15T09:11:25Z'
+    evidence_refs:
+    - ev-003
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: github-actions
+      ref: slip-front-end staging 9c82f1c
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49503983368
+  staging_acceptance:
+    status: pending
+    actor: pm
+    reason: the change is observed working on staging
+    updated_at: '2026-12-15T08:39:46Z'
+    evidence_refs: []
+    after:
+    - deploy_staging
+    requires_record: true
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T091125Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-15T09:11:25Z'
+    evidence_refs: []

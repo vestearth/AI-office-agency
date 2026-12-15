@@ -1,0 +1,159 @@
+---
+task_id: TASK-VS-122
+task_label: 'SPAR-64 step 2: review queue for top-ups with an unlisted receiver name'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-15T03:29:05Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-15T03:29:05Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-15T03:29:05Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-15T03:29:05Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T03:29:05Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'slip-api 350097a: go build, go vet and go test ./... pass on PostgreSQL
+    18.3 with all four test databases set (ev-001); -race also passed. Mutation checks:
+    the new tests fail without the pending check, row locks, final rejection, switch,
+    admin check, audit entry and both deadlock fixes. An independent review approved
+    the first version; the fixes made after it have tests but no second independent
+    review.'
+  at: '2026-12-15T04:07:09Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'Earth approved staging only (authz-001). #230 merged to main (e8a0717)
+    and promoted to staging via #231; merged tree = dry-run tree 24aebe7, which passed
+    the full test suite. slip-api-staging:249 runs staging-sha-af3ffda 1/1, Deploy
+    STAGING success, clean boot, no ERROR lines. Migration 094 took 96 ms; the three
+    columns and the new unique slip index are present and valid. Env and secrets unchanged
+    from :248, switch not set. Both new routes answer 401 without a token (404 on
+    the old image). Rollback: slip-api-staging:248. Not tested on staging: hold, approve
+    and reject, because the switch is off and no row is pending.'
+  at: '2026-12-15T04:16:50Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: Earth accepted on 2026-12-15 with a known limit. On staging, approve credited
+    once and reject gave no credit, through the admin screen on test rows. The hold
+    itself was seen only locally with a fake bank, because the KBank test host cannot
+    verify a slip under 24 hours old. Watch the first held slip when the switch goes
+    on in production.
+  at: '2026-12-15T09:08:07Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261215T090820Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-15T09:08:20Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All completion gates pass. Production and the switch there are step 3 of
+    SPAR-64 and need a separate yes from Earth.
+  at: '2026-12-15T09:11:25Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'slip-api 350097a: go build, go vet and go test ./... pass on PostgreSQL
+      18.3 with all four test databases set (ev-001); -race also passed. Mutation
+      checks: the new tests fail without the pending check, row locks, final rejection,
+      switch, admin check, audit entry and both deadlock fixes. An independent review
+      approved the first version; the fixes made after it have tests but no second
+      independent review.'
+    updated_at: '2026-12-15T04:07:09Z'
+    evidence_refs:
+    - ev-001
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api 350097a
+      url: https://github.com/SparqLab/slip-api/pull/230
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'Earth approved staging only (authz-001). #230 merged to main (e8a0717)
+      and promoted to staging via #231; merged tree = dry-run tree 24aebe7, which
+      passed the full test suite. slip-api-staging:249 runs staging-sha-af3ffda 1/1,
+      Deploy STAGING success, clean boot, no ERROR lines. Migration 094 took 96 ms;
+      the three columns and the new unique slip index are present and valid. Env and
+      secrets unchanged from :248, switch not set. Both new routes answer 401 without
+      a token (404 on the old image). Rollback: slip-api-staging:248. Not tested on
+      staging: hold, approve and reject, because the switch is off and no row is pending.'
+    updated_at: '2026-12-15T04:16:50Z'
+    evidence_refs:
+    - ev-002
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging af3ffda
+      url: https://github.com/SparqLab/slip-api/pull/231
+  staging_acceptance:
+    status: pass
+    actor: pm
+    reason: Earth accepted on 2026-12-15 with a known limit. On staging, approve credited
+      once and reject gave no credit, through the admin screen on test rows. The hold
+      itself was seen only locally with a fake bank, because the KBank test host cannot
+      verify a slip under 24 hours old. Watch the first held slip when the switch
+      goes on in production.
+    updated_at: '2026-12-15T09:08:07Z'
+    evidence_refs:
+    - ev-004
+    - ev-005
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging af3ffda
+      url: https://github.com/SparqLab/slip-api/pull/231
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261215T090820Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-15T09:08:20Z'
+    evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route

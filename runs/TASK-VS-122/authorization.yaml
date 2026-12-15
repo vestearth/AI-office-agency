@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-122
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: 'Earth answered ''ขึ้น staging'' in this Claude session on 2026-12-15 to
+    the question about merging PR #230 into main and promoting it to staging'
+  at: '2026-12-15T04:07:05Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-api PR #230 (350097a) merged to main and main promoted to
+    staging via PR #231, including migration 094; production excluded'

@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-124
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth answered 'ขึ้นทั้งสองหน้า' on 2026-12-15 07:18Z to putting the admin
+    and portal pages on staging
+  at: '2026-12-15T09:08:07Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-admin PR #99 (4cc1c3d) merged to main and main promoted to
+    staging via PR #100; production excluded'
