@@ -1,0 +1,139 @@
+---
+task_id: TASK-VS-126
+task_label: Manual Webhook mobile overflow on Portal
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-15T04:08:17Z'
+  operator: codex
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-15T04:08:17Z'
+  operator: codex
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-15T04:08:17Z'
+  operator: codex
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-15T04:08:17Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T04:08:17Z'
+  operator: codex
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: Local regression red then green, 147 tests, focused ESLint, typecheck, build,
+    and 7 viewport checks passed. Reviewed tree identical on main and staging.
+  at: '2026-12-15T04:11:29Z'
+  operator: codex
+- phase: assigned -> assigned
+  agent: dev
+  reason: PRs 65 and 67 merged, verify ECS and staging Manual in Chromium.
+  at: '2026-12-15T04:11:29Z'
+  operator: codex
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: ECS staging revision 181 completed 1/1 on aefe66e. CI and deploy succeeded.
+  at: '2026-12-15T04:16:52Z'
+  operator: codex
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: devops
+  reason: Webhook passes at all 7 widths. Repeated TASK-VS-121 ev-007 with 46/46 callouts
+    passing, zero layout failures.
+  at: '2026-12-15T04:16:53Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T041653Z-01a277b8-6a2e-78f3-a2e6-77828589e1dc-manual-callouts.yaml'
+  at: '2026-12-15T04:16:53Z'
+  operator: codex
+- phase: assigned -> done
+  agent: devops
+  reason: Verified on staging 181. No production action.
+  at: '2026-12-15T04:16:53Z'
+  operator: codex
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: Local regression red then green, 147 tests, focused ESLint, typecheck,
+      build, and 7 viewport checks passed. Reviewed tree identical on main and staging.
+    updated_at: '2026-12-15T04:11:29Z'
+    evidence_refs:
+    - ev-002
+    - ev-003
+    - ev-004
+    - ev-005
+    - ev-006
+    requires_record: true
+    ran:
+      by: codex
+      ref: dc1194f
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49460761054
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: ECS staging revision 181 completed 1/1 on aefe66e. CI and deploy succeeded.
+    updated_at: '2026-12-15T04:16:52Z'
+    evidence_refs:
+    - ev-006
+    - ev-007
+    - ev-008
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: github-actions
+      ref: aefe66e
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49460953115
+  staging_acceptance:
+    status: pass
+    actor: devops
+    reason: Webhook passes at all 7 widths. Repeated TASK-VS-121 ev-007 with 46/46
+      callouts passing, zero layout failures.
+    updated_at: '2026-12-15T04:16:53Z'
+    evidence_refs:
+    - ev-009
+    - ev-010
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: codex
+      ref: aefe66e
+      url: https://app-staging.up-slip.com/manual/api/api-webhook
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T041653Z-01a277b8-6a2e-78f3-a2e6-77828589e1dc-manual-callouts.yaml'
+    updated_at: '2026-12-15T04:16:53Z'
+    evidence_refs: []
+handoff:
+  from: devops
+  to: done
+  artifact: forced-route
