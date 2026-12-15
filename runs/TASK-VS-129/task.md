@@ -1,0 +1,33 @@
+# TASK-VS-129: SPAR-64 step 3 prep: receiver name matching and account name lists
+
+Multica SPAR-64. Closes the three step 3 requirements recorded in TASK-VS-103. Earth said "เริ่มเลย" on 2026-12-15, up to an open pull request.
+
+## Scope
+
+Repository: `slip-api`, branch `task/TASK-VS-129-receiver-name-list` from `origin/main` `aa05c40`.
+Worktree: `/Users/earth/Documents/GitHub/slip-api-TASK-VS-129`.
+
+- Name matching ignores zero-width characters and the two ways to encode sara am. Latin case and spaces were ignored already. Any other difference is still a different name.
+- `/v1/admin/setting-bank-accounts` shows and sets `receiver_name_allowlist`. The customer account list does not show it.
+- Rules for account edits, below. No migration.
+
+## Decisions
+
+- The seed in migration 091 is not tied to an account number, and an applied migration is not edited. Instead an admin can now see the names next to the account number and confirm them before the switch goes on.
+- `PUT` without the field keeps the stored names, so the current admin screen works as before. `[]` clears them.
+- With `PAYMENT_RECEIVER_NAME_REVIEW` on, the API refuses to save an active account without names, and refuses a new account number unless the names are sent again. With it off, edits that leave the field out do what they did before.
+- When two admins edit the same account at the same time, the second write gets 409, with the switch on or off. Without this, an active account could end up without names.
+- An active account that never had names can still be edited, and its slips are still credited without a name check.
+
+## Not in this task
+
+- The name field in `slip-admin`. Until it exists, creating or activating an account without names, or changing an account number, in the staging admin screen is refused, because the switch is on there.
+- Merge, staging and production.
+
+## Result (2026-12-15)
+
+Pull request: https://github.com/SparqLab/slip-api/pull/232 (`c3d3dab`), open, not merged. Build, vet and the full race test suite pass on PostgreSQL 18.3 (ev-002). An independent review approved the first commit (`8f32997`). The second commit fixes three of its notes and has not had a second review.
+
+## Before the switch goes on in production
+
+- Every active row in `setting_bank_accounts` needs names, PromptPay rows included: `SELECT id, type, cardinality(receiver_name_allowlist) FROM setting_bank_accounts WHERE is_active;`. A slip that carries a PromptPay number is checked against the PromptPay row. Slips to an account without names are credited and nothing is logged.

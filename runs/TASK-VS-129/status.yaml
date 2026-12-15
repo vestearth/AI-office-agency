@@ -1,0 +1,93 @@
+---
+task_id: TASK-VS-129
+task_label: 'SPAR-64 step 3 prep: receiver name matching and account name lists'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-15'
+updated_at: '2026-12-15'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-15T10:49:47Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-15T10:49:47Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-15T10:49:47Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-15T10:49:47Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-15T10:49:47Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: Build, vet and go test -race ./... pass on c3d3dab with PostgreSQL 18.3
+    and all four test databases. New tests failed first and catch each removed rule.
+    An independent review approved 8f32997; the fixes in c3d3dab have tests but no
+    second review.
+  at: '2026-12-15T10:59:43Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: Build, vet and go test -race ./... pass on c3d3dab with PostgreSQL 18.3
+      and all four test databases. New tests failed first and catch each removed rule.
+      An independent review approved 8f32997; the fixes in c3d3dab have tests but
+      no second review.
+    updated_at: '2026-12-15T10:59:43Z'
+    evidence_refs:
+    - ev-002
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api c3d3dab
+      url: https://github.com/SparqLab/slip-api/pull/232
+  deploy_staging:
+    status: pending
+    actor: pm
+    reason: the staging deploy ran from the reviewed commit
+    updated_at: '2026-12-15T10:49:47Z'
+    evidence_refs: []
+    requires_authorization: deploy_staging
+    after:
+    - implementation_verification
+    requires_record: true
+  staging_acceptance:
+    status: pending
+    actor: pm
+    reason: the change is observed working on staging
+    updated_at: '2026-12-15T10:49:47Z'
+    evidence_refs: []
+    after:
+    - deploy_staging
+    requires_record: true
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-15T10:49:47Z'
+    evidence_refs: []
