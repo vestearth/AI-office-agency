@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-128
 task_label: 'SPAR-64: portal history shows uncredited top-ups as received credit'
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -61,6 +61,21 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T091125Z-verifyslip-topup-review-queue.yaml'
   at: '2026-12-15T09:11:25Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Seen on staging on 2026-12-15, signed in by Earth: 21 rejected top-ups
+    show a failed status in the credit column of both tabs, with no receipt and no
+    green amount. Two of them have real slip amounts (15,000 and 100,000 baht). The
+    month total counts none of them. Held, duplicate and credited rows were not on
+    this account; tests cover all three, and held and credited rows were seen locally.'
+  at: '2026-12-15T09:59:08Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All completion gates pass. Production is step 3 of SPAR-64 and needs a separate
+    yes from Earth.
+  at: '2026-12-15T09:59:08Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -99,17 +114,31 @@ completion_gates:
       ref: slip-front-end staging 9c82f1c
       url: https://github.com/SparqLab/slip-front-end/actions/runs/49503983368
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-15T08:39:46Z'
-    evidence_refs: []
+    reason: 'Seen on staging on 2026-12-15, signed in by Earth: 21 rejected top-ups
+      show a failed status in the credit column of both tabs, with no receipt and
+      no green amount. Two of them have real slip amounts (15,000 and 100,000 baht).
+      The month total counts none of them. Held, duplicate and credited rows were
+      not on this account; tests cover all three, and held and credited rows were
+      seen locally.'
+    updated_at: '2026-12-15T09:59:08Z'
+    evidence_refs:
+    - ev-003
     after:
     - deploy_staging
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-front-end staging 9c82f1c
+      url: https://app-staging.up-slip.com/payment
   knowledge_closeout:
     status: pass
     actor: pm
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261215T091125Z-verifyslip-topup-review-queue.yaml'
     updated_at: '2026-12-15T09:11:25Z'
     evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route

@@ -17,7 +17,10 @@ Branch `task/TASK-VS-128-topup-held-display`, worktree `slip-front-end-vs-topup-
 - Reviewed in a second session on 2026-12-15: approved, no blocking finding. Tests, lint and typecheck ran again (ev-002).
 - Browser check with a local slip-api (staging code, fake bank): held, rejected and credited rows on both tabs, and the waiting screen.
 
-## Pending
+## Staging check (2026-12-15)
 
-- `staging_acceptance`: the served files match the reviewed build (ev-003), but nobody has seen the credit history on staging signed in. It needs a customer account with a rejected or duplicate top-up, and Earth to sign in.
+Earth signed in with a staging customer account. All 21 rejected top-ups show "ไม่สำเร็จ" in the credit column of both tabs, with no receipt. Two have real slip amounts (15,000 and 100,000 baht), and the top-up total counts none of them. The account has no held, duplicate or credited top-up, so those rows were not seen on staging.
+
+## Not in this task
+
 - Not fixed: the waiting screen shows a fixed "updated 12 seconds ago", and its "ให้ทีมงานตรวจสอบ" button sends no request.
