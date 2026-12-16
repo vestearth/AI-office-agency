@@ -64,10 +64,14 @@ Rollback: revert the commit.
 - Settings are unchanged from `:132`, and the served bundle holds the change.
 - 19:17Z to 19:31Z: 61 front-end requests with no 4xx or 5xx; slip-api had no
   5xx and no ERROR lines.
+- Signed in, with no shop cookie: the first load of `/packages`, `/branches`
+  and `/dashboard` loads data for the shop the portal picked. A shop with one
+  branch and two plans shows those counts after a full page load.
+- The first shop of that account has no branches, so a non-zero count on the
+  very first load was seen on local builds only.
 
 ## Not done
 
-- Not seen signed in on production: the browser had no production session.
 - The hydration mismatch that remains on `/packages` comes from the package
   detail panel and is also present on the old code.
 - slip-api staging still has no `POSTGRES_MAX_CONNS`; that is separate work.

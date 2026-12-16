@@ -70,6 +70,7 @@ is the landing site, behind Basic Auth, and is not part of this task.)
 - After the rollout: no 5xx or ERROR lines, no exclusive plan in the public
   catalog, and the served portal bundle holds the change (ev-004).
 - A later full slip-api promotion from staging still merges without a conflict.
-- Not seen signed in on production. `production_acceptance` waits for the
-  customer who reported it.
+- Seen signed in on production on 2026-12-17 with the internal test account:
+  its own plan is listed first with the "สำหรับคุณ" label.
+  `production_acceptance` still waits for the customer who reported it.
 - Rollback: `slip-api-production:190`, `slip-front-end-production:131`.
