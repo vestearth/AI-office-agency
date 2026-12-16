@@ -37,3 +37,15 @@ day up to staging. Production needs a separate yes.
 slip-api first, then slip-front-end. Without the new field the front-end
 behaves as it does today. Rollback: the previous task definition of each
 service, in any order.
+
+## Staging check, 2026-12-16
+
+The portal's staging address is `app-staging.up-slip.com`. (`staging.up-slip.com`
+is the landing site, behind Basic Auth, and is not part of this task.)
+
+- Ordinary customer: passed. The purchase page opens on 30 days, with no badge
+  and no restricted plan, for API and LINE. Seen signed in, nothing bought. The
+  shop had no branches, so preselection was not seen here.
+- Customer with a granted plan: pending.
+- Staff member: pending. No staging account has a `merchants.read` grant for a
+  shop it does not own, so this case needs test data. It passed locally.
