@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-129
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth chose 'Merge + staging' on 2026-12-16
+  at: '2026-12-16T03:07:29Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-api PR #232 (c3d3dab) merged to main and main promoted to
+    staging via PR #233; production excluded'
