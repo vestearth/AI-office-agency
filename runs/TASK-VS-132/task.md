@@ -61,5 +61,5 @@ A teammate promoted `main` to production at 16:36 Bangkok time, with PR #76 in i
 
 ## Next
 
-- Earth: accept the staging result with the limit above, or keep `staging_acceptance` open until the first held slip.
+- Earth accepted the staging result with the limit above on 2026-12-16 ("ปิดงานได้"). Watch the waiting screen and the support button on the first held slip, when the switch goes on in production.
 - Not in this task: slip-api sends no email when an admin rejects a top-up.

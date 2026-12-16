@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-132
 task_label: 'SPAR-64: portal waiting screen and rejection reasons'
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -54,6 +54,24 @@ history:
     1/1 and serves the new texts
   at: '2026-12-16T09:15:00Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Seen on staging on 2026-12-16: both history tabs show the rejection reasons
+    in Thai and English. Earth accepted the limit: the waiting screen, the result
+    after an admin decides and the support button were not seen on staging. Watch
+    them on the first held slip.'
+  at: '2026-12-16T10:05:36Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T100536Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-16T10:05:36Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; Earth closed the task with the staging limit accepted
+  at: '2026-12-16T10:05:36Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -75,15 +93,22 @@ completion_gates:
     - ev-005
     - ev-007
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-16T06:37:41Z'
-    evidence_refs: []
+    reason: 'Seen on staging on 2026-12-16: both history tabs show the rejection reasons
+      in Thai and English. Earth accepted the limit: the waiting screen, the result
+      after an admin decides and the support button were not seen on staging. Watch
+      them on the first held slip.'
+    updated_at: '2026-12-16T10:05:36Z'
+    evidence_refs:
+    - ev-007
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-16T06:37:41Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T100536Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-16T10:05:36Z'
     evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route
