@@ -73,6 +73,13 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T175921Z-verifyslip-first-load-merchant.yaml'
   at: '2026-12-16T17:59:21Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #83 runs as slip-front-end-staging:191 (staging-sha-cb5e1a3),
+    1/1 COMPLETED, merged tree equals the dry run. Rollback: slip-front-end-staging:190.
+    Approved by Earth in chat (authz-001).'
+  at: '2026-12-16T17:59:27Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -98,11 +105,18 @@ completion_gates:
       ref: 8e88a69
       url: https://github.com/SparqLab/slip-front-end/pull/81
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-16T16:01:56Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #83 runs as slip-front-end-staging:191 (staging-sha-cb5e1a3),
+      1/1 COMPLETED, merged tree equals the dry run. Rollback: slip-front-end-staging:190.
+      Approved by Earth in chat (authz-001).'
+    updated_at: '2026-12-16T17:59:27Z'
+    evidence_refs:
+    - ev-004
+    ran:
+      by: claude
+      ref: cb5e1a3
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49864493288
   staging_acceptance:
     status: pass
     actor: pm
