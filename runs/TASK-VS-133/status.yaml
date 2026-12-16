@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-133
 task_label: Make customer-only packages easy to find on every purchase screen
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -94,6 +94,11 @@ history:
     in the production portal. The internal test account also saw its own plan first
     on production.
   at: '2026-12-16T19:35:56Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All gates pass; the customer confirmed on production and Earth asked to close
+  at: '2026-12-16T19:36:02Z'
   operator: claude
 completion_gates:
   implementation_verification:
