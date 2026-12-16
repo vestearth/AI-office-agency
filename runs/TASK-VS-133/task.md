@@ -52,8 +52,8 @@ is the landing site, behind Basic Auth, and is not part of this task.)
   restricted test plan was granted to a test account for this check and removed
   afterwards; the audience is back to one account and no credit moved. The
   create-branch step and the empty catalog were checked locally only.
-- Staff member: pending. No staging account has a `merchants.read` grant for a
-  shop it does not own, so this case needs test data. It passed locally.
+- Staff member: checked locally only. No staging account has a `merchants.read`
+  grant for a shop it does not own. Earth accepted this when approving production.
 
 ## Production scope
 
@@ -61,4 +61,15 @@ is the landing site, behind Basic Auth, and is not part of this task.)
 - slip-api: staging also holds TASK-VS-119, 122, 129 and a verification
   retention purge, with migrations 094 and 095. Do not merge staging into prod
   for this task. Commit `6c4596a` applies cleanly on prod by itself.
-- Production still needs Earth's yes.
+- Earth approved production on 2026-12-16 ("ขึ้น prod เลย").
+
+## Production, 2026-12-16
+
+- slip-api #237 carries `6c4596a` alone: `slip-api-production:191`, 3/3.
+- slip-front-end #82: `slip-front-end-production:132`, 1/1.
+- After the rollout: no 5xx or ERROR lines, no exclusive plan in the public
+  catalog, and the served portal bundle holds the change (ev-004).
+- A later full slip-api promotion from staging still merges without a conflict.
+- Not seen signed in on production. `production_acceptance` waits for the
+  customer who reported it.
+- Rollback: `slip-api-production:190`, `slip-front-end-production:131`.

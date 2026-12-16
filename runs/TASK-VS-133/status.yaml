@@ -12,7 +12,7 @@ assignment:
   primary: dev
   parallel: false
 created_at: '2026-12-16'
-updated_at: '2026-12-16'
+updated_at: '2026-12-17'
 history:
 - phase: created -> assigned
   agent: pm
@@ -56,6 +56,38 @@ history:
     slip-front-end-staging:189.'
   at: '2026-12-16T15:44:30Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on staging: the granted customer passes on the purchase page,
+    branch channel page and change-package dialog; the ordinary customer is unchanged
+    on the purchase page. The staff case, the create-branch step and the empty catalog
+    passed locally only; Earth accepted the local staff result when approving production.'
+  at: '2026-12-16T17:02:24Z'
+  operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: only this change runs on production
+  at: '2026-12-16T17:02:24Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-api #237 (6c4596a alone) runs as slip-api-production:191, 3/3; slip-front-end
+    #82 as slip-front-end-production:132, 1/1. Env unchanged on slip-api, no 5xx or
+    ERROR after the rollout, public catalog has no exclusive plan, and the served
+    bundle holds the change. Rollback: slip-api-production:190, slip-front-end-production:131.'
+  at: '2026-12-16T17:02:24Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: the customer who reported it sees the plan in the production portal; not
+    yet seen signed in on production
+  at: '2026-12-16T17:02:24Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T170224Z-verifyslip-exclusive-package-display.yaml'
+  at: '2026-12-16T17:02:24Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -94,18 +126,57 @@ completion_gates:
       ref: 2d2a057
       url: https://github.com/SparqLab/slip-front-end/actions/runs/49835194939
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-16T15:07:58Z'
-    evidence_refs: []
+    reason: 'Signed in on staging: the granted customer passes on the purchase page,
+      branch channel page and change-package dialog; the ordinary customer is unchanged
+      on the purchase page. The staff case, the create-branch step and the empty catalog
+      passed locally only; Earth accepted the local staff result when approving production.'
+    updated_at: '2026-12-16T17:02:24Z'
+    evidence_refs:
+    - ev-002
+    - ev-003
     after:
     - deploy_staging
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-front-end-staging:190 slip-api-staging:252
+      url: https://app-staging.up-slip.com/packages/purchase
   knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T170224Z-verifyslip-exclusive-package-display.yaml'
+    updated_at: '2026-12-16T17:02:24Z'
+    evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-api #237 (6c4596a alone) runs as slip-api-production:191, 3/3; slip-front-end
+      #82 as slip-front-end-production:132, 1/1. Env unchanged on slip-api, no 5xx
+      or ERROR after the rollout, public catalog has no exclusive plan, and the served
+      bundle holds the change. Rollback: slip-api-production:190, slip-front-end-production:131.'
+    updated_at: '2026-12-16T17:02:24Z'
+    evidence_refs:
+    - ev-004
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    requires_record: true
+    ran:
+      by: claude
+      ref: c453de1
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49852509321
+  production_acceptance:
     status: pending
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-16T15:07:58Z'
+    reason: the customer who reported it sees the plan in the production portal; not
+      yet seen signed in on production
+    updated_at: '2026-12-16T17:02:24Z'
     evidence_refs: []
+    after:
+    - deploy_production
+    requires_record: true
