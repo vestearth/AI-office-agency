@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-131
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth said 'ขึ้น staging เลย' on 2026-12-16
+  at: '2026-12-16T04:11:32Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-admin PR #103 (1a97880) from main to staging via PR #104;
+    production excluded'

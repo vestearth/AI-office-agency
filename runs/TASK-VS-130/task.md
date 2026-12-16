@@ -36,6 +36,8 @@ Not checked on staging: a PromptPay account, two admins saving at once, and a re
 
 ## Known limit
 
+Correction: an outdated form could also pair an old account number with another admin's names. Fixed in TASK-VS-131, on staging since 2026-12-16.
+
 slip-api answers 409 only when two saves overlap. A form left open can still overwrite another admin's edit to fields other than the names.
 
 ## Next
