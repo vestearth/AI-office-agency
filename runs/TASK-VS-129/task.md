@@ -31,3 +31,4 @@ Pull request: https://github.com/SparqLab/slip-api/pull/232 (`c3d3dab`), open, n
 ## Before the switch goes on in production
 
 - Every active row in `setting_bank_accounts` needs names, PromptPay rows included: `SELECT id, type, cardinality(receiver_name_allowlist) FROM setting_bank_accounts WHERE is_active;`. A slip that carries a PromptPay number is checked against the PromptPay row. Slips to an account without names are credited and nothing is logged.
+- Checked read-only on 2026-12-16 at Earth's request. Staging and production each have one active receiving account, a bank account with two names, and no PromptPay row. No active account is without names. Every credited top-up on production so far matches the list under the new rules, so none of them would have been held. Run the check again right before the switch goes on.
