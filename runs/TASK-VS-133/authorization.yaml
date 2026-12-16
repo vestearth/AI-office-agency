@@ -1,0 +1,12 @@
+---
+task_id: TASK-VS-133
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-16
+  reason: Earth answered 'เริ่มทำเลย' to the question whether to carry out the plan
+    up to staging. Production is not included.
+  at: '2026-12-16T15:44:15Z'
+  action: deploy_staging
+  scope: 'slip-api #235 and slip-front-end #79 to staging'

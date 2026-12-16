@@ -1,0 +1,39 @@
+# TASK-VS-133: Make customer-only packages easy to find on every purchase screen
+
+Earth asked for a plan in Claude chat on 2026-12-16 and approved it the same
+day up to staging. Production needs a separate yes.
+
+## Problem
+
+- A customer reported that a plan granted to their account was missing. The
+  grant was correct. The plan was last in the 365-day tab, while every purchase
+  screen opens on 30 days, and nothing said the plan existed.
+- Found during verification: `GET /v1/merchants` also returns shops where the
+  user is only staff, without a role. slip-front-end labelled all of them
+  "owner", so a shop's staff member saw their own restricted plans there. The
+  API refuses that purchase, so no money was at risk.
+
+## Scope
+
+- slip-api: `GET /v1/packages` and `/v1/packages/{id}` return `is_exclusive`
+  (true for a restricted plan). The audience stays admin-only. No migration.
+- slip-front-end, five purchase screens with one shared rule:
+  - open the tab that holds the granted plan, unless the customer picked a tab;
+  - list that plan first with the badge "สำหรับคุณ" / "For you";
+  - preselect nothing when a granted plan exists (a renewal keeps its own plan);
+  - a shop the user only works in has the role "staff".
+- No change to price, credit deduction or eligibility.
+- Not in scope: the LINE chat package menu, and the wrong tab labels ("365 m",
+  "12 m") on two screens.
+
+## Acceptance
+
+1. A customer with a granted plan sees it first, in the tab that opens.
+2. A customer without one sees the same tab, order and preselection as before.
+3. A staff member never sees a restricted plan, whether theirs or the owner's.
+
+## Deploy order
+
+slip-api first, then slip-front-end. Without the new field the front-end
+behaves as it does today. Rollback: the previous task definition of each
+service, in any order.
