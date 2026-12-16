@@ -20,7 +20,7 @@ The waiting step still says only "รอระบบยืนยัน" (Earth's
 
 ## Result (2026-12-16)
 
-Pull request: https://github.com/SparqLab/slip-front-end/pull/76 (`f153c78`), merged to `main` as `059361a`. On staging, see below. Not on production.
+Pull request: https://github.com/SparqLab/slip-front-end/pull/76 (`f153c78`), merged to `main` as `059361a`. On staging and production, see below.
 
 - On the code before the fix, 24 of the 28 new tests fail (ev-001).
 - On the PR commit, 213 tests, lint, type check and build pass (ev-002).
@@ -39,10 +39,27 @@ Earth said "ขึ้น staging เลย".
 - The portal serves the new code and texts in both languages, and the fixed "12 seconds ago" is gone (ev-007). ev-006 is the same check without the language files, so two lines in it say BAD.
 - Rollback: `slip-front-end-staging:187`.
 
-Not seen on staging: any screen behind the sign-in, because no customer session was open. The waiting screen cannot be reached there with a real slip, because staging calls the KBank test host (TASK-VS-122).
+### Seen on staging after Earth signed in (2026-12-16)
+
+Staging ran `slip-front-end-staging:189` (`dc912e2`) by then: a teammate had added a LINE renewal change. In the built-in browser, with a customer account that has 21 rejected top-ups:
+
+- Both history tabs show the reason in Thai and in English, for two reasons: the bank did not find the transfer, and the slip went to another account. No slip-api text was left in English on the Thai page.
+- The rows show "ไม่สำเร็จ" and no credit amount. At phone width the reason is readable after scrolling the table sideways.
+- The browser check has no recorded evidence.
+
+Not seen on staging: the waiting screen, the result after an admin decides, and the support button. A real slip cannot be held there, because staging calls the KBank test host (TASK-VS-122). They were seen only in the local run, except the click on the support button, which only a test covers.
+
+Seen, not from this task: the browser console reports a hydration mismatch on `/payment` and also on `/packages`, which this task did not change. When the date filter is set in Thai and the page is then switched to English, the filter label stays in Thai.
+
+## Production (2026-12-16)
+
+A teammate promoted `main` to production at 16:36 Bangkok time, with PR #76 in it. This task did not do that promotion and Earth had not approved one here.
+
+- `slip-front-end-production:131` runs `production-sha-94d5ee0`, 1/1, with a clean start log. The portal serves the new texts (ev-008).
+- `slip-api` production does not have the `PAYMENT_RECEIVER_NAME_REVIEW` variable, so no top-up is held there.
+- No production screen behind the sign-in was opened.
 
 ## Next
 
-- Sign in to the staging portal as a customer with a rejected top-up and look at the credit history in Thai and English (gate `staging_acceptance`).
-- Production: not approved yet. Teammates promote `main` to production, so PR #76 can go there with their next promotion.
+- Earth: accept the staging result with the limit above, or keep `staging_acceptance` open until the first held slip.
 - Not in this task: slip-api sends no email when an admin rejects a top-up.
