@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-134
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth answered 'รีวิวแล้วขึ้น staging'.
+  at: '2026-12-16T17:50:07Z'
+  action: deploy_staging
+  scope: 'slip-front-end PR #81 to main and staging'

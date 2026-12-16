@@ -1,0 +1,126 @@
+---
+task_id: TASK-VS-134
+task_label: Portal shows an empty package catalog on the first page load after sign-in
+phase: pending
+state: pending
+iteration: 0
+current_agent: pm
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-16'
+updated_at: '2026-12-17'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, merge, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate merge: absent -> pending'
+  agent: pm
+  reason: the pull request is merged into main by the operator
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-16T16:01:56Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: pm
+  reason: On slip-front-end b33176f the new test fails 3 of 5 on the old useMerchant
+    and passes after the fix; full suite, lint and typecheck pass. Local production
+    builds checked before and after against a mock API.
+  at: '2026-12-16T16:09:29Z'
+  operator: claude
+- phase: 'gate merge: pending -> pass'
+  agent: pm
+  reason: 'PR #81 reviewed (approved at b33176f) and merged as 8e88a69 at Earth''s
+    request; CI on main passed.'
+  at: '2026-12-16T17:59:21Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on staging without a shop cookie: the old server HTML loaded
+    every shop block for ''none'', the new one loads them for the picked shop on /packages,
+    /branches and /dashboard; an unknown shop id is replaced; a chosen shop still
+    shows its 2 branches. That account''s first shop has no branches, so the corrected
+    counts (0 before, 1 after) were seen on local builds only.'
+  at: '2026-12-16T17:59:21Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T175921Z-verifyslip-first-load-merchant.yaml'
+  at: '2026-12-16T17:59:21Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: pm
+    reason: On slip-front-end b33176f the new test fails 3 of 5 on the old useMerchant
+      and passes after the fix; full suite, lint and typecheck pass. Local production
+      builds checked before and after against a mock API.
+    updated_at: '2026-12-16T16:09:29Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+  merge:
+    status: pass
+    actor: pm
+    reason: 'PR #81 reviewed (approved at b33176f) and merged as 8e88a69 at Earth''s
+      request; CI on main passed.'
+    updated_at: '2026-12-16T17:59:21Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    ran:
+      by: claude
+      ref: 8e88a69
+      url: https://github.com/SparqLab/slip-front-end/pull/81
+  deploy_staging:
+    status: pending
+    actor: pm
+    reason: the staging deploy ran from the reviewed commit
+    updated_at: '2026-12-16T16:01:56Z'
+    evidence_refs: []
+  staging_acceptance:
+    status: pass
+    actor: pm
+    reason: 'Signed in on staging without a shop cookie: the old server HTML loaded
+      every shop block for ''none'', the new one loads them for the picked shop on
+      /packages, /branches and /dashboard; an unknown shop id is replaced; a chosen
+      shop still shows its 2 branches. That account''s first shop has no branches,
+      so the corrected counts (0 before, 1 after) were seen on local builds only.'
+    updated_at: '2026-12-16T17:59:21Z'
+    evidence_refs:
+    - ev-004
+    ran:
+      by: claude
+      ref: slip-front-end-staging:191
+      url: https://app-staging.up-slip.com/packages
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T175921Z-verifyslip-first-load-merchant.yaml'
+    updated_at: '2026-12-16T17:59:21Z'
+    evidence_refs: []
