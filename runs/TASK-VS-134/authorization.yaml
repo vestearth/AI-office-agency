@@ -9,3 +9,12 @@ authorizations:
   at: '2026-12-16T17:50:07Z'
   action: deploy_staging
   scope: 'slip-front-end PR #81 to main and staging'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth answered 'ขึ้น prod เลย' after the staging results. Earth was told
+    the corrected count was seen on local builds only.
+  at: '2026-12-16T19:13:48Z'
+  action: deploy_production
+  scope: slip-front-end staging cb5e1a3 (only b33176f is new) to prod

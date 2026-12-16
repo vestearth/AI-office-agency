@@ -57,9 +57,17 @@ Rollback: revert the commit.
 - 17:57:23Z: two requests returned 500 within 1 ms, as the test left the page.
   The log gives no cause. The same requests before and after returned 200.
 
+## Production, 2026-12-17
+
+- slip-front-end #84: `slip-front-end-production:133`, 1/1. Rollback `:132`.
+  Only `b33176f` was new, and the merged tree equals staging.
+- Settings are unchanged from `:132`, and the served bundle holds the change.
+- 19:17Z to 19:31Z: 61 front-end requests with no 4xx or 5xx; slip-api had no
+  5xx and no ERROR lines.
+
 ## Not done
 
-- Not on production. It is the only change on slip-front-end staging that
-  production does not have.
+- Not seen signed in on production: the browser had no production session.
 - The hydration mismatch that remains on `/packages` comes from the package
   detail panel and is also present on the old code.
+- slip-api staging still has no `POSTGRES_MAX_CONNS`; that is separate work.

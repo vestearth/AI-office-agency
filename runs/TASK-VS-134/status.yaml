@@ -80,6 +80,25 @@ history:
     Approved by Earth in chat (authz-001).'
   at: '2026-12-16T17:59:27Z'
   operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: only this change runs on production
+  at: '2026-12-16T19:31:32Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #84 (only b33176f is new) runs as slip-front-end-production:133
+    (production-sha-b346c33), 1/1 COMPLETED; merged tree equals staging. Settings
+    unchanged, the served bundle holds the change, and 14 minutes after the rollout
+    there are no front-end 5xx and no slip-api 5xx or ERROR. Rollback: slip-front-end-production:132.'
+  at: '2026-12-16T19:31:32Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: a signed-in account sees its branch and plan counts on the first page load
+    in the production portal; not yet seen signed in
+  at: '2026-12-16T19:31:32Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -138,3 +157,34 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T175921Z-verifyslip-first-load-merchant.yaml'
     updated_at: '2026-12-16T17:59:21Z'
     evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #84 (only b33176f is new) runs as slip-front-end-production:133
+      (production-sha-b346c33), 1/1 COMPLETED; merged tree equals staging. Settings
+      unchanged, the served bundle holds the change, and 14 minutes after the rollout
+      there are no front-end 5xx and no slip-api 5xx or ERROR. Rollback: slip-front-end-production:132.'
+    updated_at: '2026-12-16T19:31:32Z'
+    evidence_refs:
+    - ev-005
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    requires_record: true
+    ran:
+      by: claude
+      ref: b346c33
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/49881751997
+  production_acceptance:
+    status: pending
+    actor: pm
+    reason: a signed-in account sees its branch and plan counts on the first page
+      load in the production portal; not yet seen signed in
+    updated_at: '2026-12-16T19:31:32Z'
+    evidence_refs: []
+    after:
+    - deploy_production
+    requires_record: true
