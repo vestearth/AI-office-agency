@@ -46,6 +46,19 @@ is the landing site, behind Basic Auth, and is not part of this task.)
 - Ordinary customer: passed. The purchase page opens on 30 days, with no badge
   and no restricted plan, for API and LINE. Seen signed in, nothing bought. The
   shop had no branches, so preselection was not seen here.
-- Customer with a granted plan: pending.
+- Customer with a granted plan: passed on the purchase page, the branch channel
+  page and the change-package dialog. The 365-day tab opens, the plan carries
+  the badge, nothing is preselected, and a tab the customer picks is kept. The
+  restricted test plan was granted to a test account for this check and removed
+  afterwards; the audience is back to one account and no credit moved. The
+  create-branch step and the empty catalog were checked locally only.
 - Staff member: pending. No staging account has a `merchants.read` grant for a
   shop it does not own, so this case needs test data. It passed locally.
+
+## Production scope
+
+- slip-front-end: staging differs from prod by this task only.
+- slip-api: staging also holds TASK-VS-119, 122, 129 and a verification
+  retention purge, with migrations 094 and 095. Do not merge staging into prod
+  for this task. Commit `6c4596a` applies cleanly on prod by itself.
+- Production still needs Earth's yes.
