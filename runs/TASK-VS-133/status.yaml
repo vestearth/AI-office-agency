@@ -88,6 +88,13 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261216T170224Z-verifyslip-exclusive-package-display.yaml'
   at: '2026-12-16T17:02:24Z'
   operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: Earth reported on 2026-12-17 that the customer confirmed seeing the plan
+    in the production portal. The internal test account also saw its own plan first
+    on production.
+  at: '2026-12-16T19:35:56Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -171,12 +178,18 @@ completion_gates:
       ref: c453de1
       url: https://github.com/SparqLab/slip-front-end/actions/runs/49852509321
   production_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the customer who reported it sees the plan in the production portal; not
-      yet seen signed in on production
-    updated_at: '2026-12-16T17:02:24Z'
-    evidence_refs: []
+    reason: Earth reported on 2026-12-17 that the customer confirmed seeing the plan
+      in the production portal. The internal test account also saw its own plan first
+      on production.
+    updated_at: '2026-12-16T19:35:56Z'
+    evidence_refs:
+    - ev-004
     after:
     - deploy_production
     requires_record: true
+    ran:
+      by: Earth
+      ref: slip-front-end-production:133
+      url: https://app.up-slip.com/packages

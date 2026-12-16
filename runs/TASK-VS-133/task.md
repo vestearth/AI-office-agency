@@ -72,5 +72,6 @@ is the landing site, behind Basic Auth, and is not part of this task.)
 - A later full slip-api promotion from staging still merges without a conflict.
 - Seen signed in on production on 2026-12-17 with the internal test account:
   its own plan is listed first with the "สำหรับคุณ" label.
-  `production_acceptance` still waits for the customer who reported it.
+- The customer who reported it confirmed seeing the plan (told by Earth,
+  2026-12-17).
 - Rollback: `slip-api-production:190`, `slip-front-end-production:131`.
