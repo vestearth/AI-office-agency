@@ -22,11 +22,11 @@ Worktree: `/Users/earth/Documents/GitHub/slip-api-TASK-VS-129`.
 ## Not in this task
 
 - The name field in `slip-admin`. Until it exists, creating or activating an account without names, or changing an account number, in the staging admin screen is refused, because the switch is on there.
-- Merge, staging and production.
+- Production. Staging waits for the name field in `slip-admin`; that promotion also ships `aa05c40` (verification retention purge).
 
 ## Result (2026-12-15)
 
-Pull request: https://github.com/SparqLab/slip-api/pull/232 (`c3d3dab`), open, not merged. Build, vet and the full race test suite pass on PostgreSQL 18.3 (ev-002). An independent review approved the first commit (`8f32997`). The second commit fixes three of its notes and has not had a second review.
+Pull request: https://github.com/SparqLab/slip-api/pull/232 (`c3d3dab`), merged to `main` as `c4e9105` on 2026-12-16 at Earth's request. The merged tree equals the tested tree. Not on staging or production. Build, vet and the full race test suite pass on PostgreSQL 18.3 (ev-002). An independent review approved the first commit (`8f32997`). The second commit fixes three of its notes and has not had a second review.
 
 ## Before the switch goes on in production
 
