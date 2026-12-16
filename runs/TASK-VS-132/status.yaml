@@ -48,6 +48,12 @@ history:
     pass on f153c78 (PR 76)
   at: '2026-12-16T06:49:56Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: pm
+  reason: PR 77 promoted PR 76 to staging; slip-front-end-staging:188 runs staging-sha-9670d42
+    1/1 and serves the new texts
+  at: '2026-12-16T09:15:00Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -59,11 +65,15 @@ completion_gates:
     - ev-001
     - ev-002
   deploy_staging:
-    status: pending
+    status: pass
     actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-16T06:37:41Z'
-    evidence_refs: []
+    reason: PR 77 promoted PR 76 to staging; slip-front-end-staging:188 runs staging-sha-9670d42
+      1/1 and serves the new texts
+    updated_at: '2026-12-16T09:15:00Z'
+    evidence_refs:
+    - ev-003
+    - ev-005
+    - ev-007
   staging_acceptance:
     status: pending
     actor: pm
