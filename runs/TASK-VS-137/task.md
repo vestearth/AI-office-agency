@@ -45,5 +45,12 @@ Rollback: the previous slip-front-end task definition.
   another author and not tested in this run.
 - The site serves the new wording in Thai and English (ev-009). ev-008 looked in
   the wrong files: translations are not in the JavaScript bundle.
-- Still open: the checkout summary has not been seen on staging. The staging
-  session expired (401) and needs Earth to sign in.
+- Signed in by Earth: the checkout summary shows "/ 30", "/ 90", "/ 180" and
+  "/ 365" days for plans of those lengths, and the next billing date matches.
+- No purchase was made on staging, so the next billing date and remaining credit
+  after paying were seen on a local build only.
+
+## Not done
+
+- Not on production. That needs Earth's approval, which would also cover the two
+  other changes now on staging.
