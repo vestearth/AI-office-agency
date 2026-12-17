@@ -1,0 +1,11 @@
+---
+task_id: TASK-VS-136
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth answered 'Merge + ขึ้น staging'.
+  at: '2026-12-17T07:29:55Z'
+  action: deploy_staging
+  scope: 'slip-front-end PR #90 to main and staging'

@@ -29,10 +29,21 @@ Rollback: the previous slip-front-end task definition.
 
 ## Result, 2026-12-17
 
-- slip-front-end #90 (`df48287`), waiting for Earth's review. Not merged, not
-  deployed.
+- slip-front-end #90 (`df48287`), merged as `babab3f`.
 - Opened on a local build: catalog, change dialog, purchase page, create
   branch, channel activation, queued plan and renew dialog show the same price
   for the same plan, and no doubled separator. The checkout summary sheet was
   not opened; it uses the same formatter.
 - A free plan now reads `0` on every screen; some showed `0.000`.
+
+## Staging, 2026-12-17
+
+- slip-front-end #91: `slip-front-end-staging:193`, 1/1. Rollback `:192`.
+- All 21 paid 30-day API plans show the same price per check on the catalog and
+  in the change dialog. The purchase page also shows three decimals.
+- Both dialog subtitles read correctly for a branch with an address. The
+  staging shop has no branch without one, so that case was seen locally only.
+
+## Not done
+
+- Not on production. Earth has not been asked for that approval yet.

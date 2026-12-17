@@ -56,6 +56,32 @@ history:
     was not opened.
   at: '2026-12-17T07:22:15Z'
   operator: claude
+- phase: 'gate merge: pending -> pass'
+  agent: pm
+  reason: 'PR #90 merged as babab3f at Earth''s request; CI passed on the PR and on
+    main.'
+  at: '2026-12-17T07:37:08Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #91 (only #90 is new) runs as slip-front-end-staging:193
+    (staging-sha-2bbddbc), 1/1 COMPLETED; merged tree equals the dry run and settings
+    are unchanged. Approved by Earth in chat (authz-001). Rollback: slip-front-end-staging:192.'
+  at: '2026-12-17T07:37:09Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on staging: all 21 paid 30-day API plans show the same price
+    per check on the catalog and in the change dialog, and the purchase page uses
+    three decimals too. Both dialog subtitles read correctly for a branch with an
+    address; a branch without one was checked on a local build only.'
+  at: '2026-12-17T07:37:09Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T073709Z-verifyslip-package-unit-rate.yaml'
+  at: '2026-12-17T07:37:09Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -69,28 +95,47 @@ completion_gates:
     - ev-001
     - ev-002
   merge:
-    status: pending
+    status: pass
     actor: pm
-    reason: the pull request is merged into main by the operator
-    updated_at: '2026-12-17T07:17:00Z'
-    evidence_refs: []
+    reason: 'PR #90 merged as babab3f at Earth''s request; CI passed on the PR and
+      on main.'
+    updated_at: '2026-12-17T07:37:08Z'
+    evidence_refs:
+    - ev-002
+    ran:
+      by: claude
+      ref: babab3f
+      url: https://github.com/SparqLab/slip-front-end/pull/90
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-17T07:17:00Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #91 (only #90 is new) runs as slip-front-end-staging:193
+      (staging-sha-2bbddbc), 1/1 COMPLETED; merged tree equals the dry run and settings
+      are unchanged. Approved by Earth in chat (authz-001). Rollback: slip-front-end-staging:192.'
+    updated_at: '2026-12-17T07:37:09Z'
+    evidence_refs:
+    - ev-003
+    ran:
+      by: claude
+      ref: 2bbddbc
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50001300049
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the same plan shows the same price per check on the catalog and the change
-      dialog on staging
-    updated_at: '2026-12-17T07:17:00Z'
-    evidence_refs: []
+    reason: 'Signed in on staging: all 21 paid 30-day API plans show the same price
+      per check on the catalog and in the change dialog, and the purchase page uses
+      three decimals too. Both dialog subtitles read correctly for a branch with an
+      address; a branch without one was checked on a local build only.'
+    updated_at: '2026-12-17T07:37:09Z'
+    evidence_refs:
+    - ev-003
+    ran:
+      by: claude
+      ref: slip-front-end-staging:193
+      url: https://app-staging.up-slip.com/packages
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-17T07:17:00Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T073709Z-verifyslip-package-unit-rate.yaml'
+    updated_at: '2026-12-17T07:37:09Z'
     evidence_refs: []
