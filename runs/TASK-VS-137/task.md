@@ -54,3 +54,6 @@ Rollback: the previous slip-front-end task definition.
 
 - Not on production. That needs Earth's approval, which would also cover the two
   other changes now on staging.
+- 2026-12-17: Earth chose to hold production until the author of `cff68bc` and
+  `90d7c9c` has checked both on staging. Resume with the staging to prod PR after
+  Earth's approval.
