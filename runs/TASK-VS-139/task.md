@@ -35,6 +35,17 @@ Rollback: the previous slip-front-end task definition.
 - The staging log holds only the start line, so it shows a clean start but says
   nothing about requests.
 
+## Decision, 2026-12-18: not shipped, going back to "1 token / ครั้ง"
+
+Earth looked at staging and chose the old text. A credit price per check can
+read as expensive, and the quota history on the same branch counts in checks.
+
+- The change never reached production.
+- slip-front-end #103 (`90edc7f`) reverts #101. Its tree is identical to
+  `origin/prod` (`722eaa7`), so production needs no deploy. Tests, lint,
+  typecheck and build pass (ev-006). Open, waiting for Earth to merge.
+- Staging keeps showing the credit rate until the revert is promoted to it.
+
 ## Noted, not changed (same on the build before this change)
 
 - The package page and the renewal window still show a rate in tokens.
