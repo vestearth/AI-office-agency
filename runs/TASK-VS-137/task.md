@@ -1,0 +1,39 @@
+# TASK-VS-137: Checkout summary shows a plan's quota for its real length, not per month
+
+Found while checking the checkout summary for TASK-VS-136. Earth approved the
+fix in Claude chat on 2026-12-17 ("แก้เลย"), up to a PR for review.
+
+## Problem
+
+1. The checkout summary and the payment result say "checks / month" for every
+   plan, and the create-branch summary says "1-month cycle". The quota covers
+   the whole plan (30, 90, 180 or 365 days), so longer plans are overstated.
+2. Found while testing: the payment result puts the next billing date one month
+   ahead for every plan. The create-branch result does the same for the trial
+   end date.
+3. Found while testing: the payment result takes the price off the remaining
+   credit twice. The wallet itself is right.
+
+## Scope (slip-front-end only)
+
+- Show the plan's own number of days in all of these places, and the real
+  remaining credit.
+- Display only: no change to prices, credit deduction or the API.
+
+## Acceptance
+
+1. The checkout summary of a 90-day and a 365-day plan shows its own length.
+2. After paying, the next billing date and remaining credit match the API.
+
+Rollback: the previous slip-front-end task definition.
+
+## Result, 2026-12-17
+
+- slip-front-end #95 (`b3c75b8` wording, `7518ff6` date and credit), waiting for
+  Earth's review. Not merged, not deployed.
+- On a local build: summary for 30, 90 and 365-day plans, a completed 365-day
+  purchase (balance and expiry match the database), and the create-branch
+  summary for a 90-day plan are right.
+- Not opened: the trial end date on the create-branch result.
+- Seen, not changed: the create-branch summary says "เรต 1 token/ครั้ง" for every
+  paid plan, next to a real rate such as 0.396 on the step before.

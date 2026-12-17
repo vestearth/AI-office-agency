@@ -1,0 +1,96 @@
+---
+task_id: TASK-VS-137
+task_label: Checkout summary shows a plan's quota for its real length, not per month
+phase: pending
+state: pending
+iteration: 0
+current_agent: pm
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-17'
+updated_at: '2026-12-17'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, merge, deploy_staging,
+    staging_acceptance, knowledge_closeout'
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: tests, lint, typecheck and build pass on the reviewed commit, and the sheet
+    was opened in a browser
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate merge: absent -> pending'
+  agent: pm
+  reason: the pull request is merged into main by the operator
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the checkout summary of a 90-day and a 365-day plan shows the plan's own
+    length on staging
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-17T09:37:12Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: pm
+  reason: On slip-front-end 7518ff6 all 13 new tests fail on the old code and pass
+    after the fix; 282 tests, lint, typecheck and build pass. The summary, a completed
+    365-day purchase and the create-branch summary were opened on a local build; the
+    trial end date was not.
+  at: '2026-12-17T09:43:27Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: pm
+    reason: On slip-front-end 7518ff6 all 13 new tests fail on the old code and pass
+      after the fix; 282 tests, lint, typecheck and build pass. The summary, a completed
+      365-day purchase and the create-branch summary were opened on a local build;
+      the trial end date was not.
+    updated_at: '2026-12-17T09:43:27Z'
+    evidence_refs:
+    - ev-005
+    - ev-006
+  merge:
+    status: pending
+    actor: pm
+    reason: the pull request is merged into main by the operator
+    updated_at: '2026-12-17T09:37:12Z'
+    evidence_refs: []
+  deploy_staging:
+    status: pending
+    actor: pm
+    reason: the staging deploy ran from the reviewed commit
+    updated_at: '2026-12-17T09:37:12Z'
+    evidence_refs: []
+  staging_acceptance:
+    status: pending
+    actor: pm
+    reason: the checkout summary of a 90-day and a 365-day plan shows the plan's own
+      length on staging
+    updated_at: '2026-12-17T09:37:12Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-17T09:37:12Z'
+    evidence_refs: []
