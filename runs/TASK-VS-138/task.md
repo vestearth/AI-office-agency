@@ -60,3 +60,14 @@ Rollback: the previous slip-front-end task definition.
 ## Noted, not changed
 
 - The package card on the branch detail page still says "1 token / ครั้ง".
+
+## Production, 2026-12-17
+
+- Earth approved production. slip-front-end #100 merged as `722eaa7`:
+  `slip-front-end-production:137`, 1/1. Rollback `:136`.
+- Signed in, 3 shops made 4 calls (15 before) and one shop's counts match its
+  branches page. The new wording is served in Thai and English.
+- 15:40-15:54 UTC: 29 front-end requests, no 4xx or 5xx; slip-api had no 5xx or
+  ERROR line.
+- Not seen on production: the create-branch summary, because the account has
+  too little credit for any paid plan.

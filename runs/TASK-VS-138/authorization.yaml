@@ -1,0 +1,21 @@
+---
+task_id: TASK-VS-138
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: 'Earth answered ''Merge + ขึ้น staging'' before #98 was merged; recorded
+    after the deploy.'
+  at: '2026-12-17T15:54:58Z'
+  action: deploy_staging
+  scope: 'slip-front-end PR #98 to main and staging'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: 'Earth answered ''ขึ้น prod เลย'' before PR #100 was opened; recorded after
+    the deploy.'
+  at: '2026-12-17T15:54:58Z'
+  action: deploy_production
+  scope: 'slip-front-end staging 08875d7 to prod: PR #98 only'

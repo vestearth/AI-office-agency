@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-138
 task_label: Real rate on the create-branch summary, and a lighter, safer home page
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-17'
-updated_at: '2026-12-17'
+updated_at: '2026-12-17T15:54:58Z'
 history:
 - phase: created -> pending
   agent: pm
@@ -75,6 +75,42 @@ history:
     with counts equal to the branches page.'
   at: '2026-12-17T15:34:38Z'
   operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: production runs the image built from the approved prod commit, with unchanged
+    settings and no new 5xx
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: production serves the new wording, and the home page makes at most two calls
+    per shop with counts equal to the branches page
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #100 runs as slip-front-end-production:137 (production-sha-722eaa7),
+    1/1 COMPLETED; merged tree equals staging and settings are unchanged. 15:40-15:54Z:
+    29 front-end requests, no 4xx or 5xx; slip-api no 5xx or ERROR. Rollback: slip-front-end-production:136.'
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Production serves the new wording in Thai and English. Signed in, 3 shops
+    made 4 calls (15 before) and one shop''s counts match its branches page. The create-branch
+    summary was not reached on production: the account has too little credit.'
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T155458Z-verifyslip-home-shop-load.yaml'
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; live on production
+  at: '2026-12-17T15:54:58Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -113,9 +149,43 @@ completion_gates:
     evidence_refs:
     - ev-003
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-17T14:58:11Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T155458Z-verifyslip-home-shop-load.yaml'
+    updated_at: '2026-12-17T15:54:58Z'
     evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #100 runs as slip-front-end-production:137 (production-sha-722eaa7),
+      1/1 COMPLETED; merged tree equals staging and settings are unchanged. 15:40-15:54Z:
+      29 front-end requests, no 4xx or 5xx; slip-api no 5xx or ERROR. Rollback: slip-front-end-production:136.'
+    updated_at: '2026-12-17T15:54:58Z'
+    evidence_refs:
+    - ev-004
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    ran:
+      by: claude
+      ref: 722eaa7
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50090704656
+  production_acceptance:
+    status: pass
+    actor: pm
+    reason: 'Production serves the new wording in Thai and English. Signed in, 3 shops
+      made 4 calls (15 before) and one shop''s counts match its branches page. The
+      create-branch summary was not reached on production: the account has too little
+      credit.'
+    updated_at: '2026-12-17T15:54:58Z'
+    evidence_refs:
+    - ev-004
+    after:
+    - deploy_production
+    ran:
+      by: claude
+      ref: slip-front-end-production:137
+      url: https://app.up-slip.com/
