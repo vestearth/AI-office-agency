@@ -1,0 +1,40 @@
+summary: |
+  slip-api KYC Update now applies only when updated_at still matches the read
+  and the stored status is editable, and every write moves updated_at. Document
+  uploads write one URL column, and a duplicate insert returns ErrKYCConflict
+  so the second upload can store its own column. PR #228 targets main at
+  cda492d. No schema change. Not deployed.
+artifacts:
+  - path: slip-api/internal/repositories/kyc.go
+    action: modified
+  - path: slip-api/internal/repositories/kyc_lost_update_test.go
+    action: created
+  - path: slip-api/internal/core/service/kyc.go
+    action: modified
+  - path: slip-api/internal/core/ports/repositories.go
+    action: modified
+  - path: slip-api/internal/handler/http/kyc.go
+    action: modified
+  - path: slip-api/internal/handler/http/kyc_conflict_test.go
+    action: created
+  - path: slip-api/internal/models/errormsg.go
+    action: modified
+evidence_refs: []
+next_action:
+  agent: reviewer
+  reason: |
+    PR https://github.com/SparqLab/slip-api/pull/228 is open against main at cda492d.
+    Michael re-runs the KYC regression tests on an isolated PostgreSQL database.
+    Do not merge or deploy.
+context_sources:
+  github:
+    branch: task/TASK-VS-120-kyc-lost-update
+    pr: https://github.com/SparqLab/slip-api/pull/228
+  socraticode:
+    status: skipped
+    queries: []
+    relevant_symbols:
+      - internal/repositories/kyc.go
+      - internal/core/service/kyc.go
+    notes: Localized to the slip-api worktree cut from origin/main decaade. Compared Update, UploadDocument, Upsert, and Submit with the SPAR-103 reproduction.
+blockers: []

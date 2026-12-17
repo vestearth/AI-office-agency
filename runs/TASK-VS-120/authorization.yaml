@@ -1,0 +1,19 @@
+---
+task_id: TASK-VS-120
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth wrote 'promote ขึ้น staging' after asking to merge both PRs.
+  at: '2026-12-17T14:34:37Z'
+  action: deploy_staging
+  scope: 'slip-api #228 and #229 to staging'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth wrote 'promote ขึ้น prod ต่อเลย'.
+  at: '2026-12-17T14:34:37Z'
+  action: deploy_production
+  scope: 'slip-api #228 and #229 to prod (staging 2fafe75)'
