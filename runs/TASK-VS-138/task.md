@@ -42,3 +42,21 @@ Rollback: the previous slip-front-end task definition.
 - Not opened: the home page table view and the close, reopen and delete dialogs
   of a failed shop. Unit tests cover the dialog rows, not the table view.
 - `listAllStatuses` is shared, so other screens also send one list call now.
+
+## Staging, 2026-12-17
+
+- Earth approved merge and staging. #98 merged as `7fd1c3d`, #99 as `08875d7`:
+  `slip-front-end-staging:195`, 1/1. Rollback `:194`. Nothing else was included.
+- Signed in on staging: 21 shops made 34 calls (2 per shop, 1 for each of the 8
+  without branches). The counts of a shop with a closed branch match its
+  branches page (5 total, 3 open, 1 stopped, 1 closed, 55,262 left).
+- With one shop's request forced to fail in the browser, the card view, table
+  view, close dialog and delete dialog show "—" or "could not load" for it, and
+  retry recovers. This covers what was not opened on the local build, except
+  the reopen dialog.
+- Create-branch summary matches the card for 30, 90, 180 and 360-day plans. No
+  branch was created and nothing was bought.
+
+## Noted, not changed
+
+- The package card on the branch detail page still says "1 token / ครั้ง".
