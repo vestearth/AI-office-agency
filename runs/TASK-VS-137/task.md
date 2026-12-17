@@ -50,10 +50,20 @@ Rollback: the previous slip-front-end task definition.
 - No purchase was made on staging, so the next billing date and remaining credit
   after paying were seen on a local build only.
 
-## Not done
+## Production, 2026-12-17
 
-- Not on production. That needs Earth's approval, which would also cover the two
-  other changes now on staging.
-- 2026-12-17: Earth chose to hold production until the author of `cff68bc` and
-  `90d7c9c` has checked both on staging. Resume with the staging to prod PR after
-  Earth's approval.
+- Earth held production until the author of `cff68bc` and `90d7c9c` had checked
+  both on staging, then approved it.
+- slip-front-end #97: `slip-front-end-production:136`, 1/1. Rollback `:135`.
+- The site serves the new wording in Thai and English. Signed in, the home page
+  loads and one shop's counts match its branches page.
+- 14:33-14:49 UTC: 113 front-end requests, no 4xx or 5xx; slip-api had no 5xx
+  or ERROR line.
+- Not seen on production: the checkout summary, the result after paying and the
+  LINE disconnect sheet.
+
+## Noted, not changed
+
+- The home page (`cff68bc`) makes 4 to 5 API calls per shop, up from 1. If the
+  branch list of one shop fails, the overview of every shop fails.
+- The create-branch summary says "1 token" per check for every paid plan.

@@ -10,3 +10,12 @@ authorizations:
   at: '2026-12-17T09:50:15Z'
   action: deploy_staging
   scope: 'slip-front-end PR #95 to main and staging, together with 90d7c9c and cff68bc'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: 'Earth answered ''viewsupat ยืนยันแล้ว ขึ้น prod เลย'' before PR #97 was
+    opened; recorded after the deploy.'
+  at: '2026-12-17T14:50:33Z'
+  action: deploy_production
+  scope: 'slip-front-end staging 4068131 to prod: PR #95 with 90d7c9c and cff68bc'

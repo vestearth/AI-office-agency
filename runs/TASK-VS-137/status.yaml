@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-137
 task_label: Checkout summary shows a plan's quota for its real length, not per month
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-17'
-updated_at: '2026-12-17'
+updated_at: '2026-12-17T14:50:43Z'
 history:
 - phase: created -> pending
   agent: pm
@@ -83,6 +83,37 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T100644Z-verifyslip-checkout-plan-length.yaml'
   at: '2026-12-17T10:06:44Z'
   operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: production runs the image built from the approved prod commit, with unchanged
+    settings and no new 5xx
+  at: '2026-12-17T14:50:33Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: production serves the new quota wording, and the home page counts match
+    the branches page
+  at: '2026-12-17T14:50:33Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #97 runs as slip-front-end-production:136 (production-sha-4cb5817),
+    1/1 COMPLETED; merged tree equals staging and settings are unchanged. 14:33-14:49Z:
+    113 front-end requests, no 4xx or 5xx; slip-api no 5xx or ERROR. Rollback: slip-front-end-production:135.'
+  at: '2026-12-17T14:50:33Z'
+  operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: Production serves the per-days wording in Thai and English. Signed in, the
+    home page loads and one shop's counts match its branches page. The checkout summary
+    and the result after paying were not opened on production.
+  at: '2026-12-17T14:50:33Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; live on production
+  at: '2026-12-17T14:50:43Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -142,3 +173,37 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T100644Z-verifyslip-checkout-plan-length.yaml'
     updated_at: '2026-12-17T10:06:44Z'
     evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #97 runs as slip-front-end-production:136 (production-sha-4cb5817),
+      1/1 COMPLETED; merged tree equals staging and settings are unchanged. 14:33-14:49Z:
+      113 front-end requests, no 4xx or 5xx; slip-api no 5xx or ERROR. Rollback: slip-front-end-production:135.'
+    updated_at: '2026-12-17T14:50:33Z'
+    evidence_refs:
+    - ev-010
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    ran:
+      by: claude
+      ref: 4cb5817
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50076846617
+  production_acceptance:
+    status: pass
+    actor: pm
+    reason: Production serves the per-days wording in Thai and English. Signed in,
+      the home page loads and one shop's counts match its branches page. The checkout
+      summary and the result after paying were not opened on production.
+    updated_at: '2026-12-17T14:50:33Z'
+    evidence_refs:
+    - ev-010
+    after:
+    - deploy_production
+    ran:
+      by: claude
+      ref: slip-front-end-production:136
+      url: https://app.up-slip.com/
