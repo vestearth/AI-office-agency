@@ -53,6 +53,11 @@ Rollback: the previous slip-front-end task definition.
 - 09:12-09:25 UTC: 131 front-end requests, no 4xx or 5xx; slip-api had no 5xx
   or ERROR line.
 
-## Not checked
+## Checkout summary sheet, checked 2026-12-17 after release
 
-- The checkout summary sheet was never opened; it uses the same formatter.
+- Opened on staging (`:193`, same checkout code as production `:135`) without
+  confirming a purchase. The rate matches the plan card for a 30, 90 and
+  365-day plan (0.200, 0.396, 0.010).
+- Found, not fixed, older than this task: the sheet always says "checks /
+  month". A 90-day plan of 750 checks reads "750 checks / month". The quota is
+  for the whole plan period. The same wording is in `packageQuota`.
