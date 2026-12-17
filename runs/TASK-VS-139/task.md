@@ -43,8 +43,13 @@ read as expensive, and the quota history on the same branch counts in checks.
 - The change never reached production.
 - slip-front-end #103 (`90edc7f`) reverts #101. Its tree is identical to
   `origin/prod` (`722eaa7`), so production needs no deploy. Tests, lint,
-  typecheck and build pass (ev-006). Open, waiting for Earth to merge.
-- Staging keeps showing the credit rate until the revert is promoted to it.
+  typecheck and build pass (ev-006). Merged into main as `8803616`.
+- #104 promoted it to staging (`cbe26cd`, `slip-front-end-staging:197`, rollback
+  `:196`). Settings are unchanged and the log shows only a clean start (ev-007).
+- Opened on staging in Thai: an active LINE plan shows "เรต: 1 token / ครั้ง" and
+  an unopened API channel shows "เรต: - token / ครั้ง". English was checked only
+  in the served messages. main, staging and prod now hold the same tree.
+- The purchase screens and the create-branch summary keep the credit rate.
 
 ## Noted, not changed (same on the build before this change)
 
