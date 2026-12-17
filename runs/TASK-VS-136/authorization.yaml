@@ -9,3 +9,11 @@ authorizations:
   at: '2026-12-17T07:29:55Z'
   action: deploy_staging
   scope: 'slip-front-end PR #90 to main and staging'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-17
+  reason: Earth answered 'ขึ้น prod เลย'.
+  at: '2026-12-17T09:09:31Z'
+  action: deploy_production
+  scope: 'slip-front-end PR #90 to prod (staging 2bbddbc)'

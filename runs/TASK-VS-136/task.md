@@ -44,6 +44,15 @@ Rollback: the previous slip-front-end task definition.
 - Both dialog subtitles read correctly for a branch with an address. The
   staging shop has no branch without one, so that case was seen locally only.
 
-## Not done
+## Production, 2026-12-17
 
-- Not on production. Earth has not been asked for that approval yet.
+- slip-front-end #94: `slip-front-end-production:135`, 1/1. Rollback `:134`.
+- The Exclusive plan reads 0.115 on the catalog and in the change dialog.
+- A branch without an address shows no empty slot in the change dialog. This is
+  the case staging could not show.
+- 09:12-09:25 UTC: 131 front-end requests, no 4xx or 5xx; slip-api had no 5xx
+  or ERROR line.
+
+## Not checked
+
+- The checkout summary sheet was never opened; it uses the same formatter.

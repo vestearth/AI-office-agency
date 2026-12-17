@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-136
 task_label: Show the same per-check price on every package screen
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -82,6 +82,39 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T073709Z-verifyslip-package-unit-rate.yaml'
   at: '2026-12-17T07:37:09Z'
   operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: production runs the image built from the approved prod commit, with unchanged
+    settings and no new 5xx
+  at: '2026-12-17T09:25:25Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: the same plan shows the same price per check on the catalog and the change
+    dialog in the production portal, and a branch without an address shows no empty
+    slot
+  at: '2026-12-17T09:25:25Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #94 (only #90 is new) runs as slip-front-end-production:135
+    (production-sha-aaca3c3), 1/1 COMPLETED; merged tree equals staging and settings
+    are unchanged. 09:12-09:25Z: 131 front-end requests, no 4xx or 5xx; slip-api no
+    5xx or ERROR. Rollback: slip-front-end-production:134.'
+  at: '2026-12-17T09:25:25Z'
+  operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on production: the Exclusive plan reads 0.115 on the catalog
+    and in the change dialog, and the dialog of a branch without an address shows
+    no empty slot. The checkout summary sheet was not opened.'
+  at: '2026-12-17T09:25:25Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; live on production and checked signed in
+  at: '2026-12-17T09:25:25Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -139,3 +172,38 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T073709Z-verifyslip-package-unit-rate.yaml'
     updated_at: '2026-12-17T07:37:09Z'
     evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #94 (only #90 is new) runs as slip-front-end-production:135
+      (production-sha-aaca3c3), 1/1 COMPLETED; merged tree equals staging and settings
+      are unchanged. 09:12-09:25Z: 131 front-end requests, no 4xx or 5xx; slip-api
+      no 5xx or ERROR. Rollback: slip-front-end-production:134.'
+    updated_at: '2026-12-17T09:25:25Z'
+    evidence_refs:
+    - ev-004
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    ran:
+      by: claude
+      ref: aaca3c3
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50017469798
+  production_acceptance:
+    status: pass
+    actor: pm
+    reason: 'Signed in on production: the Exclusive plan reads 0.115 on the catalog
+      and in the change dialog, and the dialog of a branch without an address shows
+      no empty slot. The checkout summary sheet was not opened.'
+    updated_at: '2026-12-17T09:25:25Z'
+    evidence_refs:
+    - ev-004
+    after:
+    - deploy_production
+    ran:
+      by: claude
+      ref: slip-front-end-production:135
+      url: https://app.up-slip.com/packages
