@@ -29,11 +29,21 @@ Rollback: the previous slip-front-end task definition.
 
 ## Result, 2026-12-17
 
-- slip-front-end #95 (`b3c75b8` wording, `7518ff6` date and credit), waiting for
-  Earth's review. Not merged, not deployed.
+- slip-front-end #95 (`b3c75b8` wording, `7518ff6` date and credit), merged as
+  `4971f7b`.
 - On a local build: summary for 30, 90 and 365-day plans, a completed 365-day
   purchase (balance and expiry match the database), and the create-branch
   summary for a 90-day plan are right.
 - Not opened: the trial end date on the create-branch result.
 - Seen, not changed: the create-branch summary says "เรต 1 token/ครั้ง" for every
   paid plan, next to a real rate such as 0.396 on the step before.
+
+## Staging, 2026-12-17
+
+- slip-front-end #96: `slip-front-end-staging:194`, 1/1. Rollback `:193`. It also
+  ships `90d7c9c` (LINE disconnect sheet) and `cff68bc` (shop overview), both by
+  another author and not tested in this run.
+- The site serves the new wording in Thai and English (ev-009). ev-008 looked in
+  the wrong files: translations are not in the JavaScript bundle.
+- Still open: the checkout summary has not been seen on staging. The staging
+  session expired (401) and needs Earth to sign in.

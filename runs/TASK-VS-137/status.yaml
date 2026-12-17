@@ -56,6 +56,20 @@ history:
     trial end date was not.
   at: '2026-12-17T09:43:27Z'
   operator: claude
+- phase: 'gate merge: pending -> pass'
+  agent: pm
+  reason: 'PR #95 merged as 4971f7b at Earth''s request; CI passed on the PR and on
+    main.'
+  at: '2026-12-17T09:58:24Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #96 runs as slip-front-end-staging:194 (staging-sha-4068131),
+    1/1 COMPLETED; merged tree equals the dry run and settings are unchanged. Also
+    ships 90d7c9c and cff68bc by another author, named to Earth before the approval
+    (authz-001). Rollback: slip-front-end-staging:193.'
+  at: '2026-12-17T09:58:24Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -69,17 +83,32 @@ completion_gates:
     - ev-005
     - ev-006
   merge:
-    status: pending
+    status: pass
     actor: pm
-    reason: the pull request is merged into main by the operator
-    updated_at: '2026-12-17T09:37:12Z'
-    evidence_refs: []
+    reason: 'PR #95 merged as 4971f7b at Earth''s request; CI passed on the PR and
+      on main.'
+    updated_at: '2026-12-17T09:58:24Z'
+    evidence_refs:
+    - ev-006
+    ran:
+      by: claude
+      ref: 4971f7b
+      url: https://github.com/SparqLab/slip-front-end/pull/95
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-17T09:37:12Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #96 runs as slip-front-end-staging:194 (staging-sha-4068131),
+      1/1 COMPLETED; merged tree equals the dry run and settings are unchanged. Also
+      ships 90d7c9c and cff68bc by another author, named to Earth before the approval
+      (authz-001). Rollback: slip-front-end-staging:193.'
+    updated_at: '2026-12-17T09:58:24Z'
+    evidence_refs:
+    - ev-007
+    - ev-009
+    ran:
+      by: claude
+      ref: '4068131'
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50024814273
   staging_acceptance:
     status: pending
     actor: pm
