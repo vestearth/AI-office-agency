@@ -19,15 +19,21 @@ Rollback: the previous slip-front-end task definition.
 
 ## Result, 2026-12-18
 
-- slip-front-end #101 (`c3028c8`), waiting for Earth's review. Not merged, not
-  deployed.
+- slip-front-end #101 (`c3028c8`) merged into main, then #102 into staging
+  (`d0bcbc9`, `slip-front-end-staging:196`, rollback `:195`). Not on production.
+- Staging, opened in the browser: API 0.400, 0.500 and 0.280, LINE 0.205, each
+  equal to the branch's price divided by its quota. An expired plan shows "-".
+  No free trial or cancelling plan was found there to open.
 - Local build with a test database: API 0.396 and 0.115, LINE 0.248, free trial
   0, no plan "-". A catalog price changed after the purchase does not move the
   rate. Desktop and 375 px were opened; the gap beside the rate is smaller on
   phones because the longer text broke the auto-renew labels.
 - An expired or cancelling plan shows "-": the page only loads plans with
   status `active`.
-- English is only switched on for staging, so it was not opened.
+- English (staging only): "Rate: 0.280 credits / check", on desktop and 375 px.
+  On a phone the longer English auto-renew labels wrap to several lines.
+- The staging log holds only the start line, so it shows a clean start but says
+  nothing about requests.
 
 ## Noted, not changed (same on the build before this change)
 
