@@ -37,6 +37,8 @@ Rollback: the previous slip-front-end task definition.
 
 ## Decision, 2026-12-18: not shipped, going back to "1 token / ครั้ง"
 
+Superseded the same day: Earth asked for the credit rate back, see TASK-VS-141.
+
 Earth looked at staging and chose the old text. A credit price per check can
 read as expensive, and the quota history on the same branch counts in checks.
 
