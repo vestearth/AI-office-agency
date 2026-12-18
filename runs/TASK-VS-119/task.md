@@ -61,3 +61,6 @@ shop_count, branch_count and slip_check_count as unused. They are absent from
 main, staging and prod. TASK-VS-143 restored only the paid buyer count and
 rate. Picking this card up again needs a UX/UI design first, then the API
 fields again.
+
+Earth confirmed on 2026-12-19 that this covers the funnel card only. The
+TASK-VS-117 channel card on prod stays as it is.
