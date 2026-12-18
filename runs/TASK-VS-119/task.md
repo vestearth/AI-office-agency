@@ -47,3 +47,17 @@ draft and must not merge until UX/UI signs off. slip-api #224 is additive
 slip-api #224 reached staging via #227 (staging-sha-66da888, 2026-12-14).
 Earth then held the whole run: no prod promotion of slip-api, and #98
 stays draft, until UX/UI approves the card.
+
+## UX/UI decision (2026-12-19)
+
+UX/UI asked, via Earth, to keep the existing Overview for now: the funnel
+card is new UI that did not come from their design. slip-admin #98 stays an
+unmerged draft. Checked the same day: the card is not on slip-admin main,
+staging or prod.
+
+The slip-api fields this card needs are gone. #224 reached prod with a
+staging to prod merge on 2026-12-17 (23cd01c), then slip-api e91d674 removed
+shop_count, branch_count and slip_check_count as unused. They are absent from
+main, staging and prod. TASK-VS-143 restored only the paid buyer count and
+rate. Picking this card up again needs a UX/UI design first, then the API
+fields again.
