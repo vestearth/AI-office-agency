@@ -39,7 +39,7 @@ Set `PAYMENT_RECEIVER_NAME_REVIEW=true` on `slip-api-production`. No code change
 
 ## Rollback
 
-Update the service back to `slip-api-production:197` (the live revision when the switch went on; it was `:196` when this run was prepared) and wait until stable. Top-ups already held stay `pending` and still need an admin decision.
+Register a copy of the live revision without the variable, update the service, and wait until stable. Do not go back to `:197`: since 08:48Z on 2026-12-18 the live revision is `:199` (another lane's deploy, image `production-sha-ca13214`, switch still on), so `:197` would also undo that deploy. Top-ups already held stay `pending` and still need an admin decision.
 
 ## Known gaps, not blocking
 
@@ -51,8 +51,12 @@ Update the service back to `slip-api-production:197` (the live revision when the
 - Earth said "เปิดเลย" (authz-001). The script stopped at first because the live revision had moved to `:197`: a TASK-VS-143 production deploy at 04:40Z, image `production-sha-deb3209`, same environment, no change to the payment path. The switch went on top of `:197` instead.
 - `slip-api-production:198` = `:197` plus `PAYMENT_RECEIVER_NAME_REVIEW=true`. Rolled 05:22 to 05:31Z, 3 of 3 tasks running and healthy, steady state (ev-001, ev-002).
 - After the deploy: `https://api.up-slip.com/health` 200, no 5xx and no ERROR lines. Status mix in the first minutes matched the 30 minutes before (409 and 422 only on `POST /v1/slips/verify`, as before). No top-up came in yet.
-- Rollback target is now `slip-api-production:197`.
+- Rollback target right after the switch was `slip-api-production:197`; see Rollback for what changed later.
 
-## Pending
+## Production acceptance (2026-12-18, ev-003)
 
-- `production_acceptance`: the first real top-up after the switch, credited as before when the name matches; any hold shows in the admin top-up page with `enforced=true` in the log.
+- First real top-up after the switch: 09:44:29Z, `POST /v1/payments/confirm` 200. The receiver name is on the account's list, so it was credited at once, as before, with a tax invoice number.
+- The ledger has one matching `top_up` credit, and the wallet rose by exactly that amount.
+- From 05:22:43Z to 09:55:00Z: 1 confirm request, 0 held top-ups, 0 `payment receiver name allowlist` lines, 0 5xx on `/v1/payments*`.
+- It ran on `:199`. The payment code and migrations are the same as in `:198`.
+- Not seen in production yet: a held top-up. That path is proven by the TASK-VS-122 tests and the staging rows above.

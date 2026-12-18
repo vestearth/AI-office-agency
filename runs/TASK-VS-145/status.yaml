@@ -1,11 +1,11 @@
 ---
 task_id: TASK-VS-145
 task_label: 'SPAR-64 step 3: turn on receiver name review in production'
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: devops
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -80,6 +80,25 @@ history:
     only, same env) between prep and run; rollback target is :197.
   at: '2026-12-18T05:32:51Z'
   operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: devops
+  reason: 'First real top-up after the switch (2026-12-18 09:44:29Z): name on the
+    list, credited at once, invoice number issued, one matching ledger credit. 0 held,
+    0 allowlist log lines, 0 payment 5xx since the switch. No held top-up seen in
+    production yet; that path rests on TASK-VS-122 tests and staging.'
+  at: '2026-12-18T09:57:17Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T095717Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-18T09:57:17Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All completion gates pass; first production top-up after the switch was
+    credited as before.
+  at: '2026-12-18T09:57:17Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -152,18 +171,29 @@ completion_gates:
       ref: slip-api-production:198
       url: https://github.com/SparqLab/slip-api/actions/workflows/deploy-production.yml
   production_acceptance:
-    status: pending
-    actor: pm
-    reason: the change is observed working in production
-    updated_at: '2026-12-18T04:29:47Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'First real top-up after the switch (2026-12-18 09:44:29Z): name on the
+      list, credited at once, invoice number issued, one matching ledger credit. 0
+      held, 0 allowlist log lines, 0 payment 5xx since the switch. No held top-up
+      seen in production yet; that path rests on TASK-VS-122 tests and staging.'
+    updated_at: '2026-12-18T09:57:17Z'
+    evidence_refs:
+    - ev-003
     after:
     - deploy_production
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-production:199
+      url: https://api.up-slip.com/health
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-18T04:29:47Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T095717Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-18T09:57:17Z'
     evidence_refs: []
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route
