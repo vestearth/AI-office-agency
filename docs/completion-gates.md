@@ -241,10 +241,10 @@ completion_gates:
   - **new gate:** declared `pending` with actor `pm`. The record, the history row (`gate X: absent -> pending`) and the `completion_gate_updated` meta event are the same as `declare` writes.
   - **unchanged gate:** left as it is. A repeated sync changes nothing.
   - **pending gate gaining `after` names or `requires_record`:** they are added with the same rows `depend` and `require-record` write.
-  - **conflict:** the whole sync is refused with **exit 6** and nothing is written. A conflict is any plan that would change `requires_authorization`, drop an `after` name or `requires_record`, add to a gate that is no longer `pending`, name an unknown gate in `after`, or create a cycle. `run-agent.sh` routes exit 6 to `validation_failed` and records the conflict in the `status.yaml` history reason (`gate plan conflicts with status.yaml: <message>`) and in the `validation_failed` meta event (`conflict="<message>"`); dispatch the PM again with a corrected plan (the `validation_failed` halt does not apply to `pm`).
+  - **conflict:** the whole sync is refused with **exit 6** and nothing is written. A conflict is any plan that would change `requires_authorization`, drop an `after` name or `requires_record`, add to a gate that is no longer `pending`, name an unknown gate in `after`, or create a cycle. The conflict is printed; correct the plan in `pm-output.yaml` and sync it again.
   - **gate missing from the plan:** kept. Retire a gate with `na` through the writer.
 - Each role contract (`agents/pm.md`, `dev.md`, `dev-2.md`, `devops.md`, `reviewer.md`) carries a "Completion gates" rule.
-- The dispatched prompt carries a `--- COMPLETION GATES ---` block with the same lines as `run-agent.sh status`. It is rendered by `scripts/gate-status-text.rb`. A task without gates or revisions gets no block.
+- A role sees the gates with `./run-agent.sh status <TASK_ID>`, rendered by `scripts/gate-status-text.rb`. A task without gates or revisions shows no gate lines.
 
 Limits: roles may still not act on a gate; the writer and guards keep the rules. The PM decides which gates a task needs, and nothing infers them. Gates added mid-task do not require a 2A revision. Spec: [`superpowers/specs/2026-10-08-gate-aware-roles-phase-2e-design.md`](superpowers/specs/2026-10-08-gate-aware-roles-phase-2e-design.md).
 

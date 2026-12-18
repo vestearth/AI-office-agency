@@ -135,19 +135,14 @@ rm -f "$BAD" "$BAD.role"
 ok "R5: malformed and self-inconsistent run records fail validation"
 
 # ── R7: meta events carry a structured run_id ─────────────────────────────────
-FN="$WORK/log_meta_event.sh"
-awk '/^log_meta_event\(\) \{/{f=1} f{print} f && p=="RUBY" && $0=="}"{exit} {p=$0}' "$DRIVER" > "$FN"
-[[ -s "$FN" ]] || fail "R7: could not extract log_meta_event from $DRIVER"
-# shellcheck disable=SC1090
-source "$FN"
-
 META="$TASK_DIR/meta.yaml"
-AI_DEV_OFFICE_RUN_ID="$RUN_A" log_meta_event "$TASK" "$META" "prompt_assembly" "dev" "sources=agents/dev.md"
-log_meta_event "$TASK" "$META" "context_provider" "dev" "provider=none"
+printf 'task_id: %s\nphase: assigned\nstate: assigned\niteration: 0\ncurrent_agent: dev\nhistory: []\n' "$TASK" > "$TASK_DIR/status.yaml"
+AI_OFFICE_RUNS_DIR="$WORK" AI_DEV_OFFICE_RUN_ID="$RUN_A" ruby "$ROOT/scripts/update-completion-gate.rb" "$TASK" declare in_run --actor dev --reason r >/dev/null
+AI_OFFICE_RUNS_DIR="$WORK" AI_DEV_OFFICE_RUN_ID="" ruby "$ROOT/scripts/update-completion-gate.rb" "$TASK" declare outside --actor dev --reason r >/dev/null
 attributed="$(ruby -ryaml -e 'd=YAML.safe_load(File.read(ARGV[0]))||{}; puts d["events"].map { |e| e["run_id"].to_s }.join(",")' "$META")"
-[[ "$attributed" == "$RUN_A," ]] || fail "R7: expected the dispatch event attributed to $RUN_A and the other absent, got '$attributed'"
+[[ "$attributed" == "$RUN_A," ]] || fail "R7: expected the event inside the run attributed to $RUN_A and the other absent, got '$attributed'"
 ruby "$VALIDATOR" "$META" >/dev/null || fail "R7: meta.yaml with run_id attribution must validate"
-ok "R7: dispatch events carry run_id; events outside a dispatch omit it"
+ok "R7: events written inside a run carry its run_id; events outside one omit it"
 
 # ── R6: concurrent writers must not corrupt the store ─────────────────────────
 CTASK="TASK-RID-002"

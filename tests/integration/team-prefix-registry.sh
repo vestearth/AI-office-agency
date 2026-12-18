@@ -24,8 +24,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 OFFICE="$WORK/office"
 mkdir -p "$OFFICE/scripts" "$OFFICE/runs" "$OFFICE/tasks" "$OFFICE/agents"
 cp "$ROOT/run-agent.sh" "$OFFICE/"
-cp "$ROOT/scripts/resolve-office-config.rb" "$OFFICE/scripts/"
-cp "$ROOT/scripts/office-git-sync.sh" "$OFFICE/scripts/"
+cp "$ROOT"/scripts/*.rb "$ROOT/scripts/office-git-sync.sh" "$OFFICE/scripts/"
 printf 'office:\n  name: Sandbox\n' > "$OFFICE/office.config.yaml"
 
 intake() { (cd "$OFFICE" && ./run-agent.sh intake "test request" 2>&1); }
@@ -113,11 +112,12 @@ grep -qi "invalid YAML\|could not read office config" <<<"$out" \
 rm "$OFFICE/office.config.local.yaml"
 echo "[OK] config error surfaced, not masked as missing prefix"
 
-echo "== Scenario 9: new PM tasks must use the active registered namespace =="
+echo "== Scenario 9: new tasks must use the active registered namespace =="
+open_task() { (cd "$OFFICE" && ./run-agent.sh open "$1" --title x --no-gates y 2>&1); }
 printf 'prefixes:\n  EA: Earth\n  BOB: Bob\n' > "$OFFICE/office.team.yaml"
 rm -f "$OFFICE/office.config.local.yaml"
-if out="$(cd "$OFFICE" && ./run-agent.sh TASK-EA-001 pm cursor 2>&1)"; then
-  fail "new PM task without Dashboard identity must be rejected: $out"
+if out="$(open_task TASK-EA-001)"; then
+  fail "a new task without Dashboard identity must be rejected: $out"
 fi
 grep -q "set your Dashboard name" <<<"$out" \
   || fail "missing Dashboard identity guidance: $out"
@@ -125,21 +125,21 @@ grep -q "set your Dashboard name" <<<"$out" \
 
 printf 'office:\n  task_prefix: EA\n' > "$OFFICE/office.config.local.yaml"
 
-if out="$(cd "$OFFICE" && ./run-agent.sh TASK-001 pm cursor 2>&1)"; then
-  fail "new unprefixed PM task must be rejected: $out"
+if out="$(open_task TASK-001)"; then
+  fail "a new unprefixed task must be rejected: $out"
 fi
 grep -q "must use active namespace TASK-EA-NNN" <<<"$out" \
   || fail "missing active namespace guidance: $out"
 [[ ! -d "$OFFICE/runs/TASK-001" ]] || fail "rejected task directory must not be created"
 
-if out="$(cd "$OFFICE" && ./run-agent.sh TASK-BOB-001 pm cursor 2>&1)"; then
+if out="$(open_task TASK-BOB-001)"; then
   fail "another user's namespace must be rejected: $out"
 fi
 [[ ! -d "$OFFICE/runs/TASK-BOB-001" ]] || fail "other-user task directory must not be created"
 
-out="$(cd "$OFFICE" && ./run-agent.sh TASK-EA-001 pm cursor 2>&1 || true)"
-grep -q "Creating task directory" <<<"$out" || fail "active namespace should reach PM creation: $out"
-[[ -d "$OFFICE/runs/TASK-EA-001" ]] || fail "valid namespaced task directory should be created"
+out="$(open_task TASK-EA-001 || true)"
+[[ -f "$OFFICE/runs/TASK-EA-001/status.yaml" ]] || fail "the active namespace should open: $out"
+echo "[OK] open accepts only the active registered namespace"
 
 echo "== Scenario 10: existing legacy and special task directories stay runnable =="
 mkdir -p "$OFFICE/runs/TASK-009" "$OFFICE/runs/TASK-PKG-001"
@@ -150,9 +150,8 @@ out="$(cd "$OFFICE" && ./run-agent.sh TASK-PKG-001 pm cursor 2>&1 || true)"
 echo "[OK] PM creation gate preserves existing tasks"
 
 echo "== Scenario 11: GW is reserved for the event gateway's minted ids =="
-# The registry claims GW so the gateway passes the PM creation gate; intake
-# must still refuse it, or an operator (or a gateway-dispatched pm that
-# inherits the prefix) allocates TASK-GW-NNN ids beside the gateway's TASK-GW-N.
+# The registry claims GW; intake must still refuse it, or an operator allocates
+# TASK-GW-NNN ids in a namespace that is not theirs.
 printf 'prefixes:\n  EA: Earth\n  GW: "Event gateway (reserved)"\n' > "$OFFICE/office.team.yaml"
 if out="$(OFFICE_TASK_PREFIX=GW intake)"; then
   fail "intake with the gateway's prefix must be refused: $out"

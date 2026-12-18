@@ -12,7 +12,7 @@ import { git } from './worktrees';
 //
 // begin       before the step: an office run record (scripts/record-run.rb; its run id
 //             keys the lease and the evidence), the task's ownership lease
-//             (taskLease.ts), the task-input-integrity snapshot run-agent.sh takes, the
+//             (taskLease.ts), the task-input-integrity snapshot, the
 //             role output's digest and a listing of runs/<TASK>.
 // attach      after the worktrees exist: HEAD and branch of each, before the agent runs.
 // finalize    after the step ends (any ending), once:
@@ -107,7 +107,7 @@ function changes(before: Record<string, string>, after: Record<string, string>):
       : before[p] !== after[p] ? [{ path: p, change: 'modified' }] : []));
 }
 
-/** Local date as `date +%F` prints it (run-agent.sh's TODAY). */
+/** Local date as `date +%F` prints it. */
 const today = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const lastLine = (s: string) => s.trim().split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0] ?? '';

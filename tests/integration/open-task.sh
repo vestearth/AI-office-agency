@@ -8,7 +8,7 @@ set -euo pipefail
 # backfill), custom gates, or --no-gates "<reason>". Gates are declared with the
 # same record construction as scripts/update-completion-gate.rb.
 # Sections: P presets (load + compose), N namespace rules (and parity with
-# run-agent.sh's PM creation gate and intake), O open (O1-O13), RF Review Focus,
+# intake and `run-agent.sh open`), O open (O1-O13), RF Review Focus,
 # D docs.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -122,20 +122,23 @@ assert_eq "$(ns TASK-ZZ-001 EA "$PRJ" "KAS,VS")" "[ERROR] new task id must use a
 assert_eq "$(ns TASK-GW-001 EA "$PRJ" "GW")" "[ERROR] TASK-GW-001 is in the reserved GW namespace (reserved for the event gateway's minted TASK-GW-N ids); open a task in your own namespace" "N an extra prefix never grants GW"
 assert_eq "$(ns TASK-PKG-001 EA "$PRJ" "PKG")" "[ERROR] TASK-PKG-001 is in the reserved PKG namespace (reserved for package tasks); open a task in your own namespace" "N an extra prefix never grants PKG"
 assert_eq "$(ns TASK-ZZ-001 '' "$RUNS/empty.yaml" "VS")" "ok" "N extras change nothing in solo mode"
-# Parity: the PM creation gate and intake in a sandboxed office give the same messages.
+# Parity: `open` and intake in a sandboxed office give the same messages.
 OFFICE="$RUNS/office"
 mkdir -p "$OFFICE/runs" "$OFFICE/tasks" "$OFFICE/agents"
 cp "$ROOT/run-agent.sh" "$OFFICE/"
 cp -R "$ROOT/scripts" "$OFFICE/scripts"
 printf 'office:\n  name: Sandbox\n' > "$OFFICE/office.config.yaml"
 printf 'prefixes:\n  EA: Earth\n  BOB: Bob\n' > "$OFFICE/office.team.yaml"
-parity_pm() { # <task_id> <prefix> — the PM gate's [ERROR] line must equal the module's message
-  local out; out="$(cd "$OFFICE" && OFFICE_TASK_PREFIX="$2" AI_OFFICE_RUNS_DIR="$OFFICE/runs" ./run-agent.sh "$1" pm cursor 2>&1 || true)"
-  assert_eq "$(grep -m1 '^\[ERROR\]' <<<"$out")" "$(ns "$1" "$2" "$OFFICE/office.team.yaml")" "N parity with the PM gate for $1 / '$2'"
+# refusal <output> — open's refusal as the module words it.
+refusal() { grep -m1 'ERROR\]' <<<"$1" | sed 's/^.*\[ERROR\]/[ERROR]/'; }
+parity_open() { # <task_id> <prefix> — open's refusal must equal the module's message
+  local out; out="$(cd "$OFFICE" && OFFICE_TASK_PREFIX="$2" AI_OFFICE_RUNS_DIR="$OFFICE/runs" ./run-agent.sh open "$1" --title x --no-gates y 2>&1 || true)"
+  assert_eq "$(refusal "$out")" "$(ns "$1" "$2" "$OFFICE/office.team.yaml")" "N parity with open for $1 / '$2'"
+  [[ ! -e "$OFFICE/runs/$1" ]] || fail "N open created refused $1"
 }
-parity_pm TASK-001 EA
-parity_pm TASK-BOB-001 EA
-parity_pm TASK-EA-001 ""
+parity_open TASK-001 EA
+parity_open TASK-BOB-001 EA
+parity_open TASK-EA-001 ""
 parity_intake() { # <prefix> — intake's first [ERROR] line must equal the module's message
   local out; out="$(cd "$OFFICE" && OFFICE_TASK_PREFIX="$1" AI_OFFICE_RUNS_DIR="$OFFICE/runs" ./run-agent.sh intake "x" 2>&1 || true)"
   assert_eq "$(grep -m1 '^\[ERROR\]' <<<"$out")" "$(ns TASK-001 "$1" "$OFFICE/office.team.yaml")" "N parity with intake for '$1'"
@@ -143,24 +146,23 @@ parity_intake() { # <prefix> — intake's first [ERROR] line must equal the modu
 parity_intake GW
 parity_intake PKG
 parity_intake "e a"
-# Parity with extra prefixes: without OFFICE_TASK_PREFIX the PM gate reads
+# Parity with extra prefixes: without OFFICE_TASK_PREFIX open reads
 # office.task_prefix and office.extra_task_prefixes from this machine's config.
 cp "$PRJ" "$OFFICE/office.team.yaml"
 printf 'office:\n  task_prefix: EA\n  extra_task_prefixes: [KAS, VS, ZZ, GW]\n' > "$OFFICE/office.config.local.yaml"
-pm_cfg() { (cd "$OFFICE" && env -u OFFICE_TASK_PREFIX AI_OFFICE_RUNS_DIR="$OFFICE/runs" ./run-agent.sh "$1" pm cursor 2>&1 || true); }
+open_cfg() { (cd "$OFFICE" && env -u OFFICE_TASK_PREFIX AI_OFFICE_RUNS_DIR="$OFFICE/runs" ./run-agent.sh open "$1" --title x --no-gates y 2>&1 || true); }
 for id in TASK-BOB-001 TASK-ZZ-001 TASK-001; do
-  assert_eq "$(grep -m1 '^\[ERROR\]' <<<"$(pm_cfg "$id")")" "$(ns "$id" EA "$OFFICE/office.team.yaml" "KAS,VS,ZZ,GW")" "N parity with the PM gate for $id / extras"
-  [[ ! -e "$OFFICE/runs/$id" ]] || fail "N the PM gate created refused $id"
+  assert_eq "$(refusal "$(open_cfg "$id")")" "$(ns "$id" EA "$OFFICE/office.team.yaml" "KAS,VS,ZZ,GW")" "N parity with open for $id / extras"
+  [[ ! -e "$OFFICE/runs/$id" ]] || fail "N open created refused $id"
 done
-grep -qF "Creating task directory" <<<"$(pm_cfg TASK-VS-001)" || fail "N the PM gate refuses an extra prefix: $(pm_cfg TASK-VS-002)"
-[[ -d "$OFFICE/runs/TASK-VS-001" ]] || fail "N the PM gate did not create TASK-VS-001"
+out="$(open_cfg TASK-VS-001)"
+[[ -f "$OFFICE/runs/TASK-VS-001/status.yaml" ]] || fail "N open refuses an extra prefix: $out"
 # GW stays the gateway's: listing it grants nothing (the gateway passes with OFFICE_TASK_PREFIX=GW).
-out="$(pm_cfg TASK-GW-001)"
-grep -qF "[ERROR] new task id must use active namespace TASK-EA-NNN" <<<"$out" || fail "N the PM gate let an extra GW through: $out"
-[[ ! -e "$OFFICE/runs/TASK-GW-001" ]] || fail "N the PM gate created TASK-GW-001"
+out="$(open_cfg TASK-GW-001)"
+grep -qF "reserved GW namespace" <<<"$out" || fail "N open let an extra GW through: $out"
+[[ ! -e "$OFFICE/runs/TASK-GW-001" ]] || fail "N open created TASK-GW-001"
 # OFFICE_TASK_PREFIX names exactly one namespace: config extras do not apply.
-parity_pm TASK-VS-002 EA
-[[ ! -e "$OFFICE/runs/TASK-VS-002" ]] || fail "N OFFICE_TASK_PREFIX=EA still let TASK-VS-002 through"
+parity_open TASK-VS-002 EA
 rm "$OFFICE/office.config.local.yaml"
 
 # --- O: open ---
@@ -332,7 +334,7 @@ rc=0; bash "$ROOT/run-agent.sh" open TASK-EAR-921 --title x --no-gates y >"$RUNS
 assert_eq "$rc" "0" "O12 run-agent.sh open ($(cat "$RUNS/open.log"))"
 rc=0; bash "$ROOT/run-agent.sh" open TASK-EAR-922 --title x >"$RUNS/open.log" 2>&1 || rc=$?
 assert_eq "$rc" "2" "O12 run-agent.sh open passes exit 2 through"
-grep -qF 'Or open it as a conductor: ./run-agent.sh open TASK-EAR-' <<<"$(bash "$ROOT/run-agent.sh" intake "Fix the wallet callback")" || fail "O12 intake open line: $(bash "$ROOT/run-agent.sh" intake "Fix the wallet callback")"
+grep -qF 'Next: ./run-agent.sh open TASK-EAR-' <<<"$(bash "$ROOT/run-agent.sh" intake "Fix the wallet callback")" || fail "O12 intake open line: $(bash "$ROOT/run-agent.sh" intake "Fix the wallet callback")"
 
 # O13: any write failure after mkdir rolls the open back (exit 5, no directory left).
 for step in task_md status meta; do

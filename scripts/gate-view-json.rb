@@ -4,7 +4,7 @@
 # Phase 2F (issue #28): the gate view as JSON, for the dashboard. Prints
 # CompletionGuard.gate_view for one task, adding to each gate its CLI text
 # ("detail", from GateStatusText.suffix), so the dashboard shows the same words
-# as `run-agent.sh status` and the prompt's COMPLETION GATES block.
+# as `run-agent.sh status`.
 #
 # Usage: ruby scripts/gate-view-json.rb <task_dir>
 #

@@ -414,6 +414,16 @@ gate TASK-1800 depend implementation_verification --after shared_lib_publication
 gate TASK-1800 depend authenticated_staging --after implementation_verification --actor pm --reason order >/dev/null
 gate TASK-1800 pass product_contract --actor dev-2 --reason locked >/dev/null
 gate TASK-1800 pass shared_lib_publication --actor dev-2 --reason merged --ran-by operator --ran-ref 05fae97f >/dev/null
+cat > "$RUNS/lines-expected.txt" <<'TXT'
+Gates: 2/4 resolved
+  product_contract: pass
+  shared_lib_publication: pass — ran: operator 05fae97f
+  implementation_verification: pending — can pass now
+  authenticated_staging: pending — waits on implementation_verification (pending)
+Revisions: none
+TXT
+ruby "$ROOT/scripts/gate-status-text.rb" "$D" > "$RUNS/lines.txt" || fail "P the renderer failed"
+diff -u "$RUNS/lines-expected.txt" "$RUNS/lines.txt" || fail "P gate lines"
 dispatch_prompt TASK-1800
 ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); i = p.index("\n--- COMPLETION GATES ---\n", p.index("\n--- STATUS ---\n") || 0) or abort "no block"; i += 1; j = p.index("--- OUTPUT PERSISTENCE REQUIREMENT ---"); print p[i...j]' "$D/.cursor-prompt.md" > "$RUNS/p-block.txt" \
   || fail "P the prompt has no COMPLETION GATES block"
@@ -514,7 +524,7 @@ done
 grep -qF -- "--ran-by" "$ROOT/agents/dev.md" || fail "R dev.md does not show --ran-*"
 grep -qF -- "--ran-by" "$ROOT/agents/dev-2.md" || fail "R dev-2.md does not show --ran-*"
 grep -qF -- "--authorization authz-NNN" "$ROOT/agents/devops.md" || fail "R devops.md does not show --authorization"
-grep -qF "COMPLETION GATES" "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not point at the prompt block"
+grep -qF "./run-agent.sh status <TASK_ID>" "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not say where to read the gates"
 grep -qF 'the verdict is still `approved`' "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not say how to approve while other roles still own open gates"
 grep -qF "only for a gate bound to an action" "$ROOT/agents/devops.md" || fail "R devops.md presents --authorization as unconditional"
 ruby -ryaml -e 's = File.read(ARGV[0], encoding: "UTF-8"); i = s.index("## Output Contract"); j = s.index("## SocratiCode"); y = s[i...j][/```yaml\n(.*?)```/m, 1] or abort "no yaml"; abort "no completion_gates in the contract example" unless y.include?("completion_gates:")' "$ROOT/agents/pm.md" \

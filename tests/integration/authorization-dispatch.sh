@@ -399,6 +399,21 @@ assert_eq "warn_only" "$merged_mode" "P2 local overlay cannot set mode off"
 rm -f "$OFFICE/office.config.local.yaml"
 ok "P: the shipped block is valid, warn_only/[devops], fully protected; overlays cannot weaken it"
 
+# P3: the checker itself, with a local overlay AND a profile that both try to
+# switch the block off.
+set_block $'authorization_dispatch:\n  mode: warn_only\n  roles: [devops]'
+printf 'authorization_dispatch:\n  mode: "off"\n  roles: []\n' > "$OFFICE/office.config.local.yaml"
+mkdir -p "$OFFICE/profiles"
+printf 'authorization_dispatch:\n  mode: "off"\nloop_guard:\n  max_iterations: 97\n' > "$OFFICE/profiles/authz-test.yaml"
+mk_task TASK-AD-603 "$PENDING_DEPLOY" >/dev/null
+export OFFICE_PROFILE=authz-test
+expect_check TASK-AD-603 devops "outcome=missing_authorization mode=warn_only actions=deploy_production" 0 "P3 overlays ignored"
+ruby "$OFFICE/scripts/resolve-office-config.rb" dump "$OFFICE" | grep -q "max_iterations: 97" \
+  || fail "P3: the profile must really be loaded (non-protected override missing)"
+unset OFFICE_PROFILE
+rm -f "$OFFICE/office.config.local.yaml" "$OFFICE/profiles/authz-test.yaml"
+ok "P3: a local overlay and a profile cannot change the block the checker reads"
+
 echo "== D: driver =="
 WARN_BLOCK='authorization_dispatch:
   mode: warn_only
@@ -980,13 +995,11 @@ assert_eq "in_scope required" "$(recover "$SF/pending_bound.yaml" devops 0 '- a 
 assert_eq "not_applicable" "$(recover "$SF/no_gates.yaml" devops 1 '')" "R2 dump failed, no pending bound gate"
 ok "R2: a failed typed read is untrustworthy (required) only when a pending bound gate exists"
 
-# R3: pins — the three concrete-role lists agree with agents/manifest.yaml.
+# R3: pin — the checker's concrete-role list agrees with agents/manifest.yaml.
 manifest="$(ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]))["agents"].keys.sort.join(" ")' "$ROOT_DIR/agents/manifest.yaml")"
 checker_roles="$(ruby -e 'require ARGV[0]; puts AuthorizationDispatchCheck::CONCRETE_ROLES.sort.join(" ")' "$ROOT_DIR/scripts/authorization-dispatch-check.rb")"
-driver_roles="$(grep -E '^CONCRETE_ROLES = %w\[' "$WORK/recover.rb" | sed -E 's/.*%w\[([^]]*)\].*/\1/' | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "$manifest" "$checker_roles" "R3 checker CONCRETE_ROLES == agents/manifest.yaml"
-assert_eq "$manifest" "$driver_roles" "R3 driver CONCRETE_ROLES == agents/manifest.yaml"
-ok "R3: concrete roles pinned to agents/manifest.yaml in both implementations"
+ok "R3: concrete roles pinned to agents/manifest.yaml"
 
 # R4: lint — the lossy get/list helpers never touch this block in the driver,
 # and the recovery reads the typed dump.

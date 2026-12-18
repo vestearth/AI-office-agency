@@ -3,9 +3,8 @@
 How the Reviewer role reaches a verdict: in what ORDER it reads, what a `pass`
 claim has to be backed by, and how deep the review goes. The contract lives in
 [agents/reviewer.md](../agents/reviewer.md); the rules live in
-`office.config.yaml`; the gate is `scripts/review-gate.rb`, shared by
-`validate-yaml.rb` and `run-agent.sh` so the driver records exactly what the
-validator blocks on.
+`office.config.yaml`; the gate is `scripts/review-gate.rb`, which
+`validate-yaml.rb` applies and which prints the same result as a command.
 
 ## 1. Independence is an order, not a second agent
 
@@ -82,12 +81,12 @@ Nor can the level be deflated by omission. The classifier's input is the
 `devops-output.yaml`, `free-roam-output.yaml` → `artifacts[].path`) and the
 paths the reviewer listed. An empty or trimmed reviewer `artifacts[]` therefore
 cannot lower the level, and any dev-declared path missing from the reviewer's
-list is itself a gap ("not reviewed"). `run-agent.sh` builds its prompt section
-from the same resolver (`scripts/review-gate.rb --upstream-paths`), so what the
-reviewer is told and what it is held to are one value.
+list is itself a gap ("not reviewed"). To see the paths
+the gate will hold a review to, run `ruby scripts/review-gate.rb --upstream-paths
+runs/<TASK_ID>`.
 
-At reviewer dispatch `run-agent.sh` injects a `--- REVIEW DEPTH ---` section
-into the prompt, so the reviewer is told the level rather than asked for it.
+The computed level is printed by `ruby scripts/classify-risk.rb . <path>...`, so the
+reviewer looks it up rather than choosing it.
 
 ## 3. Evidence-first verification
 
@@ -129,7 +128,7 @@ answer, because the answer depends only on bytes already recorded in
 
 `EVIDENCE_STRICT_SHA=1` is a **different**, opt-in check from #11: it compares
 each `repo_sha` against the live `HEAD` of `repo`. It is deliberately NOT set by
-this gate, by `validate-yaml.rb`, or by `run-agent.sh` anywhere — nothing in
+this gate or by `validate-yaml.rb` — nothing in
 this issue turns it on. The operator exports it by hand for a merge-readiness
 check ("is this evidence about the tree in front of me right now?"). Because it
 is never baked into a run, an archived task never starts failing when its branch
@@ -152,7 +151,7 @@ reviewer:
 
 | mode | on a gap |
 |---|---|
-| `warn_only` (default) | `run-agent.sh` records a `reviewer_evidence_policy` event in `meta.yaml` with the mode, level, and every gap. `validate-yaml.rb` stays silent — no extra stdout, no stderr, same exit code — and the verdict, including `approved`, stands. **Every** gap class behaves this way, the deflated-level one included: `warn_only` means nothing blocks. |
+| `warn_only` (default) | Nothing is recorded by itself; `ruby scripts/review-gate.rb <TASK_ID>` prints the mode, level, and every gap. (`run-agent.sh` logged that line to `meta.yaml` at dispatch until its dispatcher was [retired](run-agent-dispatch-retired.md).) `validate-yaml.rb` stays silent — no extra stdout, no stderr, same exit code — and the verdict, including `approved`, stands. **Every** gap class behaves this way, the deflated-level one included: `warn_only` means nothing blocks. |
 | `required` | the same gaps become validation errors on an `approved` verdict. `scripts/enforce-output-contract.rb` then routes the task to `validation_failed` instead of propagating, so `approved` is unreachable until the evidence exists. |
 
 Only these two modes exist. One thing sits outside the switch: a malformed
@@ -238,7 +237,7 @@ one is read off it rather than rediscovered.
 | `reviewer.evidence_policy.mode` | operator, tracked in `office.config.yaml` | No — not writable from a run |
 | `reviewer.risk_rules` / `risk_depth` | operator, tracked in `office.config.yaml` | No — and a malformed block fails closed in both modes (§6) |
 | upstream `<role>-output.yaml` → `artifacts[].path` | the dev/debugger/devops/free-roam agent — writable by the reviewer at the filesystem level, but see Known limits 1 | **No, as of issue #22.** Deletion is caught against driver history (as before); substitution — rewriting the file to declare benign paths — is now *also* caught: `docs/task-input-integrity.md` hashes every other role's output file around the runner subprocess and hard-fails the dispatch on a mismatch, before the review gate or `enforce-output-contract.rb` ever runs. |
-| `status.yaml` `history[].agent` / `handoff.from`, `meta.yaml` `events[].agent` | `run-agent.sh` (the driver) | **No, as of issue #22.** Both files are in `task-input-integrity`'s protected set (`status.yaml` byte-exact; `meta.yaml` append-only — existing entries can't change, only new ones append) and a rewrite of either is caught the same way as the row above. |
+| `status.yaml` `history[].agent` / `handoff.from`, `meta.yaml` `events[].agent` | the status and event writers | **No, as of issue #22.** Both files are in `task-input-integrity`'s protected set (`status.yaml` byte-exact; `meta.yaml` append-only — existing entries can't change, only new ones append) and a rewrite of either is caught the same way as the row above. |
 | `evidence.yaml` records (`repo`, `repo_sha`, `working_tree_dirty`) | `scripts/record-evidence.sh`; `artifact_sha256` recomputed by the validator | **Yes — still open.** `task-input-integrity` treats `evidence.yaml` as append-only (new entries are a legitimate, sanctioned part of a live dispatch), so it verifies that existing entries survive, never that an entry it accepts is authentic. Recording a trivial command still produces a real, unmodified, hash-consistent record; see Known limits 2 for how much wider than "self-record" this gap actually is. |
 | reviewer `artifacts[].path` | the reviewer | No — unioned with upstream; omitting a path only adds a gap |
 | reviewer `build_check.compile` / `.tests` | the reviewer | No — approving needs `pass` at the required depth; `fail`/`skipped`/absent all block |
@@ -251,7 +250,7 @@ split walk past a table built to prevent exactly that:
 
 | Decision the gate binds | Read from | Why all three |
 |---|---|---|
-| "does this run reach `done`?" | `review_verdict == approved` **OR** `next_action.agent == done` **OR** `transition.to_phase == done` | `run-agent.sh` routes on `next_action.agent` and falls back to `review_verdict` only when it is absent, so watching the verdict alone let `review_verdict: escalate` + `next_action: {agent: done}` complete the task with the gate reporting its gaps into the void. The gate must arm on the field that actually moves the task, and on every field that can. |
+| "does this run reach `done`?" | `review_verdict == approved` **OR** `next_action.agent == done` **OR** `transition.to_phase == done` | `sync-status-from-output.rb` routes on `next_action.agent` and falls back to `review_verdict` only when it is absent, so watching the verdict alone let `review_verdict: escalate` + `next_action: {agent: done}` complete the task with the gate reporting its gaps into the void. The gate must arm on the field that actually moves the task, and on every field that can. |
 
 ### Known limits — what this gate does NOT constrain
 

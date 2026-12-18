@@ -4,13 +4,11 @@
 # Standalone extraction of run-agent.sh's `force_status_route` Ruby heredoc
 # (Phase 2 of issue #23 — see docs/orchestration-boundary.md §6,
 # recommendation 1). Behavior is unchanged: same ARGV, same stdout messages,
-# same exit codes. run-agent.sh now calls this file instead of embedding the
-# logic inline.
+# same exit codes.
 #
-# Unconditionally sets phase/current_agent/history on status.yaml — used by
-# the loop guard, execution-budget guard, the "malformed output" fallback,
-# and the parallel-completion path (mark_parallel_dev_complete), all still in
-# run-agent.sh.
+# Unconditionally sets phase/current_agent/history on status.yaml. Its callers
+# were run-agent.sh's guards, retired with the dispatcher
+# (docs/run-agent-dispatch-retired.md).
 #
 # Usage:
 #   ruby scripts/force-status-route.rb <TASK_ID> <STATUS_FILE> <TODAY> <NEXT_AGENT> <NEW_PHASE> <ACTOR_AGENT> <REASON>
@@ -30,8 +28,8 @@ require_relative "completion-guard"
 require_relative "branch-projection"
 
 # Arguments are UTF-8 whatever the locale. Unlike the governed writers this
-# never refuses invalid bytes (it replaces them with U+FFFD): run-agent.sh routes
-# its guards through here without checking the exit code.
+# never refuses invalid bytes (it replaces them with U+FFFD): a guard calls it
+# without checking the exit code.
 task_id, status_path, today, next_agent, new_phase, actor_agent, reason = CompletionGuard.utf8_argv(ARGV).first.map(&:scrub)
 if task_id.nil? || status_path.nil? || today.nil? || next_agent.nil? || new_phase.nil? || actor_agent.nil? || reason.nil?
   warn "Usage: force-status-route.rb <TASK_ID> <STATUS_FILE> <TODAY> <NEXT_AGENT> <NEW_PHASE> <ACTOR_AGENT> <REASON>"

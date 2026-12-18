@@ -17,9 +17,8 @@
 # office.extra_task_prefixes (see docs/multi-user-git.md).
 #
 # Format: <PREFIX>: <Display Name>   (PREFIX = uppercase A-Z0-9, starts with
-# a letter; PKG is reserved for package tasks, and GW for the event
-# gateway's minted TASK-GW-N ids — its entry below exists only so the
-# gateway passes run-agent.sh's new-task namespace gate; intake refuses GW.)
+# a letter; PKG is reserved for package tasks, and GW for the retired event
+# gateway's TASK-GW-N ids; intake and open refuse both.)
 #
 # prefixes:
 #   EA: Earth
@@ -29,5 +28,5 @@ prefixes:
   # Per-project prefixes (Option A — prefix used as a project code, solo operator).
   KAS: "Casper (project)"
   VS: "VerifySlip (project)"
-  # Reserved: scripts/event-gateway.rb mints /agent triage tasks as TASK-GW-N.
+  # Reserved: the event gateway (retired) minted TASK-GW-N.
   GW: "Event gateway (reserved)"

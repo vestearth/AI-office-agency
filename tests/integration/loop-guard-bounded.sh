@@ -6,9 +6,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DRIVER="$ROOT/run-agent.sh"
-# The extracted run-agent.sh functions are thin wrappers around
-# ruby "$OFFICE_DIR/scripts/<x>.rb" (#23 Phase 2.1), so they need it set.
-OFFICE_DIR="$ROOT"
 RUNS_DIR="$ROOT/runs"
 WORK="$(mktemp -d)"; BIN="$(mktemp -d)"; CALL="$(mktemp -d)"
 T_HALT="TASK-M3HALT$$"
@@ -35,9 +32,8 @@ RUBY
 }
 
 # ── Part 1: sync carries iteration forward + increments free_roam_entries ──────
-awk '/^sync_status_from_output\(\) \{/{f=1} f{print} f && $0=="}"{exit}' "$DRIVER" > "$WORK/sync.sh"
-# shellcheck disable=SC1090
-source "$WORK/sync.sh"
+# The writer every runtime adapter calls (docs/runtime-adapter-contract.md).
+sync_status_from_output() { ruby "$ROOT/scripts/sync-status-from-output.rb" "$@"; }
 mkdir -p "$WORK/P1"
 cat > "$WORK/P1/status.yaml" <<'Y'
 task_id: TASK-P1

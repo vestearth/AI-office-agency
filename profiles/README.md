@@ -3,8 +3,8 @@
 Optional overlays merge into `office.config.yaml` at runtime. See `docs/config-profile-merge-contract.md`.
 
 ```bash
-./ai-dev-office/run-agent.sh --profile generic TASK-001 pm
-OFFICE_PROFILE=games-labs ./ai-dev-office/run-agent.sh TASK-001 reviewer
+./ai-dev-office/run-agent.sh --profile generic status TASK-001
+OFFICE_PROFILE=games-labs ./ai-dev-office/run-agent.sh verify TASK-001
 ```
 
 ## Included profiles

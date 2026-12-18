@@ -27,9 +27,9 @@ Must-read runtime anchors:
 
 | Guide | When |
 |-------|------|
-| [docs/getting-started.md](docs/getting-started.md) | First task, auto, status, validate |
-| [docs/codex.md](docs/codex.md) | Codex CLI (default runner) |
-| [docs/cursor.md](docs/cursor.md) | Cursor CLI Agent or Cursor IDE |
+| [docs/getting-started.md](docs/getting-started.md) | First task, recording role outputs, status, validate |
+| [docs/codex.md](docs/codex.md) | Codex conductor |
+| [docs/cursor.md](docs/cursor.md) | Cursor subagent or Cursor IDE |
 | [docs/claude.md](docs/claude.md) | Claude conductor (interactive lane); closing a task |
 | [docs/antigravity.md](docs/antigravity.md) | Antigravity CLI research / wide-context subagent |
 | [docs/gemini.md](docs/gemini.md) | Superseded pointer (historical Gemini naming) |
@@ -38,16 +38,14 @@ Must-read runtime anchors:
 | [profiles/README.md](profiles/README.md) | `--profile` selection |
 | [AGENTS.md](AGENTS.md) | Framework portability rules |
 
-Runner set stays unchanged: `codex`, `cursor-agent`, and `cursor` remain the only configured runtime runners. Claude and Antigravity CLI stay manual advisory lanes.
+`run-agent.sh` runs no agents ([docs/run-agent-dispatch-retired.md](docs/run-agent-dispatch-retired.md)). Do the role's work in this session and record it as [docs/getting-started.md](docs/getting-started.md) shows.
 
 ## Minimal commands
 
 ```bash
 ./ai-dev-office/run-agent.sh intake "Describe the task"
 TASK_ID="TASK-<PREFIX>-NNN" # use the exact id printed by intake
-./ai-dev-office/run-agent.sh "$TASK_ID" pm
-./ai-dev-office/run-agent.sh "$TASK_ID" dev
-./ai-dev-office/run-agent.sh "$TASK_ID" auto
+./ai-dev-office/run-agent.sh open "$TASK_ID" --title "…" --preset staging   # or --no-gates "<reason>"
 ./ai-dev-office/run-agent.sh status "$TASK_ID"
 ruby ai-dev-office/validate-yaml.rb "$TASK_ID"
 ruby ai-dev-office/scripts/knowledge-capture.rb "$TASK_ID"   # post-task durable capture (suggest-only)
@@ -55,7 +53,7 @@ ruby ai-dev-office/scripts/knowledge-closeout.rb --scope KEY --durable-delta yes
 ruby ai-dev-office/scripts/validate-knowledge-librarian.rb path/to/audit.yaml
 ```
 
-Profile example: `./ai-dev-office/run-agent.sh --profile generic "$TASK_ID" reviewer`
+Profile example: `./ai-dev-office/run-agent.sh --profile generic status "$TASK_ID"`
 
 ## Cursor session
 
@@ -68,7 +66,7 @@ Rules/subagents: [docs/cursor-templates.md](docs/cursor-templates.md). Role text
 
 ## Key paths
 
-- `run-agent.sh` — CLI entry (supports `--profile` / `OFFICE_PROFILE`)
+- `run-agent.sh` — task helpers (supports `--profile` / `OFFICE_PROFILE`)
 - `agents/*.md` — role prompts (authoritative)
 - `office.config.example.yaml` — portable config template
 - `validate-yaml.rb` — runtime YAML validator

@@ -312,10 +312,9 @@ preflight:
       execute:     {normal: allow,                   sensitive: allow_with_deep_review,  critical: require_human_approval}
       deploy:      {normal: allow_with_deep_review,  sensitive: require_human_approval,  critical: require_human_approval}
 
-# Event-driven agent gateway (docs/event-gateway.md, issue #19). Normalizes an
-# already-received GitHub/CI/tester event into the internal envelope, resolves
-# it to a TASK-* id, and enqueues a normal `run-agent.sh` dispatch — composing
-# #17 preflight and #14 ownership rather than building a parallel path.
+# Event-driven agent gateway (docs/event-gateway.md, issue #19). RETIRED with
+# run-agent.sh's dispatcher (docs/run-agent-dispatch-retired.md): nothing reads
+# this block; it stays so local overlays still validate. What it meant:
 #
 # `commands` is the ENTIRE recognized command grammar: the first line of an
 # event body must match one of these literal strings byte-for-byte (no case
@@ -334,10 +333,9 @@ gateway:
     "/agent review": reviewer
     "/agent triage": pm
 
-# Multi-user git mode (docs/multi-user-git.md). When enabled, run-agent.sh
-# pulls --rebase before intake/dispatch and commits+pushes runs/<TASK-ID>
-# (plus office.team.yaml) after every agent step — replacing the manual sync
-# ritual. Both hooks soft-fail offline. Flip per-machine in
+# Multi-user git mode (docs/multi-user-git.md). When enabled, `run-agent.sh
+# intake` pulls --rebase first, and `scripts/office-git-sync.sh push <TASK-ID>`
+# commits+pushes runs/<TASK-ID> (plus office.team.yaml). Both soft-fail offline. Flip per-machine in
 # office.config.local.yaml or via env OFFICE_GIT_SYNC=1/0.
 git_sync:
   enabled: false

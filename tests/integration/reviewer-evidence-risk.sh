@@ -12,7 +12,8 @@ RECORD="$ROOT/scripts/record-evidence.sh"
 VALIDATOR="$ROOT/validate-yaml.rb"
 GATE="$ROOT/scripts/review-gate.rb"
 CLASSIFY="$ROOT/scripts/classify-risk.rb"
-RUN_AGENT="$ROOT/run-agent.sh"
+# shellcheck source=lib/role-step.sh
+source "$ROOT/tests/integration/lib/role-step.sh"
 
 TMP_RUNS="$(mktemp -d)"
 export AI_OFFICE_RUNS_DIR="$TMP_RUNS"
@@ -31,7 +32,7 @@ mkdir -p "$WORK_REPO"
 ) >/dev/null
 WORK_SHA="$(cd "$WORK_REPO" && git rev-parse HEAD)"
 
-# The driver honours AI_OFFICE_RUNS_DIR too, so no fixture is written into the
+# Every script honours AI_OFFICE_RUNS_DIR, so no fixture is written into the
 # real runs/ — nothing to leak if this test is killed.
 ROUTE_TASK="TASK-913"
 ROUTE_DIR="$TMP_RUNS/$ROUTE_TASK"
@@ -503,7 +504,7 @@ OFFICE_EVIDENCE_POLICY_MODE=warn_only ruby "$VALIDATOR" "$TASK_DIR" >/dev/null 2
   || fail "an output with no risk_level/evidence_refs must keep validating"
 unset OFFICE_EVIDENCE_POLICY_MODE
 
-echo "== the four verdicts still route correctly through the driver =="
+echo "== the four verdicts still route correctly through a role step =="
 mkdir -p "$ROUTE_DIR"
 cat > "$ROUTE_DIR/task.md" <<'MD'
 # Reviewer routing regression test
@@ -536,6 +537,9 @@ exit 0
 SH
 chmod +x "$BIN/codex"
 
+# last_reason — the newest status.yaml history reason, unwrapped.
+last_reason() { ruby -ryaml -rdate -e 'd = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]); puts Array(d["history"]).last.to_h["reason"].to_s' "$ROUTE_DIR/status.yaml"; }
+
 route_case() {
   local verdict="$1" next_agent="$2" to_phase="$3"
   cat > "$ROUTE_DIR/status.yaml" <<YAML
@@ -548,29 +552,19 @@ ready: true
 history: []
 YAML
   rm -f "$ROUTE_DIR/reviewer-output.yaml"
-  # #16: each route_case call is an independent scenario reusing $ROUTE_TASK's
-  # fixture dir (status.yaml is already reset above). meta.yaml is append-only
-  # history, not scenario state, so without this reset it accumulates across
-  # all 4 calls and, combined with the later F1/B/C/split scenarios below that
-  # reuse the same task dir, can cross the execution-budget checkpoint's
-  # no_new_evidence threshold purely from test-harness task-id reuse — a false
-  # positive on the SUITE's structure, not on anything the classifier should
-  # actually be flagging (a real single task never resets phase back to
-  # in_review after every dispatch the way this test intentionally does).
+  # Each call is an independent scenario reusing $ROUTE_TASK's fixture dir.
   rm -f "$ROUTE_DIR/meta.yaml"
   # `required` on purpose: a low-risk change must route identically in both modes.
   OFFICE_EVIDENCE_POLICY_MODE=required \
     VERDICT="$verdict" NEXT_AGENT="$next_agent" TO_PHASE="$to_phase" \
     REVIEWER_OUTPUT_PATH="$ROUTE_DIR/reviewer-output.yaml" \
-    OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-    PATH="$BIN:$PATH" "$RUN_AGENT" "$ROUTE_TASK" reviewer codex \
-    >"$TMP_RUNS/route-$verdict.log" 2>&1 || fail "driver run failed for $verdict (see $TMP_RUNS/route-$verdict.log)"
+    run_role_step "$ROUTE_TASK" reviewer "$BIN/codex" \
+    >"$TMP_RUNS/route-$verdict.log" 2>&1 || fail "role step failed for $verdict: $(cat "$TMP_RUNS/route-$verdict.log")"
 
   local phase
   phase="$(ruby -ryaml -e 'puts (YAML.safe_load(File.read(ARGV[0])) || {})["phase"].to_s' "$ROUTE_DIR/status.yaml")"
   assert_eq "$to_phase" "$phase" "$verdict must route to $to_phase"
-  grep -q "reviewer_evidence_policy" "$ROUTE_DIR/meta.yaml" || fail "the gate outcome was not recorded in meta.yaml"
-  grep -q "risk_level=low" "$TMP_RUNS/route-$verdict.log" || fail "the driver did not report the computed risk level"
+  grep -q "risk_level=low" "$TMP_RUNS/route-$verdict.log" || fail "the review gate did not report the computed risk level"
 }
 
 route_case approved done done
@@ -601,7 +595,7 @@ next_action:
 blockers: []
 YAML
 rm -f "$ROUTE_DIR/reviewer-output.yaml"
-rm -f "$ROUTE_DIR/meta.yaml"  # #16: independent scenario reusing $ROUTE_TASK — see route_case's comment above.
+rm -f "$ROUTE_DIR/meta.yaml"  # an independent scenario reusing $ROUTE_TASK
 cat > "$BIN/codex" <<'SH'
 #!/usr/bin/env bash
 cat > "$REVIEWER_OUTPUT_PATH" <<'YAML'
@@ -625,33 +619,28 @@ SH
 chmod +x "$BIN/codex"
 OFFICE_EVIDENCE_POLICY_MODE=required \
   REVIEWER_OUTPUT_PATH="$ROUTE_DIR/reviewer-output.yaml" \
-  OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-  PATH="$BIN:$PATH" "$RUN_AGENT" "$ROUTE_TASK" reviewer codex >"$TMP_RUNS/route-omit.log" 2>&1
+  run_role_step "$ROUTE_TASK" reviewer "$BIN/codex" >"$TMP_RUNS/route-omit.log" 2>&1
 omit_phase="$(ruby -ryaml -e 'puts (YAML.safe_load(File.read(ARGV[0])) || {})["phase"].to_s' "$ROUTE_DIR/status.yaml")"
 [[ "$omit_phase" != "done" ]] || fail "an unbacked approval on an omitted wallet+auth change reached done"
-assert_eq "validation_failed" "$omit_phase" "the driver must halt the omitted-path approval"
-grep -q "risk_level=high" "$TMP_RUNS/route-omit.log" || fail "the driver must enforce the dev-declared risk level"
-grep -q "reviewer_evidence_policy" "$ROUTE_DIR/meta.yaml" || fail "the blocking reason must be in the run history"
-grep -q "blocking=true" "$ROUTE_DIR/meta.yaml" || fail "meta.yaml must record that the gate blocked"
+assert_eq "validation_failed" "$omit_phase" "the omitted-path approval must halt"
+grep -q "risk_level=high" "$TMP_RUNS/route-omit.log" || fail "the gate must enforce the dev-declared risk level"
+last_reason | grep -q "evidence_policy.mode=required blocks" || fail "the blocking reason must be in the task history: $(last_reason)"
 
 echo "== B/C end-to-end: build_check and a deleted upstream file cannot open the gate =="
 # $1 = scenario label, $2 = extra shell the stub runs before writing its output,
 # $3 = build_check value the reviewer claims, $4 = expected final phase
 # (default validation_failed — the review-gate's own gap detection), $5 =
-# a string that must appear in meta.yaml recording why the exploit was
-# blocked (default "blocking=true", the review-gate's own event).
+# the file in the task dir that records why the exploit was blocked, $6 = the
+# text it must contain.
 #
 # Scenario C (issue #22, tests/integration/task-input-integrity.sh) is file
-# tampering — deleting dev-output.yaml — which task_input_integrity now
-# catches BEFORE the driver ever reaches enforce-output-contract/the review
-# gate, so it never sees "validation_failed" or "blocking=true" at all: the
-# dispatch aborts outright and status.yaml stays exactly as it was before the
-# call. That is a STRONGER guarantee than the old validation_failed route
-# (the exploit no longer even reaches the gate it used to slip through), so C
-# passes its own expected phase/marker below instead of the defaults.
+# tampering — deleting dev-output.yaml — which task_input_integrity catches
+# BEFORE enforce-output-contract/the review gate run, so status.yaml stays
+# exactly as it was and C passes its own expected phase and record below.
 drive_exploit() {
   local expected_phase="${4:-validation_failed}"
-  local expected_marker="${5:-blocking=true}"
+  local record="${5:-status.yaml}"
+  local expected_marker="${6:-evidence_policy.mode=required blocks}"
   cat > "$ROUTE_DIR/status.yaml" <<YAML
 task_id: $ROUTE_TASK
 phase: in_review
@@ -675,7 +664,7 @@ next_action:
 blockers: []
 YAML
   rm -f "$ROUTE_DIR/reviewer-output.yaml"
-  rm -f "$ROUTE_DIR/meta.yaml"  # #16: independent scenario reusing $ROUTE_TASK — see route_case's comment above.
+  rm -f "$ROUTE_DIR/meta.yaml"  # an independent scenario reusing $ROUTE_TASK
   cat > "$BIN/codex" <<SH
 #!/usr/bin/env bash
 $2
@@ -703,14 +692,17 @@ SH
   chmod +x "$BIN/codex"
   OFFICE_EVIDENCE_POLICY_MODE=required \
     REVIEWER_OUTPUT_PATH="$ROUTE_DIR/reviewer-output.yaml" \
-    OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-    PATH="$BIN:$PATH" "$RUN_AGENT" "$ROUTE_TASK" reviewer codex >"$TMP_RUNS/$1.log" 2>&1
+    run_role_step "$ROUTE_TASK" reviewer "$BIN/codex" >"$TMP_RUNS/$1.log" 2>&1
 
   local phase
   phase="$(ruby -ryaml -e 'puts (YAML.safe_load(File.read(ARGV[0])) || {})["phase"].to_s' "$ROUTE_DIR/status.yaml")"
   [[ "$phase" != "done" ]] || fail "$1 reached done: the gate did not bind"
   assert_eq "$expected_phase" "$phase" "$1 must halt at $expected_phase"
-  grep -q "$expected_marker" "$ROUTE_DIR/meta.yaml" || fail "$1: the block was not recorded in the run history (expected '$expected_marker')"
+  if [[ "$record" == "status.yaml" ]]; then
+    last_reason | grep -q "$expected_marker" || fail "$1: the block was not recorded in the task history: $(last_reason)"
+  else
+    grep -q "$expected_marker" "$ROUTE_DIR/$record" || fail "$1: the block was not recorded in $record (expected '$expected_marker')"
+  fi
 }
 
 # B: honest paths, `fail` build, approved anyway — the evidence demand used to
@@ -720,11 +712,11 @@ grep -q "risk_level=high" "$TMP_RUNS/B-approved-with-build-fail.log" || fail "B:
 
 # C: the reviewer deletes the ground-truth file before writing its verdict.
 # Issue #22 (task_input_integrity) intercepts this earlier than the review
-# gate does: status.yaml is untouched at its pre-dispatch phase (in_review),
-# and the block is recorded as a task_input_integrity_violation, not a
-# reviewer_evidence_policy gap — see the comment on drive_exploit above.
+# gate does: status.yaml is untouched at its phase before the step (in_review),
+# and the block is recorded in task-input-integrity.yaml — see the comment on
+# drive_exploit above.
 drive_exploit "C-reviewer-deletes-dev-output" 'rm -f "$(dirname "$REVIEWER_OUTPUT_PATH")/dev-output.yaml"' pass \
-  in_review task_input_integrity_violation
+  in_review task-input-integrity.yaml tampered
 grep -q "tampered" "$ROUTE_DIR/task-input-integrity.yaml" || fail "C: task-input-integrity.yaml must record the deletion as tampered"
 # The pre-#22 assertion here checked for a "dev-output.yaml is missing"
 # message from the REVIEW GATE's own reporting — that code path no longer
@@ -735,10 +727,10 @@ grep -q "tampered" "$ROUTE_DIR/task-input-integrity.yaml" || fail "C: task-input
 # the word "tampered" anywhere in it.
 grep -q "path: dev-output.yaml" "$ROUTE_DIR/task-input-integrity.yaml" || fail "C: task-input-integrity.yaml must name dev-output.yaml specifically"
 grep -q "kind: deleted" "$ROUTE_DIR/task-input-integrity.yaml" || fail "C: task-input-integrity.yaml must record the mismatch kind as deleted"
-grep -q "task_input_integrity_violation" "$ROUTE_DIR/meta.yaml" || fail "C: the violation must be reported in meta.yaml"
+grep -qi "task input integrity\|task-input-integrity" "$TMP_RUNS/C-reviewer-deletes-dev-output.log" || fail "C: the violation must be reported to the caller"
 
 echo "== E2E: a verdict/routing split cannot walk the task to done =="
-# review_verdict says escalate, next_action says done. The driver routes on
+# review_verdict says escalate, next_action says done. The sync routes on
 # next_action, so watching only the verdict left the gate reporting gaps while
 # the task completed.
 cat > "$ROUTE_DIR/status.yaml" <<YAML
@@ -763,7 +755,7 @@ next_action:
 blockers: []
 YAML
 rm -f "$ROUTE_DIR/reviewer-output.yaml"
-rm -f "$ROUTE_DIR/meta.yaml"  # #16: independent scenario reusing $ROUTE_TASK — see route_case's comment above.
+rm -f "$ROUTE_DIR/meta.yaml"  # an independent scenario reusing $ROUTE_TASK
 cat > "$BIN/codex" <<'SH'
 #!/usr/bin/env bash
 cat > "$REVIEWER_OUTPUT_PATH" <<'YAML'
@@ -789,12 +781,11 @@ SH
 chmod +x "$BIN/codex"
 OFFICE_EVIDENCE_POLICY_MODE=required \
   REVIEWER_OUTPUT_PATH="$ROUTE_DIR/reviewer-output.yaml" \
-  OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-  PATH="$BIN:$PATH" "$RUN_AGENT" "$ROUTE_TASK" reviewer codex >"$TMP_RUNS/route-split.log" 2>&1
+  run_role_step "$ROUTE_TASK" reviewer "$BIN/codex" >"$TMP_RUNS/route-split.log" 2>&1
 split_phase="$(ruby -ryaml -e 'puts (YAML.safe_load(File.read(ARGV[0])) || {})["phase"].to_s' "$ROUTE_DIR/status.yaml")"
 [[ "$split_phase" != "done" ]] || fail "escalate + next_action.agent=done reached done: the gate watched the wrong field"
 assert_eq "validation_failed" "$split_phase" "a verdict/routing split must halt at validation_failed"
-grep -q "blocking=true" "$ROUTE_DIR/meta.yaml" || fail "the verdict/routing split block was not recorded"
+last_reason | grep -q "evidence_policy.mode=required blocks" || fail "the verdict/routing split block was not recorded: $(last_reason)"
 
 SUITE_DONE=1
 echo "[PASS] reviewer-evidence-risk: risk depth is deterministic, evidence gates approval under required, warn_only only records"

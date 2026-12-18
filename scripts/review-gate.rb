@@ -9,8 +9,8 @@
 #     when `reviewer.evidence_policy.mode` is `required` (which is what makes
 #     `approved` unreachable without evidence), or in ANY mode when the
 #     `reviewer:` config is malformed — a gate that cannot classify fails closed;
-#   * run-agent.sh runs it as a CLI and logs the result as a meta event, so a
-#     gap is recorded in the run history even under the default `warn_only`.
+#   * as a command it prints the same result, so a gap can be seen under the
+#     default `warn_only`, where the validator stays silent.
 #
 # Usage: ruby scripts/review-gate.rb <TASK_ID>
 #        ruby scripts/review-gate.rb --upstream-paths <task_dir>
@@ -65,7 +65,7 @@ module ReviewGate
   end
 
   # The roles the DRIVER recorded as having run, from status.yaml history /
-  # handoff and meta.yaml events. Both are written by run-agent.sh, not by any
+  # handoff and meta.yaml events. Both are written by the office scripts, not by any
   # agent — so this is the one statement about upstream work that the reviewed
   # party cannot author, and it is what makes a deleted output detectable.
   def roles_that_ran(task_dir)
@@ -86,7 +86,7 @@ module ReviewGate
   end
 
   # The ONE resolver for "what did this task change" — used by the gate itself
-  # and, through the --upstream-paths CLI, by run-agent.sh for the prompt
+  # and, through the --upstream-paths CLI, by anyone preparing a review
   # section. Two resolvers would be two answers.
   def upstream_artifact_paths(task_dir)
     upstream_survey(task_dir)["paths"]
@@ -274,7 +274,7 @@ module ReviewGate
 
     build_check = data["build_check"].is_a?(Hash) ? data["build_check"] : {}
     passed = BUILD_CHECKS.select { |k| build_check[k] == "pass" }
-    # The gate binds the ROUTING DECISION, not the verdict label. run-agent.sh
+    # The gate binds the ROUTING DECISION, not the verdict label. The sync
     # routes on next_action.agent and falls back to review_verdict only when it
     # is missing, so `review_verdict: escalate` + `next_action: {agent: done}`
     # used to reach `done` while the gate watched the wrong field. Any field
@@ -351,8 +351,8 @@ if $PROGRAM_NAME == __FILE__
   # Overridable so tests can point at a temp dir instead of the live runs/.
   RUNS_DIR = ENV.fetch("AI_OFFICE_RUNS_DIR", File.join(OFFICE_DIR, "runs"))
 
-  # run-agent.sh asks for the same path set the gate classifies from, so the
-  # prompt it shows the reviewer and the rule it is held to cannot diverge.
+  # The same path set the gate classifies from, so what a reviewer is shown and
+  # the rule it is held to cannot diverge.
   if ARGV[0] == "--upstream-paths"
     task_dir = ARGV[1].to_s
     if task_dir.empty?
@@ -386,7 +386,7 @@ if $PROGRAM_NAME == __FILE__
   config = OfficeConfigResolver.new(OFFICE_DIR, profile: profile.empty? ? nil : profile).merged_config
   result = ReviewGate.evaluate(config, task_dir, data)
 
-  # One machine-readable line so the driver can log it verbatim as a meta event.
+  # One machine-readable line so a caller can log it verbatim.
   puts "mode=#{result['mode']} risk_level=#{result['risk_level']} " \
        "labels=#{result['labels'].empty? ? 'none' : result['labels'].join(',')} " \
        "require_evidence=#{result['require_evidence']} " \

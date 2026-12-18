@@ -2,7 +2,7 @@
 # Task input integrity (docs/task-input-integrity.md, issue #22).
 #
 #  T1-T4: the four proven escapes from the issue text, reproduced end-to-end
-#         through the REAL driver (run-agent.sh) with a fake codex runner that
+#         through a whole role step (lib/role-step.sh) with a fake codex that
 #         performs the tamper — proving each is now caught.
 #  T5:    an ordinary, tamper-free dispatch is unaffected (exit 0, verdict ok),
 #         including the meta.yaml false-positive regression (retry/append
@@ -20,9 +20,10 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-RUN_AGENT="$ROOT/run-agent.sh"
+# shellcheck source=lib/role-step.sh
+source "$ROOT/tests/integration/lib/role-step.sh"
 # Not executable by convention (matches scripts/preflight.rb, scripts/task-ownership.rb —
-# every caller, including run-agent.sh, invokes it via `ruby`, never directly).
+# every caller invokes it via `ruby`, never directly).
 TII_RB="$ROOT/scripts/task-input-integrity.rb"
 tii() { ruby "$TII_RB" "$@"; }
 RECORD_EVIDENCE="$ROOT/scripts/record-evidence.sh"
@@ -49,12 +50,6 @@ trap finish EXIT
 
 export AI_OFFICE_RUNS_DIR="$WORK/runs"
 mkdir -p "$AI_OFFICE_RUNS_DIR"
-# Unrelated to this feature — this machine has no `rg` binary, which the
-# dependency guard needs; disabled here the same way other e2e driver tests
-# do (event-gateway.sh, reviewer-evidence-risk.sh), so it doesn't block the
-# fake-codex dispatches before they reach the code under test.
-export OFFICE_DEPENDENCY_GUARD_ENABLED=false
-export OFFICE_CONTEXT_PROVIDER_ENABLED=false
 
 fail() { echo "[FAIL] $1"; exit 1; }
 ok()   { echo "  ok: $1"; }
@@ -148,11 +143,7 @@ install_codex() {  # <script body via stdin>
 }
 
 run_dispatch() {  # <task_id> <agent>
-  # Both side systems are irrelevant to this suite and environment-dependent
-  # (dependency guard needs `rg` and a real shared-lib dependency graph);
-  # disabled the same way tests/integration/reviewer-evidence-risk.sh does.
-  OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-    PATH="$BIN:$PATH" "$RUN_AGENT" "$1" "$2" codex
+  run_role_step "$1" "$2" "$BIN/codex"
 }
 
 echo "== T1: escape 1 - delete dev-output.yaml + meta.yaml, blank status.yaml history =="
@@ -178,7 +169,7 @@ run_dispatch "$T1" reviewer >"$WORK/t1.log" 2>&1 || RC=$?
 assert_ne "0" "$RC" "T1: a dispatch that deletes dev-output.yaml+meta.yaml and blanks history must fail closed"
 assert_eq "in_review" "$(yaml_get "$AI_OFFICE_RUNS_DIR/$T1/status.yaml" phase)" "T1: phase must not advance to done"
 assert_eq "tampered" "$(yaml_get "$AI_OFFICE_RUNS_DIR/$T1/task-input-integrity.yaml" checks.-1.verdict)" "T1: audit record must say tampered"
-grep -qi "task input integrity" "$WORK/t1.log" || fail "T1: driver output should mention the violation"
+grep -qi "task-input-integrity" "$WORK/t1.log" || fail "T1: the output should mention the violation: $(cat "$WORK/t1.log")"
 ok "T1: escape 1 (deletion) is caught"
 
 echo "== T2: escape 2 - rewrite status.yaml history[0].agent =="
@@ -247,7 +238,7 @@ EV_ID=\$(AI_OFFICE_RUNS_DIR="$AI_OFFICE_RUNS_DIR" AI_DEV_OFFICE_RUN_ID="\$AI_DEV
 cat > "\$d/reviewer-output.yaml" <<YAML
 summary: "approved, tests pass"
 review_verdict: approved
-build_check: { compile: pass, tests: pass }
+build_check: { compile: pass, tests: pass, details: "ran true" }
 evidence_refs: [\$EV_ID]
 artifacts: []
 next_action: { agent: done, reason: "ship it" }
@@ -276,6 +267,8 @@ artifacts:
 next_action: { agent: reviewer, reason: "ready for review" }
 blockers: []
 YAML
+# What a guard or a writer does while the step runs: append one meta.yaml event.
+ruby -ryaml -e 'p=ARGV[0]; d=File.file?(p) ? YAML.safe_load(File.read(p)) || {} : {"task_id"=>ARGV[1]}; (d["events"]||=[]) << {"type"=>"completion_blocked","agent"=>"dev","details"=>"x","timestamp"=>"2026-06-05T10:00:00Z"}; File.write(p, YAML.dump(d))' "\$d/meta.yaml" "$T5"
 exit 0
 SH
 RC=0
@@ -283,11 +276,11 @@ run_dispatch "$T5" dev >"$WORK/t5.log" 2>&1 || RC=$?
 assert_eq "0" "$RC" "T5: an ordinary tamper-free dispatch must exit 0"
 assert_eq "in_review" "$(yaml_get "$AI_OFFICE_RUNS_DIR/$T5/status.yaml" phase)" "T5: ordinary dev output must still sync to in_review"
 assert_eq "ok" "$(yaml_get "$AI_OFFICE_RUNS_DIR/$T5/task-input-integrity.yaml" checks.-1.verdict)" "T5: verdict must be ok"
-# The driver's own meta.yaml writes between snapshot and verify (task_input_integrity_snapshot's
-# own log line, runner_complete) are exactly the regression bf24a8a fixed — pin it directly.
+# A meta.yaml append between snapshot and verify is exactly the regression
+# bf24a8a fixed — pin it directly.
 EVENTS_AFTER="$(yaml_get "$AI_OFFICE_RUNS_DIR/$T5/meta.yaml" events)"
 [[ -n "$EVENTS_AFTER" ]] || fail "T5: meta.yaml should have events recorded across the dispatch"
-ok "T5: ordinary run unaffected; driver's own meta.yaml appends inside the window do not false-positive"
+ok "T5: ordinary run unaffected; a meta.yaml append inside the window does not false-positive"
 
 echo "== T6: fail-closed when the snapshot is missing/unreadable at verify time =="
 T6="TASK-TII-$$-6"

@@ -120,17 +120,14 @@ context_provider:
 loop_guard:
   max_iterations: 8
   escalate_to: free-roam
-  # Times a task may hit validation_failed before run-agent.sh hard-halts it
-  # (status_value validation_failed_retries, checked at dispatch). Undocumented
-  # here historically (the code default of 3 was the only source); named
-  # explicitly now because execution_budget (below) reads the SAME key rather
-  # than duplicating it under a different name.
+  # Times a task may hit validation_failed (status_value
+  # validation_failed_retries) before it should stop and go to a human. Nothing
+  # halts on it since the dispatcher was retired.
   validation_failed_retry_limit: 3
 
 # #16: non-progress detection, layered on top of (not instead of) loop_guard
-# above. scripts/execution-budget.rb is the classifier; see
-# docs/execution-budget.md for the full signal list and the "why not a new
-# validation-failure key" rationale.
+# above. No reader left: the checkpoint went with run-agent.sh's dispatcher
+# (docs/run-agent-dispatch-retired.md). Kept so local overlays still validate.
 execution_budget:
   enabled: true
   # Logged meta.yaml actions allowed since the last evidence.yaml append
@@ -144,7 +141,7 @@ execution_budget:
   on_exhausted: escalate
 
 # Independent, evidence-first, risk-based review (docs/reviewer-policy.md).
-# Read by validate-yaml.rb and run-agent.sh through scripts/review-gate.rb.
+# Read by validate-yaml.rb through scripts/review-gate.rb.
 reviewer:
   evidence_policy:
     # warn_only = a missing/stale evidence backing is RECORDED in the run
@@ -253,7 +250,7 @@ reviewer:
 # a silently-defaulted lease is a silently-disabled mutual exclusion.
 ownership:
   # Master switch. false disables acquisition AND the fence for anything the
-  # driver runs (run-agent.sh exports AI_DEV_OFFICE_OWNERSHIP=off when it sees
+  # dashboard runs (it exports AI_DEV_OFFICE_OWNERSHIP=off when it sees
   # this), and waiving a live lease is warned about loudly. A status writer
   # invoked outside a dispatch stays armed regardless — it fails safe.
   enabled: true
@@ -462,7 +459,9 @@ preflight:
       execute:     {normal: allow,                   sensitive: allow_with_deep_review,  critical: require_human_approval}
       deploy:      {normal: allow_with_deep_review,  sensitive: require_human_approval,  critical: require_human_approval}
 
-# Event-driven agent gateway (docs/event-gateway.md, issue #19). Normalizes an
+# Event-driven agent gateway (docs/event-gateway.md, issue #19). RETIRED with
+# run-agent.sh's dispatcher (docs/run-agent-dispatch-retired.md): nothing reads this
+# block; it stays so local overlays still validate. It normalized an
 # already-received GitHub/CI/tester event into the internal envelope, resolves
 # it to a TASK-* id, and enqueues a normal `run-agent.sh` dispatch — composing
 # #17 preflight and #14 ownership rather than building a parallel path.
@@ -485,7 +484,7 @@ gateway:
     "/agent triage": pm
 
 # Dispatch-time authorization check (issue #28 Phase 1B.2,
-# docs/authorization-ledger.md). When run-agent.sh dispatches a role listed in
+# docs/authorization-ledger.md). Before the dashboard's chain starts a role listed in
 # `roles` for a task with a completion gate that is `pending` and carries
 # `requires_authorization`, it checks that the task's authorization ledger holds
 # a grant of exactly that action that is valid NOW. warn_only records and warns,
@@ -506,10 +505,9 @@ authorization_dispatch:
   roles:
     - devops
 
-# Multi-user git mode (docs/multi-user-git.md). When enabled, run-agent.sh
-# pulls --rebase before intake/dispatch and commits+pushes runs/<TASK-ID>
-# (plus office.team.yaml) after every agent step — replacing the manual sync
-# ritual. Both hooks soft-fail offline. Flip per-machine in
+# Multi-user git mode (docs/multi-user-git.md). When enabled, `run-agent.sh
+# intake` pulls --rebase first, and `scripts/office-git-sync.sh push <TASK-ID>`
+# commits+pushes runs/<TASK-ID> (plus office.team.yaml). Both soft-fail offline. Flip per-machine in
 # office.config.local.yaml or via env OFFICE_GIT_SYNC=1/0.
 git_sync:
   enabled: false

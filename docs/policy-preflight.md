@@ -1,5 +1,11 @@
 # Policy Preflight And The Untrusted-Input Boundary
 
+> **No shipped command calls this gate any more.** It engaged at `run-agent.sh`
+> dispatch, and through the event gateway; both are retired
+> ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). `scripts/preflight.rb` and its
+> validator still work, so an adapter that accepts external input must call it
+> before it starts an agent.
+
 The deterministic gate that runs **before externally-sourced work is allowed to
 trigger a privileged agent dispatch**.
 
@@ -60,7 +66,7 @@ There is no "unknown source" branch to get wrong.
 | `require_human_approval` | 11 | a human must approve before any mutation |
 | `deny` | 12 | unsupported or too risky; do not execute |
 
-`run-agent.sh` proceeds on 0 and 10 only. **Every other exit refuses the
+A caller proceeds on 0 and 10 only. **Every other exit refuses the
 dispatch**, including a usage error (2), a store error (3), and an outright
 crash — a gate that cannot decide must not let work through.
 
@@ -215,9 +221,8 @@ That is a config refactor with its own blast radius, and it is not this issue.
 ## Where the decision is recorded, and why it is its own file
 
 The gate writes `runs/<task-id>/preflight.yaml` under the same per-task `.lock`
-every other writer in the task dir takes, and `run-agent.sh` logs a `preflight`
-event through the existing `log_meta_event` seam so the event log stays coherent.
-There is no parallel writer.
+every other writer in the task dir takes. `run-agent.sh` also logged a `preflight`
+event to `meta.yaml` at dispatch. There is no parallel writer.
 
 Why the decision is not simply the meta event, justified the way
 [run-records.md](run-records.md) justifies its store:
@@ -312,7 +317,7 @@ AI_DEV_OFFICE_INPUT_SOURCE=github_issue \
 AI_DEV_OFFICE_INPUT_FILE=/tmp/issue-4211.md \
 AI_DEV_OFFICE_INPUT_REF="vestearth/AI-office-agency#4211" \
 AI_DEV_OFFICE_REQUESTED_PATHS="src/api/handler.go src/api/handler_test.go" \
-./run-agent.sh TASK-EA-012 dev
+ruby scripts/preflight.rb decide TASK-EA-012 --source github_issue --role dev
 ```
 
 | Variable | Meaning |

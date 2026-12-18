@@ -935,7 +935,7 @@ ruby -rjson -e '
 ' <<<"$summary"
 status_out="$(AI_OFFICE_RUNS_DIR="$SUM_RUNS" "$ROOT/run-agent.sh" status TASK-VS-912 2>&1)" || true
 grep -qF "implemented" <<<"$status_out" || fail "status Recent hid the latest transition: $status_out"
-grep -qF "Next: ./run-agent.sh TASK-VS-912 dev" <<<"$status_out" || fail "next command changed: $status_out"
+grep -qF "Next: dev" <<<"$status_out" || fail "next role changed: $status_out"
 rm -rf "$SUM_RUNS"
 ok "workflow summary keeps the latest transition"
 

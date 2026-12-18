@@ -4,10 +4,7 @@
 # Standalone extraction of run-agent.sh's `sync_status_from_output` Ruby
 # heredoc (Phase 2 of issue #23 — see docs/orchestration-boundary.md §6,
 # recommendation 1). Behavior is unchanged: same ARGV, same stdout messages,
-# same exit codes. run-agent.sh now calls this file instead of embedding the
-# logic inline, so the transition logic is reusable by any driver, not only
-# by shelling into run-agent.sh (docs/task-transition-contract.md, coupling
-# point #1).
+# same exit codes (docs/task-transition-contract.md).
 #
 # Applies a role's <role>-output.yaml to runs/<task-id>/status.yaml: reads
 # next_action.agent (or the reviewer review_verdict fallback), computes the
@@ -21,7 +18,7 @@
 #   ruby scripts/sync-status-from-output.rb <TASK_ID> <AGENT> <STATUS_FILE> <OUTPUT_FILE> <TODAY> <REVIEWER_QUEUE_PHASE>
 #
 # Exit: 0 success (including idempotent no-op / "skipped" cases); 3 malformed
-# agent output YAML (caller routes to validation_failed — see run-agent.sh);
+# agent output YAML (nothing is written);
 # 4 corrupt status.yaml; 5 completion blocked by an unresolved completion gate (issue #28, status.yaml untouched); 6 the PM gate plan conflicts with status.yaml (issue #28 Phase 2E, status.yaml untouched); 9 ownership fence refused (see scripts/task-ownership.rb). Note:
 # unlike the original heredoc, a missing scripts/task-ownership.rb is no
 # longer a graceful exit 9 — it now raises an uncaught LoadError, since this

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# run-agent.sh launches ~60 Ruby helpers per dispatch. Loading RubyGems is most
-# of each launch (~50ms with it, ~14ms without), and every helper needs only the
-# standard library, so the driver runs its helpers with --disable-gems.
+# Loading RubyGems is most of a short Ruby launch (~50ms with it, ~14ms
+# without), and every office helper needs only the standard library, so
+# run-agent.sh runs its helpers with --disable-gems.
 #   G: every library the office's Ruby requires loads without RubyGems, so a
-#      gem-only require cannot slip in and break the driver.
-#   D: every Ruby the driver itself launches during a real dispatch gets
-#      --disable-gems (Ruby launched by Ruby, e.g. Open3, is out of scope).
+#      gem-only require cannot slip in and break a command.
+#   D: every Ruby that run-agent.sh itself launches gets --disable-gems (Ruby
+#      launched by Ruby, e.g. Open3, is out of scope).
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(mktemp -d)"
@@ -36,19 +36,16 @@ for lib in $libs; do
 done
 ok "G: $(echo "$libs" | wc -l | tr -d ' ') required libraries load with --disable-gems"
 
-echo "== D: driver launches =="
-unset AI_DEV_OFFICE_OWNERSHIP_EPOCH AI_DEV_OFFICE_RUN_ID AI_OFFICE_NOW OFFICE_PROFILE \
-  AI_DEV_OFFICE_INPUT_SOURCE AI_DEV_OFFICE_GIT_SYNCED AI_DEV_OFFICE_CONFIG_DIR
-export OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false
+echo "== D: command launches =="
+unset AI_DEV_OFFICE_OWNERSHIP_EPOCH AI_DEV_OFFICE_RUN_ID AI_OFFICE_NOW OFFICE_PROFILE AI_DEV_OFFICE_CONFIG_DIR
 OFFICE="$WORK/office"; RUNS="$WORK/runs"; BIN="$WORK/bin"; LOG="$WORK/ruby-calls.log"
 mkdir -p "$OFFICE" "$RUNS" "$BIN"
-export AI_OFFICE_RUNS_DIR="$RUNS"
+export AI_OFFICE_RUNS_DIR="$RUNS" OFFICE_TASK_PREFIX=EAR
 for f in run-agent.sh validate-yaml.rb office.config.yaml office.team.yaml; do cp "$ROOT_DIR/$f" "$OFFICE/"; done
 for d in agents scripts schemas workflows templates profiles; do cp -R "$ROOT_DIR/$d" "$OFFICE/"; done
 
-# Stub runner, and a `ruby` shim that records whether the driver passed
+# A `ruby` shim that records whether run-agent.sh passed
 # --disable-gems (parent command line names run-agent.sh) before running Ruby.
-printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/codex"
 REAL_RUBY="$(command -v ruby)"
 cat > "$BIN/ruby" <<SHIM
 #!/usr/bin/env bash
@@ -58,32 +55,27 @@ if [[ "\$parent" == *run-agent.sh* ]]; then
 fi
 exec "$REAL_RUBY" "\$@"
 SHIM
-chmod +x "$BIN/codex" "$BIN/ruby"
+chmod +x "$BIN/ruby"
 
-mkdir -p "$RUNS/TASK-NG-001"
-cat > "$RUNS/TASK-NG-001/status.yaml" <<YAML
-task_id: TASK-NG-001
-phase: assigned
-state: assigned
-iteration: 0
-current_agent: dev
-assignment:
-  primary: dev
-  parallel: false
-ready: true
-created_at: "2026-10-10"
-updated_at: "2026-10-10"
-history: []
-YAML
-
-PATH="$BIN:$PATH" bash "$OFFICE/run-agent.sh" TASK-NG-001 dev codex > "$WORK/dispatch.log" 2>&1 \
-  || fail "D: the dispatch failed: $(tail -5 "$WORK/dispatch.log")"
-calls="$(grep -c '' "$LOG" 2>/dev/null || echo 0)"
-[[ "$calls" -ge 10 ]] || fail "D: expected the driver to launch Ruby many times, saw $calls (shim not on the path?)"
+step() {  # <run-agent.sh args...> — the command must succeed and launch Ruby
+  local before after
+  before="$(grep -c '' "$LOG" 2>/dev/null || true)"
+  PATH="$BIN:$PATH" bash "$OFFICE/run-agent.sh" "$@" > "$WORK/step.log" 2>&1 || fail "D: '$*' failed: $(tail -5 "$WORK/step.log")"
+  after="$(grep -c '' "$LOG" 2>/dev/null || true)"
+  [[ "${after:-0}" -gt "${before:-0}" ]] || fail "D: '$*' launched no Ruby (shim not on the path?)"
+}
+# `open` execs scripts/open-task.rb, so it has no Ruby child to record; it only
+# sets up the task the other commands read.
+bash "$OFFICE/run-agent.sh" open TASK-EAR-901 --title x --no-gates y > "$WORK/open.log" 2>&1 || fail "D: open failed: $(cat "$WORK/open.log")"
+step intake "x"
+step status
+step status TASK-EAR-901
+step verify TASK-EAR-901
+step cleanup
 if grep -q '^noflag ' "$LOG"; then
-  fail "D: driver Ruby launched without --disable-gems: $(grep '^noflag ' "$LOG" | head -3 | tr '\n' ';')"
+  fail "D: Ruby launched without --disable-gems: $(grep '^noflag ' "$LOG" | head -3 | tr '\n' ';')"
 fi
-ok "D: all $calls Ruby launches by run-agent.sh pass --disable-gems"
+ok "D: all $(grep -c '' "$LOG") Ruby launches by run-agent.sh pass --disable-gems"
 
 SUITE_DONE=1
-echo "[PASS] driver-ruby-no-gems: the driver's Ruby helpers run without RubyGems"
+echo "[PASS] driver-ruby-no-gems: run-agent.sh runs its Ruby helpers without RubyGems"

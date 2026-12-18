@@ -18,9 +18,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OWN="$ROOT/scripts/task-ownership.rb"
 DRIVER="$ROOT/run-agent.sh"
-# The extracted run-agent.sh functions are thin wrappers around
-# ruby "$OFFICE_DIR/scripts/<x>.rb" (#23 Phase 2.1), so they need it set.
-OFFICE_DIR="$ROOT"
 ACQUIRERS="${ACQUIRERS:-20}"
 
 WORK="$(mktemp -d)"
@@ -226,13 +223,8 @@ rc=0; AI_DEV_OFFICE_RUN_ID="" ruby "$OWN" fence "$T6E" >/dev/null 2>&1 || rc=$?
 ok "O6e: a writer with no run id cannot write to an owned task"
 
 # ── O5 + O8: the fence lives inside the real status writer ───────────────────
-# Pull the REAL sync wrapper out of the driver, so we exercise the shipped
-# run-agent.sh function and its ARGV wiring, not a local stand-in.
-SFN="$WORK/sync.sh"
-awk '/^sync_status_from_output\(\) \{/{f=1} f{print} f && $0=="}"{exit}' "$DRIVER" > "$SFN"
-[[ -s "$SFN" ]] || fail "could not extract sync_status_from_output from $DRIVER"
-# shellcheck disable=SC1090
-source "$SFN"
+# The writer every runtime adapter calls (docs/runtime-adapter-contract.md).
+sync_status_from_output() { ruby "$ROOT/scripts/sync-status-from-output.rb" "$@"; }
 
 mkoutput() { cat > "$1" <<'Y'
 summary: work done
@@ -525,11 +517,7 @@ grep -q "phase: done" "$T15/status.yaml" || fail "O15: the approved decision mus
 ok "O15: reconcile-decision.rb is fenced on the orchestrator lane — blocked while live, applies once released"
 
 # ── O16 (F1, orchestrator lane): the dependency unblocker ────────────────────
-UFN="$WORK/unblock.sh"
-awk '/^reconcile_blocked_status\(\) \{/{f=1} f{print} f && $0=="}"{exit}' "$DRIVER" > "$UFN"
-[[ -s "$UFN" ]] || fail "could not extract reconcile_blocked_status from $DRIVER"
-# shellcheck disable=SC1090
-source "$UFN"
+reconcile_blocked_status() { ruby "$ROOT/scripts/reconcile-blocked-status.rb" "$@"; }
 U_ROOT="$WORK/runs-unblock"
 T16="$(mktask TASK-OWN-016 "$U_ROOT")"; T16UP="$(mktask TASK-OWN-016U "$U_ROOT")"
 cat > "$T16/status.yaml" <<'Y'
@@ -768,7 +756,20 @@ ok "O23: the renewer exits with its driver; a kill -9'd lease lapses on schedule
 
 # ── O24 (F-2): ownership.enabled: false disables ALL of it, and says so ──────
 # Half-disabling is the worst outcome: no mutual exclusion, yet stale registers
-# still refuse writes. The config flag must reach the in-process fence too.
+# still refuse writes. The switch must reach the in-process fence too, and
+# waiving a live lease must be said out loud.
+T24F="$(mktask TASK-OWN-024)"
+mkoutput "$T24F/dev-output.yaml"
+AI_DEV_OFFICE_RUN_ID=foreign24 ruby "$OWN" acquire "$T24F" TASK-OWN-024 agent=dev >/dev/null
+sha_before="$(shasum "$T24F/status.yaml" | awk '{print $1}')"
+rc=0
+fout="$(AI_DEV_OFFICE_RUN_ID=other24 AI_DEV_OFFICE_OWNERSHIP=off sync_status_from_output TASK-OWN-024 dev \
+  "$T24F/status.yaml" "$T24F/dev-output.yaml" 2026-01-01 in_review 2>&1)" || rc=$?
+[[ "$rc" -eq 0 ]] || fail "O24: a disabled fence must let the write through, got $rc"
+[[ "$(shasum "$T24F/status.yaml" | awk '{print $1}')" != "$sha_before" ]] || fail "O24: the write must actually land"
+grep -q "DISABLED" <<<"$fout" || fail "O24: waiving a LIVE lease must be loud, got: $fout"
+grep -q "foreign24" <<<"$fout" || fail "O24: the warning must name the holder it waived"
+ok "O24: disabling ownership disables the fence, and waiving a live lease is loud"
 DIS_OFFICE="$WORK/office-disabled"
 mkoffice "$DIS_OFFICE" <<'Y'
 office:
@@ -814,17 +815,6 @@ grep -q "Status sync aborted" <<<"$out" \
 grep -q "current_agent: reviewer" "$T24/status.yaml" \
   || fail "O24: with ownership disabled the dispatch's status write must land, despite the live foreign lease"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN_DIR/codex"
-# The decisive half: the FENCE must be disabled too, and must say so out loud.
-mkoutput "$T24/dev-output.yaml"
-sha_before="$(shasum "$T24/status.yaml" | awk '{print $1}')"
-rc=0
-fout="$(AI_DEV_OFFICE_RUN_ID=other24 AI_DEV_OFFICE_OWNERSHIP=off sync_status_from_output "$(basename "$T24")" dev \
-  "$T24/status.yaml" "$T24/dev-output.yaml" 2026-01-01 in_review 2>&1)" || rc=$?
-[[ "$rc" -eq 0 ]] || fail "O24: a disabled fence must let the write through, got $rc"
-[[ "$(shasum "$T24/status.yaml" | awk '{print $1}')" != "$sha_before" ]] || fail "O24: the write must actually land"
-grep -q "DISABLED" <<<"$fout" || fail "O24: waiving a LIVE lease must be loud, got: $fout"
-grep -q "foreign24" <<<"$fout" || fail "O24: the warning must name the holder it waived"
-ok "O24: disabling ownership disables acquisition AND the fence, and waiving a live lease is loud"
 
 # ── O25 (F-3): a set-but-invalid epoch refuses instead of downgrading ────────
 # UNSET is the designed orchestrator lane. SET-BUT-GARBAGE is corruption or

@@ -10,12 +10,10 @@ Claude subagent). See the operator model in [AGENTS.md](../AGENTS.md).
 
 ## What this is not
 
-Claude is not a `run-agent.sh` configured runner. Do not place Claude in
-`runner_selector.priority`, `fallback`, `auto`, or `dispatch` — those select the
-automated runner (Codex, then Cursor) **inside** a formal run. Claude conducts at
-the interactive layer **above** that pipeline; when it needs the automated
-pipeline it invokes `run-agent.sh`, which stays Codex-first (see
-[../model-routing-codex-first.md](../model-routing-codex-first.md)).
+Claude is not a runner: no office script starts it, and it does not belong in
+`runner_selector`. It conducts in its own interactive session. The dashboard's
+Start task can run one step with a CLI the operator picks; that is the only
+unattended path ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)).
 
 Claude is an operator, so it is never written into a machine field. Conductor and
 subagent provenance go in free-text `reason`/`notes`; machine fields hold role
@@ -99,8 +97,8 @@ preference.
 
 ## Related docs
 
-- [codex.md](codex.md) — Codex: default automated runner and co-conductor
-- [cursor.md](cursor.md) — Cursor: default subagent and IDE/CLI runner
+- [codex.md](codex.md) — Codex: co-conductor
+- [cursor.md](cursor.md) — Cursor: default subagent and IDE lane
 - [antigravity.md](antigravity.md) — Antigravity CLI: research / wide-context subagent and advisory lane
 - [gemini.md](gemini.md) — superseded pointer (historical Gemini naming)
 - [getting-started.md](getting-started.md) — validate and status

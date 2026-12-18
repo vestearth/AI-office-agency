@@ -136,7 +136,7 @@ function classifyAction(
     return {
       kind: 'decision_pending',
       reason: 'A human decision is recorded but has not been reconciled into status.yaml.',
-      recommendedAction: 'Run the task driver to reconcile the latest decision.',
+      recommendedAction: `Run ruby scripts/reconcile-decision.rb ${taskId} to apply the latest decision.`,
     };
   }
 
