@@ -15,4 +15,9 @@ Rollback: the previous slip-front-end task definition.
 - #105 (`cd9a1f8`) is open into main. Its tree is identical to `0e090fd`, the
   version reviewed and opened on staging in TASK-VS-139. 305 tests, lint,
   typecheck and build pass (ev-001). It was not opened in a browser again.
-- Not merged. Staging and production still show "1 token / ครั้ง".
+- #105 merged into main as `6da79a7`; #106 promoted it to staging (`4c06c23`,
+  `slip-front-end-staging:198`, rollback `:197`). Settings are unchanged, the log
+  shows a clean start, and th/en messages carry the credit rate texts (ev-003).
+  ev-002 has the same output but its error check read the previous task's log
+  file; ev-003 is the corrected run.
+- Production still shows "1 token / ครั้ง" (`722eaa7`).

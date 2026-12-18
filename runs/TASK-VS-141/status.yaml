@@ -55,6 +55,18 @@ history:
     again.
   at: '2026-12-17T20:55:26Z'
   operator: claude
+- phase: 'gate merge: pending -> pass'
+  agent: pm
+  reason: 'slip-front-end #105 merged into main as 6da79a7 with Earth''s go-ahead
+    in chat; the merged tree equals the dry run and the version reviewed in TASK-VS-139.'
+  at: '2026-12-18T02:06:12Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: pm
+  reason: "#106 merged main into staging as 4c06c23; slip-front-end-staging:198 runs
+    that image, 1 of 1, with the same settings as :197. Rollback :197."
+  at: '2026-12-18T02:06:12Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -66,17 +78,21 @@ completion_gates:
     evidence_refs:
     - ev-001
   merge:
-    status: pending
+    status: pass
     actor: pm
-    reason: the pull request is merged into main by the operator
-    updated_at: '2026-12-17T20:54:33Z'
-    evidence_refs: []
+    reason: 'slip-front-end #105 merged into main as 6da79a7 with Earth''s go-ahead
+      in chat; the merged tree equals the dry run and the version reviewed in TASK-VS-139.'
+    updated_at: '2026-12-18T02:06:12Z'
+    evidence_refs:
+    - ev-003
   deploy_staging:
-    status: pending
+    status: pass
     actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-17T20:54:33Z'
-    evidence_refs: []
+    reason: "#106 merged main into staging as 4c06c23; slip-front-end-staging:198
+      runs that image, 1 of 1, with the same settings as :197. Rollback :197."
+    updated_at: '2026-12-18T02:06:12Z'
+    evidence_refs:
+    - ev-003
   staging_acceptance:
     status: pending
     actor: pm
