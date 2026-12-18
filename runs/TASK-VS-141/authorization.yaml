@@ -1,0 +1,20 @@
+---
+task_id: TASK-VS-141
+authorizations:
+- id: authz-001
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-18
+  reason: 'Earth answered ''Merge + ขึ้น staging'' before #105 was merged.'
+  at: '2026-12-18T02:17:04Z'
+  action: deploy_staging
+  scope: 'slip-front-end PR #105 to main and staging'
+- id: authz-002
+  type: grant
+  actor: Earth
+  via: Claude chat 2026-12-18
+  reason: Earth answered 'ขึ้น prod เลย' before the production PR was opened.
+  at: '2026-12-18T02:17:04Z'
+  action: deploy_production
+  scope: 'slip-front-end staging 4c06c23 to prod: TASK-VS-139 #101, its revert #103
+    and the restore #105; net change is #105 only'

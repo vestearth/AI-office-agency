@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-141
 task_label: Branch package card shows the real credit rate (restores TASK-VS-139)
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-18'
-updated_at: '2026-12-18'
+updated_at: '2026-12-18T02:32:46Z'
 history:
 - phase: created -> pending
   agent: pm
@@ -74,6 +74,44 @@ history:
     shows a dash. Thai only; English checked in the served messages.'
   at: '2026-12-18T02:11:47Z'
   operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: production runs the image built from the approved prod commit, with unchanged
+    settings and no new 5xx
+  at: '2026-12-18T02:17:04Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: on production the branch detail card shows the plan's price divided by its
+    quota, in credits
+  at: '2026-12-18T02:17:04Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-front-end #107 runs as slip-front-end-production:138 (production-sha-ace01ba),
+    1/1 COMPLETED; merged tree equals staging and settings are unchanged. 02:20-02:22Z:
+    no front-end requests yet; slip-api no 5xx or ERROR; production serves the credit
+    rate texts. Rollback: slip-front-end-production:137.'
+  at: '2026-12-18T02:23:13Z'
+  operator: claude
+- phase: 'gate production_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on production (slip-front-end-production:138): both Free Trial
+    plans on one branch show 0 credits per check. No paid plan exists on that account;
+    paid rates were seen on staging. 02:20-02:32Z: 92 front-end requests, no 4xx or
+    5xx; slip-api no 5xx or ERROR.'
+  at: '2026-12-18T02:32:46Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T023246Z-verifyslip-branch-card-rate-restore.yaml'
+  at: '2026-12-18T02:32:46Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; live on production
+  at: '2026-12-18T02:32:46Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -110,9 +148,44 @@ completion_gates:
     evidence_refs:
     - ev-003
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-17T20:54:33Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T023246Z-verifyslip-branch-card-rate-restore.yaml'
+    updated_at: '2026-12-18T02:32:46Z'
     evidence_refs: []
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-front-end #107 runs as slip-front-end-production:138 (production-sha-ace01ba),
+      1/1 COMPLETED; merged tree equals staging and settings are unchanged. 02:20-02:22Z:
+      no front-end requests yet; slip-api no 5xx or ERROR; production serves the credit
+      rate texts. Rollback: slip-front-end-production:137.'
+    updated_at: '2026-12-18T02:23:13Z'
+    evidence_refs:
+    - ev-004
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    ran:
+      by: claude
+      ref: ace01ba
+      url: https://github.com/SparqLab/slip-front-end/actions/runs/50208180033
+  production_acceptance:
+    status: pass
+    actor: pm
+    reason: 'Signed in on production (slip-front-end-production:138): both Free Trial
+      plans on one branch show 0 credits per check. No paid plan exists on that account;
+      paid rates were seen on staging. 02:20-02:32Z: 92 front-end requests, no 4xx
+      or 5xx; slip-api no 5xx or ERROR.'
+    updated_at: '2026-12-18T02:32:46Z'
+    evidence_refs:
+    - ev-006
+    after:
+    - deploy_production
+    ran:
+      by: claude
+      ref: slip-front-end-production:138
+      url: https://app.up-slip.com/

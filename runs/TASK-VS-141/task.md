@@ -23,4 +23,9 @@ Rollback: the previous slip-front-end task definition.
 - Opened on staging, signed in by Earth: an active LINE plan shows "เรต: 0.205
   เครดิต / ครั้ง" (14,999 / 73,323) and an unopened API channel shows
   "เรต: - เครดิต / ครั้ง". English was checked only in the served messages.
-- Production still shows "1 token / ครั้ง" (`722eaa7`).
+- Production: #107 merged into prod as `ace01ba`; `slip-front-end-production:138`
+  runs it 1/1 with unchanged settings (rollback `:137`). Signed in by Earth, one
+  branch with two Free Trial plans shows "เรต: 0 เครดิต / ครั้ง" on both. The
+  account has no paid plan, so a paid rate was seen on staging only.
+- 02:20-02:32 UTC: 92 front-end requests, no 4xx or 5xx; slip-api had no 5xx or
+  ERROR line (ev-006).
