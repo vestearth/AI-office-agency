@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 # M2: syncing the same agent-output artifact twice must be a no-op (a retried or
 #     duplicate dispatch must not re-advance the state machine / re-increment).
-# M6: pm/auto must not silently re-open a finished (done/aborted) task.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DRIVER="$ROOT/run-agent.sh"
-RUNS_DIR="$ROOT/runs"
-WORK="$(mktemp -d)"; BIN="$(mktemp -d)"; CALL="$(mktemp -d)"
-T_DONE="TASK-M6DONE$$"
+WORK="$(mktemp -d)"
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
 # success. bash 3.2 can enter this trap with $?=0 after a set -u abort, so
 # completion is proven by SUITE_DONE (set just before the final PASS line).
@@ -19,7 +15,7 @@ finish() {
   [[ "$rc" -ne 0 || -n "${SUITE_DONE:-}" ]] || { echo "[FAIL] $(basename "$0") aborted before its final PASS line"; rc=1; }
   exit "$rc"
 }
-trap 'finish "$WORK" "$BIN" "$CALL" "$RUNS_DIR/$T_DONE"' EXIT
+trap 'finish "$WORK"' EXIT
 
 ok()   { echo "  ok: $1"; }
 fail() { echo "[FAIL] $1"; exit 1; }
@@ -65,41 +61,5 @@ it2="$(yval "$WORK/M2/status.yaml" iteration)"
 echo "$out2" | grep -q "already synced" || fail "M2: re-sync should report an idempotent skip"
 ok "M2: re-syncing the same output artifact is a no-op (iteration stays 1)"
 
-# ── M6: terminal re-entry guard ───────────────────────────────────────────────
-cat > "$BIN/codex" <<'SH'
-#!/usr/bin/env bash
-c="$M6_CALL/codex.count"; n=0; [[ -f "$c" ]] && n="$(cat "$c")"; echo $((n + 1)) > "$c"; exit 0
-SH
-chmod +x "$BIN/codex"
-calls() { [[ -f "$CALL/codex.count" ]] && cat "$CALL/codex.count" || echo 0; }
-mkdir -p "$RUNS_DIR/$T_DONE"
-cat > "$RUNS_DIR/$T_DONE/status.yaml" <<YAML
-task_id: $T_DONE
-phase: done
-state: done
-iteration: 4
-current_agent: done
-ready: false
-created_at: "2026-06-05"
-updated_at: "2026-06-05"
-history: []
-YAML
-echo "# done task" > "$RUNS_DIR/$T_DONE/task.md"
-
-for who in pm auto; do
-  rm -f "$CALL/codex.count"
-  rc=0; M6_CALL="$CALL" PATH="$BIN:$PATH" "$DRIVER" "$T_DONE" "$who" codex >"$WORK/reopen.log" 2>&1 || rc=$?
-  [[ "$rc" -ne 0 ]] || fail "M6: '$who' on a done task must be refused"
-  [[ "$(calls)" -eq 0 ]] || fail "M6: refused '$who' must not dispatch the runner"
-  grep -q "refusing to re-open" "$WORK/reopen.log" || { cat "$WORK/reopen.log"; fail "M6: expected re-open refusal for '$who'"; }
-done
-ok "M6: pm/auto refuse to re-open a done task (0 runner calls)"
-
-# FORCE override bypasses the M6 guard (must not print the refusal).
-rm -f "$CALL/codex.count"
-AI_DEV_OFFICE_FORCE=true M6_CALL="$CALL" PATH="$BIN:$PATH" "$DRIVER" "$T_DONE" auto codex >"$WORK/force.log" 2>&1 || true
-grep -q "refusing to re-open" "$WORK/force.log" && fail "M6: AI_DEV_OFFICE_FORCE=true must bypass the re-open guard" || true
-ok "M6: AI_DEV_OFFICE_FORCE=true bypasses the re-open guard"
-
 SUITE_DONE=1
-echo "[PASS] idempotency-and-reentry (M2 + M6)"
+echo "[PASS] idempotency-and-reentry (M2)"

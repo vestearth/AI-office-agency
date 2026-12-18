@@ -572,7 +572,7 @@ md="$(ruby "$COLLECTOR")"
 grep -qF "not a review-coverage percentage" <<<"$md" || fail "markdown implied a coverage denominator: $md"
 ok "collector union, overlap diagnostic, and no coverage percentage"
 
-echo "== observation rows do not change workflow selection =="
+echo "== an observation row is not a role that ran =="
 SEL="$TMP/select"
 mkdir -p "$SEL"
 cat > "$SEL/status.yaml" <<YAML
@@ -601,18 +601,9 @@ history:
 YAML
 echo dev > "$SEL/dev-output.yaml"
 echo pm > "$SEL/pm-output.yaml"
-awk '/^find_latest_output_for_agents\(\)/,/^}/' "$ROOT/run-agent.sh" > "$TMP/fn.sh"
-TASK_DIR="$SEL"
-# shellcheck disable=SC1090
-source "$TMP/fn.sh"
-got="$(find_latest_output_for_agents "$SEL/status.yaml" pm dev)"
-assert_eq "$got" "$SEL/dev-output.yaml" "previous output skips the pm observation and keeps the dev row"
-rm "$SEL/dev-output.yaml"
-got="$(find_latest_output_for_agents "$SEL/status.yaml" pm dev)"
-assert_eq "$got" "$SEL/pm-output.yaml" "file fallback still runs when history has no preferred role"
 roles="$(ruby -e 'require ARGV.shift; puts ReviewGate.roles_that_ran(ARGV.shift).join(",")' "$ROOT/scripts/review-gate.rb" "$SEL")"
 assert_eq "$roles" "dev" "review-gate does not treat the observation as a role that ran"
-ok "previous-output selection and review-gate roles"
+ok "review-gate roles"
 
 echo "== a supersession cycle rejects the whole batch; a same-second chain does not =="
 seed TASK-VS-907

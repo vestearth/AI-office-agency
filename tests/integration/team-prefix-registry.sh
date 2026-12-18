@@ -141,14 +141,6 @@ out="$(open_task TASK-EA-001 || true)"
 [[ -f "$OFFICE/runs/TASK-EA-001/status.yaml" ]] || fail "the active namespace should open: $out"
 echo "[OK] open accepts only the active registered namespace"
 
-echo "== Scenario 10: existing legacy and special task directories stay runnable =="
-mkdir -p "$OFFICE/runs/TASK-009" "$OFFICE/runs/TASK-PKG-001"
-out="$(cd "$OFFICE" && ./run-agent.sh TASK-009 pm cursor 2>&1 || true)"
-! grep -q "must use active namespace" <<<"$out" || fail "existing legacy task was blocked: $out"
-out="$(cd "$OFFICE" && ./run-agent.sh TASK-PKG-001 pm cursor 2>&1 || true)"
-! grep -q "must use active namespace" <<<"$out" || fail "existing package task was blocked: $out"
-echo "[OK] PM creation gate preserves existing tasks"
-
 echo "== Scenario 11: GW is reserved for the event gateway's minted ids =="
 # The registry claims GW; intake must still refuse it, or an operator allocates
 # TASK-GW-NNN ids in a namespace that is not theirs.

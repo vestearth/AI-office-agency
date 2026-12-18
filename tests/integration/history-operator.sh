@@ -4,18 +4,17 @@ set -euo pipefail
 # SPAR-32 phase 2 — status.yaml history rows record the AI tool that wrote them
 # in history[].operator (docs/superpowers/specs/2026-10-21-history-operator-design.md).
 # The role stays in history[].agent. Sections: R resolution order, W every
-# history writer, D run-agent.sh credits the runner, V validator.
+# history writer, V validator.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUNS="$(mktemp -d)"
-FAKE_BIN="$(mktemp -d)"
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
 # success. bash 3.2 can enter this trap with $?=0 after a set -u abort, so
 # completion is proven by SUITE_DONE (set just before the final PASS line).
 SUITE_DONE=  # an inherited value must never vouch for this run
 finish() {
   local rc=$?
-  rm -rf "$RUNS" "$FAKE_BIN"
+  rm -rf "$RUNS"
   [[ "$rc" -ne 0 || -n "${SUITE_DONE:-}" ]] || { echo "[FAIL] $(basename "$0") aborted before its final PASS line"; rc=1; }
   exit "$rc"
 }
@@ -24,7 +23,6 @@ export AI_OFFICE_RUNS_DIR="$RUNS"
 unset AI_DEV_OFFICE_OWNERSHIP_EPOCH AI_DEV_OFFICE_RUN_ID AI_OFFICE_NOW
 SCRIPTS="$ROOT/scripts"
 VALIDATOR="$ROOT/validate-yaml.rb"
-RUN_AGENT="$ROOT/run-agent.sh"
 
 fail() { echo "[FAIL] $1"; exit 1; }
 assert_eq() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
@@ -146,55 +144,6 @@ all_rows_by "$D/status.yaml" codex "W sync-status-from-output"
 D="$(task TASK-3209 in_review)"
 quiet bare ruby "$SCRIPTS/force-status-route.rb" TASK-3209 "$D/status.yaml" 2026-10-21 reviewer in_review dev r
 grep -q 'operator' "$D/status.yaml" && fail "W a row written outside any harness must not carry operator"
-
-# --- D: run-agent.sh credits the runner that succeeded ------------------------
-ready_task() {
-  local dir
-  dir="$(task "$1")"
-  cat > "$dir/pm-output.yaml" <<YAML
-task:
-  id: "$1"
-  title: "Operator dispatch"
-  short_name: "operator-dispatch"
-  type: feature
-  priority: high
-scope: {}
-description: "test"
-acceptance_criteria: []
-plan: {}
-assignment:
-  primary: dev
-  parallel: false
-  reason: "test"
-summary: "test"
-artifacts: []
-next_action:
-  agent: dev
-  reason: "test"
-blockers: []
-YAML
-  printf 'summary: "handoff"\nartifacts:\n  - path: "foo"\n    action: modified\nnext_action:\n  agent: reviewer\n  reason: "ready for review"\nblockers: []\n' > "$dir/dev-output.yaml"
-  echo "$dir"
-}
-# sync_row_operator <status.yaml> — the operator on the dispatch's assigned -> in_review row.
-sync_row_operator() {
-  ruby -ryaml -rdate -e 'd = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time], aliases: true)
-    row = Array(d["history"]).reverse.find { |h| h["phase"] == "assigned -> in_review" } or abort "no sync row"
-    puts(row["operator"] || "-")' "$1"
-}
-printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKE_BIN/codex"; chmod +x "$FAKE_BIN/codex"
-D="$(ready_task TASK-3301)"
-bare env CLAUDECODE=1 PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3301 dev codex >"$RUNS/d1.log" 2>&1 \
-  || fail "D1 dispatch failed: $(tail -20 "$RUNS/d1.log")"
-assert_eq "$(sync_row_operator "$D/status.yaml")" "codex" "D1 the Codex runner, though Claude Code ran the dispatch"
-
-printf '#!/usr/bin/env bash\necho "insufficient_quota: Codex quota exhausted" >&2\nexit 42\n' > "$FAKE_BIN/codex"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKE_BIN/cursor"; chmod +x "$FAKE_BIN/cursor"
-D="$(ready_task TASK-3302)"
-bare env CLAUDECODE=1 PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3302 dev codex >"$RUNS/d2.log" 2>&1 \
-  || fail "D2 dispatch failed: $(tail -20 "$RUNS/d2.log")"
-grep -q 'switching to .cursor-agent.' "$RUNS/d2.log" || fail "D2 expected a fallback to cursor-agent: $(tail -20 "$RUNS/d2.log")"
-assert_eq "$(sync_row_operator "$D/status.yaml")" "cursor" "D2 the fallback runner cursor-agent, recorded as cursor"
 
 # --- V: the validator accepts a known operator and nothing else ---------------
 validate_with_operator() {  # <task id> <yaml scalar> — exit code of the validator

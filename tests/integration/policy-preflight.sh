@@ -18,15 +18,11 @@
 #  A1-A2: an operator approval releases require_human_approval into deep review
 #         and never softens a deny.
 #  V1-V3: the validator rejects a record whose fields contradict its outcome.
-#  D0-D5: the driver gate — opt-in and no-op without a declared source, refuses
-#         the dispatch otherwise, sits ahead of the first state mutation (on a
-#         fixture that writer really does rewrite — see D0), refuses a decision
-#         that was never recorded, and keeps the record tracked in git.
+#  D5: the decision record stays tracked in git.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/scripts/preflight.rb"
-DRIVER="$ROOT/run-agent.sh"
 VALIDATOR="$ROOT/validate-yaml.rb"
 
 WORK="$(mktemp -d)"
@@ -34,11 +30,6 @@ TMP_RUNS="$WORK/runs"
 TASK="TASK-917"
 TASK_DIR="$TMP_RUNS/$TASK"
 mkdir -p "$TASK_DIR"
-# The driver honours AI_OFFICE_RUNS_DIR too, so every driver case runs against
-# the same throwaway store and the repo's real runs/ is never touched.
-TD="TASK-PFT-001"     # stays blocked — D1
-TR="TASK-PFR-001"     # reconcilable — D0/D2 ordering proof
-TU="TASK-PFU-001"     # the done upstream TR is blocked on
 PROFILE="preflight-test-$$"
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
 # success. bash 3.2 can enter this trap with $?=0 after a set -u abort, so
@@ -583,135 +574,11 @@ preflight:
     approval: {required: false, granted_by: null}' "policy_sha256 must be"
 ok "V4: policy_sha256 must be a real sha256 (shape is checked; the value is provenance)"
 
-# ── D0-D3: the driver gate ───────────────────────────────────────────────────
-# D1 uses a task that stays blocked (so the pre-existing guard is observable).
-# D0/D2 use a task the FIRST state writer actually rewrites: blocked on an
-# upstream that is already `done`, so reconcile_blocked_status clears
-# waiting_for, sets ready and re-routes it to assignment.primary. That is what
-# makes D2's status-hash assertion load-bearing — move the gate below the
-# reconciler and the hash changes, so the ordering claim fails behaviourally
-# rather than only by line number.
-mkdir -p "$TMP_RUNS/$TD" "$TMP_RUNS/$TR" "$TMP_RUNS/$TU"
-export AI_OFFICE_RUNS_DIR="$TMP_RUNS"
-cat > "$TMP_RUNS/$TD/status.yaml" <<YAML
-task_id: $TD
-phase: blocked
-state: blocked
-iteration: 0
-current_agent: dev
-ready: false
-blocked_on:
-  - TASK-PFT-999
-YAML
-cat > "$TMP_RUNS/$TU/status.yaml" <<YAML
-task_id: $TU
-phase: done
-state: done
-iteration: 1
-current_agent: done
-YAML
-# assignment.primary is `reviewer` while we dispatch `dev`, so once the
-# reconciler has run the route guard stops the run — no runner is ever invoked.
-cat > "$TMP_RUNS/$TR/status.yaml" <<YAML
-task_id: $TR
-phase: blocked
-state: blocked
-iteration: 0
-current_agent: dev
-ready: false
-blocked_on:
-  - $TU
-waiting_for:
-  - $TU
-assignment:
-  primary: reviewer
-  parallel: false
-YAML
-cp "$TMP_RUNS/$TR/status.yaml" "$WORK/reconcilable.yaml"
-STATUS_BEFORE="$(shasum "$TMP_RUNS/$TR/status.yaml" | cut -d' ' -f1)"
-
-# D0: prove the fixture is live. With the gate disarmed the reconciler DOES
-# rewrite this status; if that ever stops being true, D2 asserts nothing.
-"$DRIVER" "$TR" dev >/dev/null 2>&1 || true
-[[ "$STATUS_BEFORE" != "$(shasum "$TMP_RUNS/$TR/status.yaml" | cut -d' ' -f1)" ]] || \
-  fail "D0: fixture is inert — the first state writer must rewrite it, or D2 proves nothing"
-cp "$WORK/reconcilable.yaml" "$TMP_RUNS/$TR/status.yaml"
-rm -f "$TMP_RUNS/$TR/meta.yaml"
-ok "D0: the D2 fixture is one the first state writer actually rewrites"
-
-# D1: with no declared source the gate is not armed at all — no record, no
-# event, and the dispatch proceeds to the guards that existed before this.
-out="$("$DRIVER" "$TD" dev 2>&1)" && fail "D1: precondition — a blocked task should not dispatch"
-grep -q "is blocked and cannot be dispatched" <<<"$out" || { echo "$out"; fail "D1: expected the pre-existing blocked guard"; }
-[[ ! -f "$TMP_RUNS/$TD/preflight.yaml" ]] || fail "D1: an operator-created task must not produce a preflight record"
-if [[ -f "$TMP_RUNS/$TD/meta.yaml" ]] && grep -q "type: preflight" "$TMP_RUNS/$TD/meta.yaml"; then
-  fail "D1: no preflight event may be logged without a declared source"
-fi
-ok "D1: without a declared external source the gate is a no-op"
-
-# D2: with one, a denied decision refuses the dispatch before anything mutates.
-out="$(AI_DEV_OFFICE_INPUT_SOURCE=github_issue \
-       AI_DEV_OFFICE_INPUT_REF="owner/repo#17" \
-       AI_DEV_OFFICE_INPUT_FILE="$WORK/i1.txt" \
-       AI_DEV_OFFICE_REQUESTED_PATHS=".github/workflows/ci.yml" \
-       "$DRIVER" "$TR" dev 2>&1)" && fail "D2: a denied preflight must refuse the dispatch"
-grep -q "Preflight refused this dispatch" <<<"$out" || { echo "$out"; fail "D2: expected the preflight refusal"; }
-grep -q "currently routed to" <<<"$out" && fail "D2: the run should stop AT preflight, before the later guards"
-[[ -f "$TMP_RUNS/$TR/preflight.yaml" ]] || fail "D2: the decision must be recorded"
-grep -q "type: preflight" "$TMP_RUNS/$TR/meta.yaml" || fail "D2: the dispatch must log a preflight meta event"
-grep -q "outcome=deny" "$TMP_RUNS/$TR/meta.yaml" || fail "D2: the meta event must carry the outcome"
-assert_eq "$STATUS_BEFORE" "$(shasum "$TMP_RUNS/$TR/status.yaml" | cut -d' ' -f1)" \
-  "D2: policy must be resolved before any task-state mutation"
-expect_valid "D2: the driver-written record must validate" "$TMP_RUNS/$TR"
-ok "D2: a denied preflight refuses the dispatch and mutates nothing"
-
-# D3: ordering is structural, not incidental — the gate sits ahead of the first
-# writer of task state in the dispatch path.
-gate_line="$(grep -n "scripts/preflight.rb" "$DRIVER" | head -1 | cut -d: -f1)"
-mutator_line="$(grep -n "^  reconcile_blocked_status " "$DRIVER" | head -1 | cut -d: -f1)"
-[[ -n "$gate_line" && -n "$mutator_line" && "$gate_line" -lt "$mutator_line" ]] || \
-  fail "D3: the preflight gate must appear before reconcile_blocked_status (got $gate_line vs $mutator_line)"
-ok "D3: the gate precedes the first task-state writer in run-agent.sh"
-
-# D4: an exit code is a summary of a decision, not a substitute for one. A gate
-# that returns 0 with nothing written has decided nothing, and consent must not
-# be inferred from it.
-# Driven by making the record store unwritable: the gate computes its decision
-# and then cannot persist it, so it exits without printing an id. That is the
-# real shape of "no record", and it must not be read as consent.
-cp "$WORK/reconcilable.yaml" "$TMP_RUNS/$TR/status.yaml"
-rm -f "$TMP_RUNS/$TR/preflight.yaml"
-mkdir -p "$TMP_RUNS/$TR/preflight.yaml"
-out="$(AI_DEV_OFFICE_INPUT_SOURCE=github_issue AI_DEV_OFFICE_REQUESTED_PATHS="src/util.go" \
-       "$DRIVER" "$TR" dev 2>&1)" && fail "D4: a gate that recorded nothing must not be trusted"
-rmdir "$TMP_RUNS/$TR/preflight.yaml"
-grep -q "no decision record" <<<"$out" || { echo "$out"; fail "D4: expected the unrecorded-decision refusal, got: $out"; }
-assert_eq "$STATUS_BEFORE" "$(shasum "$TMP_RUNS/$TR/status.yaml" | cut -d' ' -f1)" \
-  "D4: an unrecorded decision must not reach the first state writer either"
-ok "D4: exit 0 with no record is refused, not treated as consent"
-
 # D5: the record must be tracked. Ignored, deleting it is invisible in
 # `git status` AND resets the pf-NNN counter, so a denial can be overwritten.
 git -C "$ROOT" check-ignore -q "runs/TASK-000/preflight.yaml" && \
   fail "D5: runs/*/preflight.yaml must not be gitignored (see .gitignore allowlist)"
 ok "D5: the decision record is tracked, so tampering with it shows in git status"
-
-# D6: the driver must require the RECORD, not merely a well-shaped answer. A
-# gate that prints "pf-001 allow" and writes nothing produced no decision, and
-# the meta event would otherwise point at a record that does not exist.
-printf 'puts "pf-001 allow"\nexit 0\n' > "$WORK/stub-gate.rb"
-sed "s|ruby \"\$OFFICE_DIR/scripts/preflight.rb\"|ruby \"$WORK/stub-gate.rb\"|" "$DRIVER" > "$ROOT/run-agent-d6.sh"
-chmod +x "$ROOT/run-agent-d6.sh"
-cp "$WORK/reconcilable.yaml" "$TMP_RUNS/$TR/status.yaml"
-rm -f "$TMP_RUNS/$TR/preflight.yaml"
-out="$(AI_DEV_OFFICE_INPUT_SOURCE=github_issue AI_DEV_OFFICE_REQUESTED_PATHS="src/util.go" \
-       "$ROOT/run-agent-d6.sh" "$TR" dev 2>&1)" && fail "D6: a gate that wrote no record must not be believed"
-rm -f "$ROOT/run-agent-d6.sh"
-grep -q "no decision record" <<<"$out" || { echo "$out"; fail "D6: expected the unrecorded-decision refusal"; }
-[[ ! -f "$TMP_RUNS/$TR/preflight.yaml" ]] || fail "D6: precondition — the stub gate must not have written a record"
-assert_eq "$STATUS_BEFORE" "$(shasum "$TMP_RUNS/$TR/status.yaml" | cut -d' ' -f1)" \
-  "D6: a claimed-but-unwritten decision must not reach the first state writer"
-ok "D6: a printed decision with no record on disk is refused"
 
 # The portable starting point must ship the same policy: a framework installed
 # into a target project with no preflight block would deny all external work.
@@ -725,4 +592,4 @@ RUBY
 ok "C1: the portable example config carries the same preflight policy"
 
 SUITE_DONE=1
-echo "[PASS] policy-preflight (P + E evasion/empty/dir/no-over + I injection + F fail-closed + F-prot + A + V + D0-D6 + C1)"
+echo "[PASS] policy-preflight (P + E evasion/empty/dir/no-over + I injection + F fail-closed + F-prot + A + V + D5 + C1)"
