@@ -14,7 +14,8 @@ Set `PAYMENT_RECEIVER_NAME_REVIEW=true` on `slip-api-production`. No code change
 ## Already in production (checked 2026-12-18)
 
 - slip-api: TASK-VS-122 (PR 230), TASK-VS-129 (PR 232).
-- slip-admin `production-sha-0d74838`: TASK-VS-124 (PR 99), TASK-VS-130 (PR 101), TASK-VS-131.
+- slip-admin `production-sha-0d74838`: TASK-VS-124 (PR 99) only.
+  - Correction, 2026-12-18: this line first also listed TASK-VS-130 (PR 101) and TASK-VS-131 (PR 103). That was wrong; neither is in `0d74838`. They reached production after the switch, through PR 105: `slip-admin-production:136`, image `production-sha-fcee79e`, rollout started 15:36 Bangkok, rollback `:135`. From 12:22 until then, production had no admin form for the receiver names. The review screen (PR 99) was there the whole time.
 - slip-front-end `production-sha-ace01ba`: TASK-VS-125 (PR 66), TASK-VS-128 (PR 70), TASK-VS-132 (PR 76).
 
 ## Expected effect (production data, read-only, 2026-12-18)
