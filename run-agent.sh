@@ -1455,6 +1455,13 @@ archive_reviewer_output_for_attempt() {
   log_meta_event "$TASK_ID" "$META_FILE" "reviewer_output_archived" "$AGENT" "task=$TASK_LABEL previous=runs/$TASK_ID/reviewer-output.yaml archive=runs/$TASK_ID/$(basename "$archive") attempt=$attempt"
 }
 
+# Identity of this role's output file. Taken before each runner attempt and again
+# after the runner returns: the same value means the runner never wrote the file.
+# Nanosecond mtime, so a write in the same second as the dispatch still counts.
+role_output_state() {
+  ruby -e 'begin; s = File.stat(ARGV[0]); puts [s.ino, s.size, s.mtime.strftime("%s.%N")].join(":"); rescue Errno::ENOENT; puts "missing"; end' "$OUTPUT_FILE"
+}
+
 # codex exec defaults to a read-only sandbox, so a role could read the service
 # repos but never edit them. runner_sandbox opens workspace-write over the
 # office and every sibling git repo except runner_sandbox.read_only_repos.
@@ -1547,6 +1554,7 @@ run_runner_with_fallback() {
   while true; do
     REVIEWER_OUTPUT_ATTEMPT=$(( ${REVIEWER_OUTPUT_ATTEMPT:-0} + 1 ))
     archive_reviewer_output_for_attempt
+    OUTPUT_STATE_BEFORE="$(role_output_state)"
     output_log="$(mktemp)"
     # $RUNNER is only assigned on success, so the failure path would otherwise
     # attribute a fallback runner's exit code to the runner we started with.
@@ -2868,12 +2876,22 @@ if [[ "$RUNNER_STATUS" -ne 0 ]]; then
   exit "$RUNNER_STATUS"
 fi
 # $RUNNER now names the runner that actually succeeded (fallback may have switched it).
-record_run_update finish "outcome.status=completed" "outcome.exit_code=0" "outcome.termination=completed" "client=$RUNNER"
 # Every history row written from here on is about this runner's output, so it
 # names the runner as its operator, whoever started the dispatch.
 export AI_DEV_OFFICE_HISTORY_OPERATOR="$RUNNER"
 
-log_meta_event "$TASK_ID" "$META_FILE" "runner_complete" "$AGENT" "task=$TASK_LABEL epic=${TASK_EPIC:-none} runner=$RUNNER exit_code=0 output_expected=runs/$TASK_ID/$(basename "$OUTPUT_FILE")"
+# Exit 0 is not proof of work: a headless CLI whose write is refused still exits 0.
+# Only the interactive `cursor` runner may leave the output for later.
+OUTPUT_WRITTEN="true"
+OUTPUT_STATE="$(role_output_state)"
+if [[ "$INTERACTIVE_RUNNER" != "true" && ( "$OUTPUT_STATE" == "missing" || "$OUTPUT_STATE" == "$OUTPUT_STATE_BEFORE" ) ]]; then
+  OUTPUT_WRITTEN="false"
+  record_run_update finish "outcome.status=failed" "outcome.exit_code=0" "outcome.termination=completed" "client=$RUNNER"
+  log_meta_event "$TASK_ID" "$META_FILE" "runner_failed" "$AGENT" "task=$TASK_LABEL epic=${TASK_EPIC:-none} runner=$RUNNER exit_code=0 classification=no-output phase=${CURRENT_PHASE:-unknown} iteration=${CURRENT_ITERATION:-unknown} output_expected=runs/$TASK_ID/$(basename "$OUTPUT_FILE")"
+else
+  record_run_update finish "outcome.status=completed" "outcome.exit_code=0" "outcome.termination=completed" "client=$RUNNER"
+  log_meta_event "$TASK_ID" "$META_FILE" "runner_complete" "$AGENT" "task=$TASK_LABEL epic=${TASK_EPIC:-none} runner=$RUNNER exit_code=0 output_expected=runs/$TASK_ID/$(basename "$OUTPUT_FILE")"
+fi
 
 # --- task input integrity: verify (issue #22) ---------------------------------
 # After the runner returns, before ANY of its output is trusted (the block
@@ -2894,6 +2912,16 @@ if [[ "$TASK_INPUT_INTEGRITY_STATUS" -ne 0 ]]; then
   exit "$TASK_INPUT_INTEGRITY_STATUS"
 fi
 # -------------------------------------------------------------------------------
+
+# After the integrity check, so a run that tampered and wrote nothing is still recorded as tampering.
+if [[ "$OUTPUT_WRITTEN" != "true" ]]; then
+  echo ""
+  echo "=== $AGENT wrote no output for $TASK_LABEL ==="
+  echo "Runner '$RUNNER' exited 0 but did not write $OUTPUT_FILE in this run."
+  echo "Refusing to route a handoff; a file already at that path is from an earlier run. Check the runner output above, then re-run."
+  ownership_release "$AGENT wrote no output"
+  exit 1
+fi
 
 echo ""
 echo "=== $AGENT completed for $TASK_LABEL ==="

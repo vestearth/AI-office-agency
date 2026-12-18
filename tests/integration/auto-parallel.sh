@@ -10,6 +10,7 @@ VALID_TASK="TASK-${SUFFIX}1"
 CONFLICT_TASK="TASK-${SUFFIX}2"
 SHARED_TASK="TASK-${SUFFIX}3"
 SEQUENTIAL_TASK="TASK-${SUFFIX}4"
+SILENT_TASK="TASK-${SUFFIX}5"
 MISSING_TASK="TASK-${SUFFIX}9"
 FAKE_BIN="$(mktemp -d)"
 FAKE_WORKSPACE="$(mktemp -d)"
@@ -20,6 +21,7 @@ cleanup() {
     "$RUNS_DIR/$CONFLICT_TASK" \
     "$RUNS_DIR/$SHARED_TASK" \
     "$RUNS_DIR/$SEQUENTIAL_TASK" \
+    "$RUNS_DIR/$SILENT_TASK" \
     "$RUNS_DIR/$MISSING_TASK" \
     "$FAKE_BIN" \
     "$FAKE_WORKSPACE"
@@ -140,6 +142,7 @@ if prompt.include?("# PMAgent")
   })
 elsif prompt.include?("# Dev-2 Agent")
   record_evidence(task_id)
+  exit 0 if ENV["FAKE_SILENT_DEV_2"] == "true"
   write_yaml(File.join(task_dir, "dev-2-output.yaml"), {
     "summary" => "Dev-2 lane completed",
     "artifacts" => [{"path" => "docs/api.md", "action" => "modified"}],
@@ -212,6 +215,7 @@ create_task "$VALID_TASK"
 create_task "$CONFLICT_TASK"
 create_task "$SHARED_TASK"
 create_task "$SEQUENTIAL_TASK"
+create_task "$SILENT_TASK"
 
 export PATH="$FAKE_BIN:$PATH"
 export GUARD_WORKSPACE_ROOT="$FAKE_WORKSPACE"
@@ -250,6 +254,16 @@ if grep -Fq "Running parallel dev agents" /tmp/office-auto-parallel-sequential.l
   cat /tmp/office-auto-parallel-sequential.log
   exit 1
 fi
+
+echo "== Scenario 5: a lane that exits 0 without an output fails the auto run =="
+if FAKE_SILENT_DEV_2=true "$RUN_AGENT" "$SILENT_TASK" auto codex >/tmp/office-auto-parallel-silent.log 2>&1; then
+  echo "[FAIL] a silent dev-2 lane should fail the auto run"
+  cat /tmp/office-auto-parallel-silent.log
+  exit 1
+fi
+assert_contains /tmp/office-auto-parallel-silent.log "Parallel agent dev completed successfully" "the lane that wrote its output should still succeed"
+assert_contains /tmp/office-auto-parallel-silent.log "Parallel agent dev-2 failed with exit" "the silent lane should be reported as failed"
+assert_contains "$RUNS_DIR/$SILENT_TASK/status.yaml" "phase: assigned_parallel" "a silent lane should not route the task to the reviewer"
 
 SUITE_DONE=1
 echo "[PASS] auto parallel integration scenarios passed"

@@ -45,12 +45,13 @@ puts key.split(".").reduce(data) { |m, p| m.is_a?(Hash) ? m[p] : nil }.to_s
 RUBY
 }
 
-# Fake codex: succeeds and counts invocations (so we can prove a terminal
-# decision stops BEFORE dispatch).
+# Fake codex: succeeds, writes the prepared dev output when one is given, and
+# counts invocations (so we can prove a terminal decision stops BEFORE dispatch).
 cat > "$BIN/codex" <<'SH'
 #!/usr/bin/env bash
 c="$DRIVER_E2E_CALL/codex.count"; n=0; [[ -f "$c" ]] && n="$(cat "$c")"
 echo $((n + 1)) > "$c"
+[[ -z "${STUB_OUTPUT_DST:-}" ]] || cp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"
 exit 0
 SH
 chmod +x "$BIN/codex"
@@ -81,8 +82,8 @@ blockers: []
 YAML
 }
 
-write_valid_dev_output() {  # <task_id>
-  cat > "$RUNS_DIR/$1/dev-output.yaml" <<'YAML'
+write_valid_dev_output() {  # <path>
+  cat > "$1" <<'YAML'
 summary: "implemented the thing"
 artifacts:
   - path: "foo.go"
@@ -92,8 +93,8 @@ blockers: []
 YAML
 }
 
-write_invalid_dev_output() {  # <task_id> — next_action.agent off-contract
-  cat > "$RUNS_DIR/$1/dev-output.yaml" <<'YAML'
+write_invalid_dev_output() {  # <path> — next_action.agent off-contract
+  cat > "$1" <<'YAML'
 summary: "implemented the thing"
 artifacts:
   - path: "foo.go"
@@ -106,8 +107,8 @@ YAML
 # ── Scenario 1: valid output → enforce passes → sync to in_review ───────────────
 echo "== Scenario 1: valid output dispatches and syncs =="
 write_assigned_dev "$T_VALID"
-write_valid_dev_output "$T_VALID"
-DRIVER_E2E_CALL="$CALL" PATH="$BIN:$PATH" "$RUN_AGENT" "$T_VALID" dev codex >/tmp/driver-e2e-1.log 2>&1
+write_valid_dev_output "$CALL/valid.yaml"
+STUB_OUTPUT_SRC="$CALL/valid.yaml" STUB_OUTPUT_DST="$RUNS_DIR/$T_VALID/dev-output.yaml" DRIVER_E2E_CALL="$CALL" PATH="$BIN:$PATH" "$RUN_AGENT" "$T_VALID" dev codex >/tmp/driver-e2e-1.log 2>&1
 assert_eq "in_review" "$(yaml_value "$RUNS_DIR/$T_VALID/status.yaml" phase)" "valid output should sync to in_review"
 [[ "$(codex_calls)" -ge 1 ]] || { echo "[FAIL] codex should have been dispatched"; exit 1; }
 
@@ -115,8 +116,8 @@ assert_eq "in_review" "$(yaml_value "$RUNS_DIR/$T_VALID/status.yaml" phase)" "va
 echo "== Scenario 2: invalid output routes to validation_failed =="
 rm -f "$CALL/codex.count"
 write_assigned_dev "$T_INVALID"
-write_invalid_dev_output "$T_INVALID"
-DRIVER_E2E_CALL="$CALL" PATH="$BIN:$PATH" "$RUN_AGENT" "$T_INVALID" dev codex >/tmp/driver-e2e-2.log 2>&1 || true
+write_invalid_dev_output "$CALL/invalid.yaml"
+STUB_OUTPUT_SRC="$CALL/invalid.yaml" STUB_OUTPUT_DST="$RUNS_DIR/$T_INVALID/dev-output.yaml" DRIVER_E2E_CALL="$CALL" PATH="$BIN:$PATH" "$RUN_AGENT" "$T_INVALID" dev codex >/tmp/driver-e2e-2.log 2>&1 || true
 assert_eq "validation_failed" "$(yaml_value "$RUNS_DIR/$T_INVALID/status.yaml" phase)" "invalid output should set validation_failed"
 [[ "$(codex_calls)" -ge 1 ]] || { echo "[FAIL] codex should have run before enforce caught the bad output"; exit 1; }
 

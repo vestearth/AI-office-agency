@@ -48,7 +48,10 @@ for d in agents scripts schemas workflows templates profiles; do cp -R "$ROOT_DI
 
 # Stub runner, and a `ruby` shim that records whether the driver passed
 # --disable-gems (parent command line names run-agent.sh) before running Ruby.
-printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN/codex"
+cat > "$BIN/codex" <<SH
+#!/usr/bin/env bash
+printf 'summary: ok\nartifacts: []\nnext_action:\n  agent: reviewer\n  reason: ready\nblockers: []\n' > "$RUNS/TASK-NG-001/dev-output.yaml"
+SH
 REAL_RUBY="$(command -v ruby)"
 cat > "$BIN/ruby" <<SHIM
 #!/usr/bin/env bash

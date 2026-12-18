@@ -258,8 +258,9 @@ if ruby "$VALIDATOR" "$RUNNING_FILE" >/dev/null 2>&1; then fail "R9: validator a
 rm "$RUNNING_FILE"
 ok "R9: termination enum, unknown fallback, legacy compatibility, rejected writes and repeat finish"
 
-# R10: the real standalone driver's success reports completion of the runner,
-# even when no role output was written and task acceptance has not happened.
+# R10: termination reports how the runner process ended, not whether the role did
+# its work: a runner that exits 0 without writing its output terminated normally,
+# and the dispatch is still refused.
 SUCCESS_RUNS="$WORK/success-runs"
 SUCCESS_TASK="TASK-RIDS-001"
 mkdir -p "$SUCCESS_RUNS/$SUCCESS_TASK"
@@ -268,14 +269,15 @@ cat > "$STUBS/codex" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-PATH="$STUBS:$PATH" AI_OFFICE_RUNS_DIR="$SUCCESS_RUNS" "$DRIVER" "$SUCCESS_TASK" dev codex >"$WORK/success.log" 2>&1 || { cat "$WORK/success.log"; fail "R10: successful driver dispatch failed"; }
+PATH="$STUBS:$PATH" AI_OFFICE_RUNS_DIR="$SUCCESS_RUNS" "$DRIVER" "$SUCCESS_TASK" dev codex >"$WORK/success.log" 2>&1 && { cat "$WORK/success.log"; fail "R10: a dispatch whose runner wrote no output must fail"; }
+grep -Fq "dev wrote no output for $SUCCESS_TASK" "$WORK/success.log" || { cat "$WORK/success.log"; fail "R10: the dispatch must fail because the output is missing, not for another reason"; }
 SUCCESS_RECORD="$(find "$SUCCESS_RUNS/$SUCCESS_TASK/run-records" -name '*.yaml' | head -1)"
 [[ -n "$SUCCESS_RECORD" ]] || fail "R10: success did not produce a run record"
 [[ "$(field "$SUCCESS_RECORD" outcome.termination)" == '"completed"' ]] || fail "R10: success did not report completed termination"
 [[ "$(field "$SUCCESS_RECORD" outcome.validation)" == nil ]] || fail "R10: missing output is not validated"
 [[ "$(field "$SUCCESS_RUNS/$SUCCESS_TASK/status.yaml" phase)" == '"assigned"' ]] || fail "R10: runner completion must not close the task"
 ruby "$VALIDATOR" "$SUCCESS_RECORD" >/dev/null || fail "R10: success run record must validate"
-ok "R10: standalone success records completed termination independently of task acceptance"
+ok "R10: a runner that wrote nothing records completed termination, and its dispatch is refused"
 
 SUITE_DONE=1
 echo "[PASS] run-identity (R1-R10)"

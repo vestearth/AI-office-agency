@@ -173,7 +173,7 @@ next_action:
   reason: "test"
 blockers: []
 YAML
-  printf 'summary: "handoff"\nartifacts:\n  - path: "foo"\n    action: modified\nnext_action:\n  agent: reviewer\n  reason: "ready for review"\nblockers: []\n' > "$dir/dev-output.yaml"
+  printf 'summary: "handoff"\nartifacts:\n  - path: "foo"\n    action: modified\nnext_action:\n  agent: reviewer\n  reason: "ready for review"\nblockers: []\n' > "$RUNS/handoff.yaml"  # the stub runner writes it as dev-output.yaml
   echo "$dir"
 }
 # sync_row_operator <status.yaml> — the operator on the dispatch's assigned -> in_review row.
@@ -182,16 +182,16 @@ sync_row_operator() {
     row = Array(d["history"]).reverse.find { |h| h["phase"] == "assigned -> in_review" } or abort "no sync row"
     puts(row["operator"] || "-")' "$1"
 }
-printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKE_BIN/codex"; chmod +x "$FAKE_BIN/codex"
+printf '#!/usr/bin/env bash\ncp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"\n' > "$FAKE_BIN/codex"; chmod +x "$FAKE_BIN/codex"
 D="$(ready_task TASK-3301)"
-bare env CLAUDECODE=1 PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3301 dev codex >"$RUNS/d1.log" 2>&1 \
+bare env CLAUDECODE=1 STUB_OUTPUT_SRC="$RUNS/handoff.yaml" STUB_OUTPUT_DST="$D/dev-output.yaml" PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3301 dev codex >"$RUNS/d1.log" 2>&1 \
   || fail "D1 dispatch failed: $(tail -20 "$RUNS/d1.log")"
 assert_eq "$(sync_row_operator "$D/status.yaml")" "codex" "D1 the Codex runner, though Claude Code ran the dispatch"
 
 printf '#!/usr/bin/env bash\necho "insufficient_quota: Codex quota exhausted" >&2\nexit 42\n' > "$FAKE_BIN/codex"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKE_BIN/cursor"; chmod +x "$FAKE_BIN/cursor"
+printf '#!/usr/bin/env bash\ncp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"\n' > "$FAKE_BIN/cursor"; chmod +x "$FAKE_BIN/cursor"
 D="$(ready_task TASK-3302)"
-bare env CLAUDECODE=1 PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3302 dev codex >"$RUNS/d2.log" 2>&1 \
+bare env CLAUDECODE=1 STUB_OUTPUT_SRC="$RUNS/handoff.yaml" STUB_OUTPUT_DST="$D/dev-output.yaml" PATH="$FAKE_BIN:$PATH" bash "$RUN_AGENT" TASK-3302 dev codex >"$RUNS/d2.log" 2>&1 \
   || fail "D2 dispatch failed: $(tail -20 "$RUNS/d2.log")"
 grep -q 'switching to .cursor-agent.' "$RUNS/d2.log" || fail "D2 expected a fallback to cursor-agent: $(tail -20 "$RUNS/d2.log")"
 assert_eq "$(sync_row_operator "$D/status.yaml")" "cursor" "D2 the fallback runner cursor-agent, recorded as cursor"

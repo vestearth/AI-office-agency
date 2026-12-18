@@ -422,7 +422,8 @@ P_DIR="$RUNS_DIR/$P_TASK"
 trap 'finish "$WORK" "$E2E_DIR" "$P_DIR"' EXIT
 mkdir -p "$P_DIR"
 sed "s/$E2E_TASK/$P_TASK/" "$E2E_DIR/status.yaml" > "$P_DIR/status.yaml"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN_DIR/codex"
+mkoutput "$WORK/lane-output.yaml"
+printf '#!/usr/bin/env bash\ncp "%s" "%s"\n' "$WORK/lane-output.yaml" "$P_DIR/dev-output.yaml" > "$BIN_DIR/codex"
 PATH="$BIN_DIR:$PATH" AI_DEV_OFFICE_PARALLEL_AUTO=true AI_DEV_OFFICE_PARALLEL_AUTO_SKIP_STATUS=true \
   "$ROOT/run-agent.sh" "$P_TASK" dev >"$WORK/e2e-2.log" 2>&1 || fail "O11: a parallel lane must run: $(tail -5 "$WORK/e2e-2.log")"
 [[ ! -f "$P_DIR/ownership.yaml" ]] || fail "O11: a parallel-auto lane must not take the task lease"
@@ -560,7 +561,6 @@ ok "O16: the dependency unblocker is fenced on the orchestrator lane"
 # free pass past a live owner.
 T17="$(mktask TASK-OWN-017)"
 AI_DEV_OFFICE_RUN_ID=run-owner17 ruby "$OWN" acquire "$T17" TASK-OWN-017 agent=dev >/dev/null
-printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN_DIR/codex"
 attempt() {  # <env assignments...> -> rc of an ordinary dispatch against the live owner
   local rc=0
   env "$@" PATH="$BIN_DIR:$PATH" "$ROOT/run-agent.sh" "$(basename "$T17")" dev >/dev/null 2>&1 || rc=$?
@@ -570,6 +570,7 @@ attempt() {  # <env assignments...> -> rc of an ordinary dispatch against the li
 # mirror this one task in there for the driver-level checks.
 D17="$RUNS_DIR/TASK-OWNQ$$"
 mkdir -p "$D17"; trap 'finish "$WORK" "$E2E_DIR" "$P_DIR" "$D17"' EXIT
+printf '#!/usr/bin/env bash\ncp "%s" "%s"\n' "$WORK/lane-output.yaml" "$D17/dev-output.yaml" > "$BIN_DIR/codex"
 sed "s/TASK-OWN-017/$(basename "$D17")/" "$T17/status.yaml" > "$D17/status.yaml"
 cp "$T17/ownership.yaml" "$D17/ownership.yaml"
 ruby -ryaml -e 'd=YAML.safe_load(File.read(ARGV[0])); d["task_id"]=ARGV[1]; File.write(ARGV[0], YAML.dump(d))' \
@@ -782,16 +783,8 @@ Y
 T24="$RUNS_DIR/TASK-OWND$$"
 mkdir -p "$T24"; trap 'finish "$WORK" "$E2E_DIR" "$P_DIR" "$D17" "$T18" "$T19" "$T23" "$T24"' EXIT
 sed "s/$(basename "$T23")/$(basename "$T24")/" "$T23/status.yaml" > "$T24/status.yaml"
+cp "$T24/status.yaml" "$WORK/t24-status.yaml"
 AI_DEV_OFFICE_RUN_ID=foreign24 ruby "$OWN" acquire "$T24" "$(basename "$T24")" agent=dev >/dev/null
-printf '#!/usr/bin/env bash\nexit 0\n' > "$BIN_DIR/codex"
-rc=0; out="$(PATH="$BIN_DIR:$PATH" AI_DEV_OFFICE_CONFIG_DIR="$DIS_OFFICE" \
-  "$ROOT/run-agent.sh" "$(basename "$T24")" dev 2>&1)" || rc=$?
-[[ "$rc" -eq 0 ]] || fail "O24: with ownership disabled a dispatch must not be blocked by a live lease, got $rc"
-grep -q "ownership disabled by config" <<<"$out" || fail "O24: the driver must say the lease was skipped"
-# The end-to-end half: a REAL dispatch that actually writes status must get
-# through the fence too. This is what pins the config -> env bridge; setting
-# AI_DEV_OFFICE_OWNERSHIP by hand below would pass even if the driver never
-# translated the flag.
 cat > "$BIN_DIR/codex" <<SH
 #!/usr/bin/env bash
 cat > "$T24/dev-output.yaml" <<'Y'
@@ -807,6 +800,16 @@ Y
 exit 0
 SH
 chmod +x "$BIN_DIR/codex"
+rc=0; out="$(PATH="$BIN_DIR:$PATH" AI_DEV_OFFICE_CONFIG_DIR="$DIS_OFFICE" \
+  "$ROOT/run-agent.sh" "$(basename "$T24")" dev 2>&1)" || rc=$?
+[[ "$rc" -eq 0 ]] || fail "O24: with ownership disabled a dispatch must not be blocked by a live lease, got $rc"
+grep -q "ownership disabled by config" <<<"$out" || fail "O24: the driver must say the lease was skipped"
+# The end-to-end half: a REAL dispatch that actually writes status must get
+# through the fence too. This is what pins the config -> env bridge; setting
+# AI_DEV_OFFICE_OWNERSHIP by hand below would pass even if the driver never
+# translated the flag. Starts from the original status again, so the write it
+# checks is its own and not the first dispatch's.
+cp "$WORK/t24-status.yaml" "$T24/status.yaml"
 rc=0; out="$(PATH="$BIN_DIR:$PATH" AI_DEV_OFFICE_CONFIG_DIR="$DIS_OFFICE" \
   "$ROOT/run-agent.sh" "$(basename "$T24")" dev 2>&1)" || rc=$?
 grep -q "Status sync aborted" <<<"$out" \

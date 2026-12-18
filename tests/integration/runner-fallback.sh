@@ -10,11 +10,14 @@ FALLBACK_TASK="TASK-${SUFFIX}1"
 CURSOR_TASK="TASK-${SUFFIX}2"
 NONTRIGGER_TASK="TASK-${SUFFIX}3"
 AUTO_FAIL_TASK="TASK-${SUFFIX}4"
+MISSING_TASK="TASK-${SUFFIX}5"
+STALE_TASK="TASK-${SUFFIX}6"
+REWRITE_TASK="TASK-${SUFFIX}7"
 TEST_BIN_DIR="$(mktemp -d)"
 CALL_DIR="$(mktemp -d)"
 
 cleanup() {
-  rm -rf "$RUNS_DIR/$FALLBACK_TASK" "$RUNS_DIR/$CURSOR_TASK" "$RUNS_DIR/$NONTRIGGER_TASK" "$RUNS_DIR/$AUTO_FAIL_TASK" "$TEST_BIN_DIR" "$CALL_DIR"
+  rm -rf "$RUNS_DIR/$FALLBACK_TASK" "$RUNS_DIR/$CURSOR_TASK" "$RUNS_DIR/$NONTRIGGER_TASK" "$RUNS_DIR/$AUTO_FAIL_TASK" "$RUNS_DIR/$MISSING_TASK" "$RUNS_DIR/$STALE_TASK" "$RUNS_DIR/$REWRITE_TASK" "$TEST_BIN_DIR" "$CALL_DIR"
 }
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
 # success. bash 3.2 can enter this trap with $?=0 after a set -u abort, so
@@ -146,13 +149,15 @@ if [[ "${RUNNER_FALLBACK_CURSOR_FAIL:-false}" == "true" ]]; then
   echo "rate limit: Cursor Agent quota exhausted" >&2
   exit 43
 fi
+[[ -z "${STUB_OUTPUT_DST:-}" ]] || cp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"
 exit 0
 SH
 chmod +x "$TEST_BIN_DIR/cursor"
 
 echo "== Scenario 1: Codex quota switches to Cursor Agent =="
 write_ready_task "$FALLBACK_TASK"
-RUNNER_FALLBACK_CALL_DIR="$CALL_DIR" PATH="$TEST_BIN_DIR:$PATH" "$RUN_AGENT" "$FALLBACK_TASK" dev codex >/tmp/runner-fallback.log 2>&1
+mv "$RUNS_DIR/$FALLBACK_TASK/dev-output.yaml" "$CALL_DIR/handoff.yaml"  # the stub runner writes it
+STUB_OUTPUT_SRC="$CALL_DIR/handoff.yaml" STUB_OUTPUT_DST="$RUNS_DIR/$FALLBACK_TASK/dev-output.yaml" RUNNER_FALLBACK_CALL_DIR="$CALL_DIR" PATH="$TEST_BIN_DIR:$PATH" "$RUN_AGENT" "$FALLBACK_TASK" dev codex >/tmp/runner-fallback.log 2>&1
 
 assert_eq "3" "$(cat "$CALL_DIR/codex.count")" "codex should run initial attempt plus two retries"
 assert_contains "$CALL_DIR/cursor.args" "agent -p" "cursor-agent fallback should invoke cursor agent"
@@ -236,6 +241,65 @@ if [[ "$auto_status" -eq 0 ]]; then
 fi
 
 rm -rf "$AUTO_FAIL_BIN_DIR"
+
+# A headless CLI whose write is refused prints the refusal and still exits 0.
+REFUSED_BIN_DIR="$CALL_DIR/refused-bin"
+mkdir -p "$REFUSED_BIN_DIR"
+cat > "$REFUSED_BIN_DIR/codex" <<'SH'
+#!/usr/bin/env bash
+echo "permission required: Write was not run, as a headless run cannot ask for approval"
+exit 0
+SH
+chmod +x "$REFUSED_BIN_DIR/codex"
+cp "$REFUSED_BIN_DIR/codex" "$REFUSED_BIN_DIR/cursor"
+
+# dispatch_refused <task_id> <runner> — the dispatch must fail, leave
+# status.yaml alone, and record a failed run instead of a finished role.
+dispatch_refused() {
+  local task_id="$1" runner="$2" rc=0
+  local dir="$RUNS_DIR/$task_id" log="$CALL_DIR/refused.log"
+  cp "$dir/status.yaml" "$CALL_DIR/status.before"
+  PATH="$REFUSED_BIN_DIR:$PATH" "$RUN_AGENT" "$task_id" dev "$runner" >"$log" 2>&1 || rc=$?
+  assert_contains "$log" "permission required" "$runner: the refusal should stay visible"
+  [[ "$rc" -ne 0 ]] || { echo "[FAIL] $runner exited 0 without writing dev-output.yaml; the dispatch should fail, got 0"; exit 1; }
+  cmp -s "$CALL_DIR/status.before" "$dir/status.yaml" || { echo "[FAIL] $runner: status.yaml should not change without a fresh output"; exit 1; }
+  if grep -Fq "dev completed for" "$log"; then echo "[FAIL] $runner: the role should not be reported as completed"; exit 1; fi
+  ruby - "$dir" <<'RUBY'
+require "yaml"
+require "date"
+load = ->(path) { YAML.safe_load(File.read(path), permitted_classes: [Date, Time], aliases: true) }
+dir = ARGV.fetch(0)
+record = load.call(Dir[File.join(dir, "run-records", "*.yaml")].max_by { |path| File.mtime(path) })
+abort "[FAIL] the run record should be failed, got #{record['outcome']}" unless record["outcome"]["status"] == "failed"
+events = load.call(File.join(dir, "meta.yaml")).fetch("events").select { |e| e["run_id"] == record["run_id"] }
+abort "[FAIL] runner_complete logged for a role without output" if events.any? { |e| e["type"] == "runner_complete" }
+failed = events.find { |e| e["type"] == "runner_failed" } or abort "[FAIL] missing runner_failed event"
+abort "[FAIL] wrong classification: #{failed['details']}" unless failed["details"].include?("classification=no-output")
+RUBY
+}
+
+echo "== Scenario 5: A runner that exits 0 without an output file fails the dispatch =="
+for runner in cursor-agent codex; do
+  rm -rf "$RUNS_DIR/$MISSING_TASK"
+  write_ready_task "$MISSING_TASK"
+  rm "$RUNS_DIR/$MISSING_TASK/dev-output.yaml"
+  dispatch_refused "$MISSING_TASK" "$runner"
+done
+
+echo "== Scenario 6: An output file from an earlier round is not synced as this run's =="
+for runner in cursor-agent codex; do
+  rm -rf "$RUNS_DIR/$STALE_TASK"
+  write_ready_task "$STALE_TASK"
+  cp "$RUNS_DIR/$STALE_TASK/dev-output.yaml" "$CALL_DIR/stale-output.yaml"
+  dispatch_refused "$STALE_TASK" "$runner"
+  cmp -s "$CALL_DIR/stale-output.yaml" "$RUNS_DIR/$STALE_TASK/dev-output.yaml" || { echo "[FAIL] $runner: the earlier output should be left in place"; exit 1; }
+done
+
+echo "== Scenario 7: Rewriting the same content in this run is a fresh output =="
+write_ready_task "$REWRITE_TASK"
+cmp -s "$CALL_DIR/handoff.yaml" "$RUNS_DIR/$REWRITE_TASK/dev-output.yaml" || { echo "[FAIL] scenario 7 needs an identical earlier output"; exit 1; }
+STUB_OUTPUT_SRC="$CALL_DIR/handoff.yaml" STUB_OUTPUT_DST="$RUNS_DIR/$REWRITE_TASK/dev-output.yaml" RUNNER_FALLBACK_CALL_DIR="$CALL_DIR" PATH="$TEST_BIN_DIR:$PATH" "$RUN_AGENT" "$REWRITE_TASK" dev cursor-agent >"$CALL_DIR/rewrite.log" 2>&1
+assert_eq "in_review" "$(yaml_value "$RUNS_DIR/$REWRITE_TASK/status.yaml" "phase")" "a rewritten output should sync status"
 
 SUITE_DONE=1
 echo "[PASS] runner fallback integration scenarios passed"

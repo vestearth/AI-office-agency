@@ -51,7 +51,7 @@ RUBY
 TEST_BIN_DIR="$(mktemp -d)"
 cat > "$TEST_BIN_DIR/codex" <<'SH'
 #!/usr/bin/env bash
-exit 0
+cp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"
 SH
 chmod +x "$TEST_BIN_DIR/codex"
 
@@ -173,7 +173,7 @@ next_action:
   reason: "test"
 blockers: []
 YAML
-cat > "$RUNS_DIR/$HANDOFF_TASK/dev-output.yaml" <<'YAML'
+cat > "$TEST_BIN_DIR/handoff.yaml" <<'YAML'
 summary: "handoff"
 artifacts:
   - path: "foo"
@@ -183,7 +183,8 @@ next_action:
   reason: "ready for review"
 blockers: []
 YAML
-PATH="$TEST_BIN_DIR:$PATH" "$RUN_AGENT" "$HANDOFF_TASK" dev codex >/tmp/dep-handoff.log 2>&1
+STUB_OUTPUT_SRC="$TEST_BIN_DIR/handoff.yaml" STUB_OUTPUT_DST="$RUNS_DIR/$HANDOFF_TASK/dev-output.yaml" \
+  PATH="$TEST_BIN_DIR:$PATH" "$RUN_AGENT" "$HANDOFF_TASK" dev codex >/tmp/dep-handoff.log 2>&1
 assert_eq "in_review" "$(yaml_value "$RUNS_DIR/$HANDOFF_TASK/status.yaml" "phase")" "dev handoff should set reviewer queue phase"
 assert_eq "reviewer" "$(yaml_value "$RUNS_DIR/$HANDOFF_TASK/status.yaml" "current_agent")" "next agent should be reviewer"
 
