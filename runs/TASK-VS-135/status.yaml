@@ -1,0 +1,169 @@
+---
+task_id: TASK-VS-135
+task_label: Recover abandoned PROCESSING verification queue jobs
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-17'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-17T03:04:55Z'
+  operator: cursor
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: tests cover abandoned claim, saved result, webhook uncertainty, fencing,
+    and two concurrent workers on PostgreSQL
+  at: '2026-12-17T03:04:55Z'
+  operator: cursor
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-17T03:04:55Z'
+  operator: cursor
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: PostgreSQL claim-lease tests, service package tests, migration tests, and
+    go build -mod=readonly passed on be05778. ev-001 was a mis-aimed build from the
+    office repo and is not the result.
+  at: '2026-12-17T03:21:01Z'
+  operator: cursor
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: dev
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T032101Z-verifyslip-r4-queue-recovery.yaml'
+  at: '2026-12-17T03:21:01Z'
+  operator: cursor
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: Re-verified on 6b478e5 after merging main, renumbering the migration to
+    097 and fixing the review findings. Full suite on PostgreSQL without skips, queue
+    tests with the race detector.
+  at: '2026-12-17T17:14:49Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: Re-verified after fixing minor review findings 1, 2 and 4. Full suite on
+    PostgreSQL without skips, queue tests with the race detector.
+  at: '2026-12-17T18:22:29Z'
+  operator: claude
+- phase: promoted to staging
+  agent: devops
+  reason: 'Earth approved staging in chat ("ขึ้น staging"). Promoted slip-api main
+    5d2db6a to staging 2fafe75..c205d1d via PR 242 (merged tree = dry run 90d4705,
+    Deploy STAGING success). slip-api-staging:256 -> :257, image staging-sha-c205d1d,
+    1/1. Migration 097 ran at boot in 38 ms. Window 02:01-02:13Z: 255 requests, 0
+    5xx, 0 ERROR lines (ev-007). Rollback: service back to slip-api-staging:256. Prod
+    not promoted.'
+  at: '2026-12-18T02:13:25Z'
+  operator: claude
+- phase: production preflight for migration 097
+  agent: devops
+  reason: 'Earth ran a single SELECT in DBeaver on the production slip database: verification_queue
+    has 0 rows (heap 0 bytes, 56 kB with indexes), goose version 96, no 097 columns
+    yet. Boot-time migration is low risk at this size. Details in production-preflight-results.md.
+    Not a production approval.'
+  at: '2026-12-18T02:19:09Z'
+  operator: claude
+- phase: 'check_after: 2026-12-25T03:00:00Z'
+  agent: pm
+  reason: promoted to prod 2026-12-18T03:00Z
+  at: '2026-12-18T03:04:56Z'
+  operator: claude
+- phase: promoted to production
+  agent: devops
+  reason: 'Earth approved prod in chat ("ขึ้น prod"). Promoted staging c205d1d to
+    prod 7347303..a750a5a via PR 243 from release/TASK-VS-135-production (merged tree
+    = dry run 90d4705, Deploy PRODUCTION success). slip-api-production:195 -> :196,
+    image production-sha-a750a5a, 3/3. Env and secrets unchanged from :195 (27 entries,
+    hash compare). Migration 097 ran at boot in 36 ms. Window 02:50:56Z-03:04:00Z:
+    3727 requests, 0 5xx, 0 ERROR lines (ev-008). Rollback: service back to slip-api-production:195;
+    the old binary ignores the 097 columns.'
+  at: '2026-12-18T03:04:56Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: staging runs the image built from the merged main commit and boots cleanly
+  at: '2026-12-18T03:06:19Z'
+  operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: production runs the image built from the approved prod commit, with unchanged
+    settings and no new 5xx
+  at: '2026-12-18T03:06:19Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'slip-api 242 runs as slip-api-staging:257 (staging-sha-c205d1d), COMPLETED
+    with a clean boot; migration 097 in 38 ms. Queue recovery was not exercised on
+    staging. Rollback: slip-api-staging:256.'
+  at: '2026-12-18T03:06:19Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: 'slip-api 243 (only 238 is new) runs as slip-api-production:196 (production-sha-a750a5a),
+    3/3 COMPLETED; env and secrets unchanged; migration 097 in 36 ms. 02:50:56-03:04:00Z:
+    3727 requests, no 5xx or ERROR. Rollback: slip-api-production:195.'
+  at: '2026-12-18T03:06:19Z'
+  operator: claude
+- phase: assigned -> done
+  agent: pm
+  reason: All gates pass; live on production as slip-api-production:196. Queue recovery
+    not yet seen in production traffic; check_after 2026-12-25.
+  at: '2026-12-18T03:06:19Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: Re-verified after fixing minor review findings 1, 2 and 4. Full suite
+      on PostgreSQL without skips, queue tests with the race detector.
+    updated_at: '2026-12-17T18:22:29Z'
+    evidence_refs:
+    - ev-006
+    ran:
+      by: operator
+      ref: fd66c3799dc67a7d6f20512887c42cdd42eecea0
+      url: https://github.com/SparqLab/slip-api/pull/238
+  knowledge_closeout:
+    status: pass
+    actor: dev
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T032101Z-verifyslip-r4-queue-recovery.yaml'
+    updated_at: '2026-12-17T03:21:01Z'
+    evidence_refs: []
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: 'slip-api 242 runs as slip-api-staging:257 (staging-sha-c205d1d), COMPLETED
+      with a clean boot; migration 097 in 38 ms. Queue recovery was not exercised
+      on staging. Rollback: slip-api-staging:256.'
+    updated_at: '2026-12-18T03:06:19Z'
+    evidence_refs:
+    - ev-007
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: 'slip-api 243 (only 238 is new) runs as slip-api-production:196 (production-sha-a750a5a),
+      3/3 COMPLETED; env and secrets unchanged; migration 097 in 36 ms. 02:50:56-03:04:00Z:
+      3727 requests, no 5xx or ERROR. Rollback: slip-api-production:195.'
+    updated_at: '2026-12-18T03:06:19Z'
+    evidence_refs:
+    - ev-008
+check_after:
+  at: '2026-12-25T03:00:00Z'
+  what: 'Production verification_queue: count rows by state and failure_reason since
+    2026-12-18T02:52Z (EXPIRED with queue_* reasons = recovered or parked jobs), and
+    PROCESSING rows older than 3 minutes (should be 0)'
+handoff:
+  from: pm
+  to: done
+  artifact: forced-route
