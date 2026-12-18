@@ -21,4 +21,5 @@ viewsupat's two commits on slip-front-end `main`, promoted as they are:
   the table view.
 - Not seen: the KYC type choice. It only shows for an account with no shop and
   no KYC; the test account has 21 shops.
+- Earth accepted staging without the KYC check.
 - Not on production.
