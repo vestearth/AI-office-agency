@@ -3,9 +3,8 @@
 Three consecutive independent audits defeated the deterministic review gate
 ([reviewer-policy.md](reviewer-policy.md), issue #12) after the first two
 rounds of fixes closed everything closeable *inside* the gate's own rules.
-Every remaining escape had the same root: the reviewer runs as
-`codex --ask-for-approval never exec` with file-write and shell access
-([`run-agent.sh`](../run-agent.sh)), and nothing distinguished "the output this
+Every remaining escape had the same root: the reviewer runs unattended with
+file-write and shell access, and nothing distinguished "the output this
 agent is supposed to write" from "the record it is judged against". A rule
 cannot defend the data it reads. This file adds a mechanism outside the gate
 that does.
@@ -13,9 +12,13 @@ that does.
 Shape (audit log, not the protected files themselves — those have their own
 existing schemas): [`task-input-integrity.schema.yaml`](../schemas/task-input-integrity.schema.yaml).
 Engine: [`scripts/task-input-integrity.rb`](../scripts/task-input-integrity.rb).
-Wired into: [`run-agent.sh`](../run-agent.sh) (`task_input_integrity_snapshot`
-/ `task_input_integrity_verify`). Tests:
+Wired into: the dashboard's Start task
+(`dashboard/server/src/services/stepGovernance.ts`). Tests:
 `tests/integration/task-input-integrity.sh`.
+
+It was built for `run-agent.sh`'s dispatcher, since retired
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)); where this file names that
+script's functions, it describes where the problem was found.
 
 ## The four escapes this closes
 
@@ -55,7 +58,7 @@ contracts is not."*
 
 Concretely, (b) would also have needed:
 
-- The runner subprocess (`codex`/`cursor`, launched by `run-agent.sh`) to run with a
+- The runner subprocess to run with a
   filesystem view where every protected file is read-only or absent, while
   the agent's own `<agent>-output.yaml` path (and its working tree checkout,
   which is a *different* filesystem entirely — see
@@ -101,10 +104,8 @@ listed in `scripts/resolve-office-config.rb::PROTECTED_PATHS` — see
 `run_parallel_dev_agents` runs `dev` and `dev-2` concurrently on one task, so
 each lane's window legitimately sees the other lane's output appear. Freezing
 it made every valid parallel run fail closed on its own sibling
-(`tests/integration/auto-parallel.sh` scenario 1). When `run-agent.sh`'s
-`ownership_parallel_lane` holds — the same narrow condition that exempts the
-lanes from the ownership lease — the snapshot passes `--parallel-sibling` and
-only that one `<sibling>-output.yaml` leaves the frozen set. The flag is
+when the dispatcher still ran parallel lanes. For that case the snapshot takes
+`--parallel-sibling`, and only that one `<sibling>-output.yaml` leaves the frozen set. The flag is
 refused for any pair other than `dev`/`dev-2`, and every other protected input
 (including `pm-output.yaml`) stays frozen for both lanes (T12 in
 `tests/integration/task-input-integrity.sh`). Known limit: inside a parallel
@@ -144,7 +145,7 @@ mid-dispatch would need to move it to `append_only_files` the same way
 literal "driver-authored, not agent-authored" file the escapes target). That
 broke immediately: the line right after `task_input_integrity_snapshot` is
 itself a `log_meta_event` call recording that the snapshot was taken, so
-`meta.yaml` changes on the very next line of `run-agent.sh` after every
+`meta.yaml` changed on the very next line of the `run-agent.sh` driver after every
 snapshot. `run_runner_with_fallback`'s own `runner_retry`/`runner_switch`
 events, and the `runner_complete` event logged right before `verify` runs,
 are further legitimate writes inside the same window. Reproduced manually: a
@@ -173,10 +174,8 @@ key under it, including turning it off.
 
 ## The two hook points
 
-Both are small, named function calls in `run-agent.sh` — not inlined into
-the middle of existing control flow, so a rebase against issue #16's
-execution-budget-guard changes (touching the same dispatch path
-concurrently) stays mechanical.
+The adapter calls `snapshot` right before the agent and `verify` right after it.
+In the original driver:
 
 ```
 prompt_assembly logged

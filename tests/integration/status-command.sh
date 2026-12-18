@@ -128,7 +128,7 @@ echo "== Scenario 1: all-task status summary =="
 "$RUN_AGENT" status >/tmp/office-status-all.log 2>&1
 assert_contains /tmp/office-status-all.log "$READY_TASK" "all-task status should include ready task"
 assert_contains /tmp/office-status-all.log "phase=assigned" "ready task should show phase"
-assert_contains /tmp/office-status-all.log "next=./run-agent.sh $READY_TASK dev" "ready task should show next command"
+assert_contains /tmp/office-status-all.log "next=dev" "ready task should show the role that acts next"
 assert_contains /tmp/office-status-all.log "$BLOCKED_TASK" "all-task status should include blocked task"
 assert_contains /tmp/office-status-all.log "blocked_on=$READY_TASK" "blocked task should show dependency"
 assert_contains /tmp/office-status-all.log "validation=fail" "invalid task should show validation failure"

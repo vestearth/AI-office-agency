@@ -30,12 +30,12 @@ Target projects are expected to provide their own `AGENTS.md` for project-specif
 - `profiles/` contains optional project-specific overlays.
 - `templates/` contains install and starter templates for target projects.
 - `agents/`, `schemas/`, `scripts/`, and `workflows/` define the framework runtime.
-- `./run-agent.sh <TASK_ID> auto` is one optional, local, standalone execution
-  path among several (manual single-role dispatch, an external orchestrator,
-  a human typing into a runner by hand) — not the required primary path. See
-  [docs/orchestration-boundary.md](docs/orchestration-boundary.md) for the
-  workflow-kernel/runtime boundary and the task/transition contract that
-  makes those paths equivalent.
+- `./run-agent.sh` runs no agents: it holds the task helpers `open`, `intake`,
+  `status`, `verify`, `cleanup` and `scaffold`
+  ([docs/run-agent-dispatch-retired.md](docs/run-agent-dispatch-retired.md)).
+  A role's work is done in a conductor's session or by the dashboard's Start
+  task; both record it through the scripts in
+  [docs/runtime-adapter-contract.md](docs/runtime-adapter-contract.md).
 
 ## Evidence-first boundary
 
@@ -136,8 +136,8 @@ operator you call.
   operator that performed a transition — do not treat it as an enum field.
   Every governed writer also records `history[].operator` (`claude codex cursor
   antigravity copilot`) beside the role: from `AI_DEV_OFFICE_HISTORY_OPERATOR`,
-  else the shell's harness marker; `run-agent.sh` sets it to the runner that
-  succeeded. A row you write by hand adds `operator: <you>` itself. See
+  else the shell's harness marker. A row you write by hand adds
+  `operator: <you>` itself. See
   [docs/superpowers/specs/2026-10-21-history-operator-design.md](docs/superpowers/specs/2026-10-21-history-operator-design.md).
 
 Each task has exactly **one conductor** and zero or more subagents:
@@ -146,7 +146,7 @@ Each task has exactly **one conductor** and zero or more subagents:
   task end to end and fulfils role contracts per phase. Recommended default
   conductors: Claude and Codex.
 - **Subagent** — an operator a conductor delegates scoped sub-work to. Delegation
-  happens inside the conductor's interactive session, not through `run-agent.sh`,
+  happens inside the conductor's interactive session
   and adds no runner, hook, scheduler, or MCP. Recommended default subagents:
   Cursor (workspace-local edits) and Antigravity CLI (research / wide-context). A conductor
   may also delegate to a same-operator subagent.

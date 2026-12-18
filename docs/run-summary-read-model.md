@@ -177,10 +177,11 @@ rather than shown-but-unusable.
 not a mutation of `status.yaml` — so the dashboard and the driver are never
 concurrent writers of the same file.
 
-The **driver** reconciles it: at dispatch, `run-agent.sh` runs
-`scripts/reconcile-decision.rb`, which reads `decision.yaml` and applies the
-latest decision to `status.yaml`. This keeps the single-writer invariant — only
-the driver writes `status.yaml`. It is idempotent via
+**The conductor** applies it: `ruby scripts/reconcile-decision.rb <TASK_ID>` reads `decision.yaml` and applies the
+latest decision to `status.yaml`. Nothing runs it for you since `run-agent.sh`
+stopped dispatching ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). This keeps
+the single-writer invariant — the dashboard's decision route never writes
+`status.yaml`. It is idempotent via
 `status.decision_applied_at` (= the applied decision's `decided_at`), so a
 decision is applied exactly once.
 
@@ -221,7 +222,7 @@ decision is applied exactly once.
 - Slice 3 — risk / confidence (contract-backed) ✅
 - Slice 4 — human decision write-back (`decision.yaml`, record + surface) ✅
 - Action Center — classified operator inbox and Command evidence deep links ✅
-- Driver reconcile — `run-agent.sh` applies a decision to `status.yaml` at dispatch,
+- Reconcile — `scripts/reconcile-decision.rb` applies a decision to `status.yaml`
   idempotently, preserving the single-writer invariant ✅
 - Completion gates (issue #28 Phase 2F) — gate kinds in the Action Center and a
   Completion Gates card in Monitor, from the guard's own gate view ✅

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# M1 regression: concurrent writers to a task's meta.yaml must not lose updates.
+# M1 regression: concurrent writers to one task must not lose updates.
 #
 # Before the per-task flock, every writer did an unlocked read-modify-write
-# (load -> mutate -> tmp+rename). Under the parallel dev/dev-2 lanes that means
-# last-rename-wins silently drops the other writer's event. This test exercises
-# the REAL log_meta_event function (extracted from run-agent.sh) under heavy
-# contention and asserts every appended event survives.
+# (load -> mutate -> tmp+rename), so last-rename-wins silently dropped the other
+# writer's change. This test runs the real gate writer, which writes status.yaml
+# and then appends to meta.yaml, under heavy contention and asserts that every
+# gate, history row and event survives.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-DRIVER="$ROOT/run-agent.sh"
+GATE="$ROOT/scripts/update-completion-gate.rb"
 WRITERS="${WRITERS:-40}"
 
 WORK="$(mktemp -d)"
@@ -24,40 +24,37 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
-TASK_DIR="$WORK/TASK-LOCK"
+export AI_OFFICE_RUNS_DIR="$WORK"
+TASK_DIR="$WORK/TASK-901"
 mkdir -p "$TASK_DIR"
-META="$TASK_DIR/meta.yaml"
+STATUS="$TASK_DIR/status.yaml"; META="$TASK_DIR/meta.yaml"
+cat > "$STATUS" <<'YAML'
+task_id: TASK-901
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+history: []
+YAML
 
-# Pull the real function out of the driver so we test the actual code path
-# (the ruby heredoc with the flock), not a re-implementation.
-FN="$WORK/log_meta_event.sh"
-# Capture from the function header to the closing brace that follows the RUBY
-# heredoc terminator (a plain /^}/ stops early on a hash-close inside the heredoc).
-awk '/^log_meta_event\(\) \{/{f=1} f{print} f && p=="RUBY" && $0=="}"{exit} {p=$0}' "$DRIVER" > "$FN"
-if [[ ! -s "$FN" ]]; then
-  echo "FAIL: could not extract log_meta_event from $DRIVER"
-  exit 1
-fi
-# shellcheck disable=SC1090
-source "$FN"
-
-# Fire N concurrent appenders at the SAME meta.yaml.
+# Fire N concurrent writers at the SAME status.yaml and meta.yaml.
 for i in $(seq 1 "$WRITERS"); do
-  log_meta_event "TASK-LOCK" "$META" "evt" "agent-$i" "detail-$i" &
+  ruby "$GATE" TASK-901 declare "gate_$i" --actor pm --reason "writer $i" >"$WORK/w-$i.log" 2>&1 &
 done
 wait
 
-count="$(ruby -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0])) || {}; puts((d["events"] || []).size)' "$META")"
-uniq="$(ruby -ryaml -e 'd = YAML.safe_load(File.read(ARGV[0])) || {}; puts((d["events"] || []).map { |e| e["agent"] }.uniq.size)' "$META")"
+# count <file> <ruby expression over d> — both files must still parse (no torn doc).
+count() { ruby -ryaml -rdate -e 'd = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time]) || {}; puts eval(ARGV[1])' "$1" "$2"; }
+gates="$(count "$STATUS" '(d["completion_gates"] || {}).size')"
+rows="$(count "$STATUS" '(d["history"] || []).map { |h| h["phase"] }.uniq.size')"
+events="$(count "$META" '(d["events"] || []).map { |e| e["details"] }.uniq.size')"
 
-echo "writers=$WRITERS  events_in_meta=$count  unique_agents=$uniq"
-if [[ "$count" -ne "$WRITERS" || "$uniq" -ne "$WRITERS" ]]; then
-  echo "FAIL: lost updates — expected $WRITERS distinct events, got $count ($uniq unique)"
+echo "writers=$WRITERS  gates=$gates  history_rows=$rows  events_in_meta=$events"
+if [[ "$gates" -ne "$WRITERS" || "$rows" -ne "$WRITERS" || "$events" -ne "$WRITERS" ]]; then
+  echo "FAIL: lost updates — expected $WRITERS gates, history rows and events"
+  cat "$WORK"/w-*.log | sort | uniq -c | head -5
   exit 1
 fi
 
-# meta.yaml must still be valid YAML (no torn/half-written doc).
-ruby -ryaml -e 'YAML.safe_load(File.read(ARGV[0]))' "$META" >/dev/null
-
 SUITE_DONE=1
-echo "PASS: all $WRITERS concurrent meta writes preserved, file intact"
+echo "PASS: all $WRITERS concurrent writes preserved in status.yaml and meta.yaml, files intact"

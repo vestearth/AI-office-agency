@@ -2,13 +2,12 @@
 # frozen_string_literal: true
 
 # Phase 2D/2E (issue #28): the plain-text gate view, rendered from the read-only
-# CompletionGuard.gate_view. Shared by `run-agent.sh status` and the dispatched
-# prompt's --- COMPLETION GATES --- block, so both show the same lines.
+# CompletionGuard.gate_view. `run-agent.sh status` prints these lines.
 #
 # As a script: ruby scripts/gate-status-text.rb <task_dir> prints the
 # Gates/Revisions lines (nothing for a task without completion_gates or
 # revisions), or "Gates: unavailable" when the task cannot be rendered. It never
-# writes and always exits 0, so it can never fail a dispatch.
+# writes and always exits 0, so it can never fail its caller.
 
 require "yaml"
 require "date"

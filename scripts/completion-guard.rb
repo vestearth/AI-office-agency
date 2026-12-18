@@ -210,7 +210,7 @@ module CompletionGuard
   end
 
   # The operator to record on a new history row, or nil. AI_DEV_OFFICE_HISTORY_OPERATOR
-  # wins (run-agent.sh sets it to the runner that succeeded); an unknown value
+  # wins (a caller sets it to the operator it ran); an unknown value
   # records nothing rather than falling back to a marker. Otherwise the
   # innermost harness marker of the shell this writer runs in.
   def history_operator(env = ENV)

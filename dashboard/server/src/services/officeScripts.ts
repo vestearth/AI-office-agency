@@ -5,8 +5,8 @@ import { findOnPath } from './officeLauncher';
 // The office scripts the dashboard drives as the runtime adapter
 // (docs/runtime-adapter-contract.md): run by argv, never through a shell, from the
 // office root, with an environment that names no other office or run. A dashboard
-// started from inside a run-agent.sh dispatch would otherwise hand that dispatch's
-// run id, epoch or office dir to every script it runs.
+// started from a shell that carries another run's variables would otherwise hand that
+// run's id, epoch or office dir to every script it runs.
 
 export interface ScriptResult { code: number; stdout: string; stderr: string }
 

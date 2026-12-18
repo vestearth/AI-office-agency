@@ -7,6 +7,10 @@ Re-checked 2026-12-19 against Grok Build CLI `2.0.21`; see
 CLI described in the 2026-12-03 sections below (`2026.12.02-8b70b6c`), so read
 those sections as history.
 
+The `run-agent.sh` runner lane this evaluates is itself retired since 2026-12
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)); the CLI facts below
+still apply to anything else that starts this CLI.
+
 This records a read-only probe of the rebranded Cursor / Grok Build CLI as a
 possible execution adapter for AI Dev Office. It does not change
 `runner_selector`, `run-agent.sh`, or model routing. AI Office `runs/` stays

@@ -1,5 +1,10 @@
 # Phase 4 decision: `run-agent.sh auto` remains fully supported
 
+> **Superseded 2026-12: the dispatcher, `auto` included, is retired**
+> ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). The evidence below counted tasks that reached
+> `done` (358 of 392), not tasks `run-agent.sh` had dispatched. Counted from the run
+> records, dispatches were already a small share in July and reached zero in November.
+
 Status: **Phase 4 of [#23](https://github.com/vestearth/AI-office-agency/issues/23)
 — decision only, no code changed.** This closes the four-phase refactor.
 

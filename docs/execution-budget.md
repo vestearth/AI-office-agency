@@ -1,10 +1,14 @@
 # Execution Budget: Non-Progress Detection
 
+> **Retired 2026-12.** `scripts/execution-budget.rb` and its checkpoint are gone with
+> the `run-agent.sh` dispatcher ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). Kept as the design
+> record; the `execution_budget:` config has no reader left.
+
 A **deterministic, rule-based controller** that detects a task making no
 meaningful progress and routes it to a terminal, human-visible state instead of
 letting it loop silently. Implements #16.
 
-Classifier: [`scripts/execution-budget.rb`](../scripts/execution-budget.rb).
+Classifier: `scripts/execution-budget.rb`.
 Wired into `run-agent.sh` at the dispatch checkpoint immediately after the
 existing loop-guard block (`loop_guard.max_iterations` /
 `free_roam_max_iterations`), before any runner is invoked.

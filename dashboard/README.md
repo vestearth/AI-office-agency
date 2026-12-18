@@ -146,8 +146,9 @@ fails instead of downgrading every audit to a malformed file.
   `append_review_queue` plus a fingerprint or closure criterion naming a human
   decision, or `no_change` whose closure criterion names a human actor and act
   such as "Human applies or rejects…"; shown as its own chip and badge).
-- Human decisions append to `runs/<task-id>/decision.yaml`; the driver later
-  reconciles the latest decision into `status.yaml`. The dashboard never writes
+- Human decisions append to `runs/<task-id>/decision.yaml`;
+  `ruby scripts/reconcile-decision.rb <task-id>` then applies the latest one to
+  `status.yaml` (nothing runs it for you). The dashboard never writes
   `status.yaml` directly.
 - Identity setup may claim a task prefix in `office.team.yaml` and, when no
   prefix exists, initialize the ignored `office.config.local.yaml`.
@@ -221,13 +222,13 @@ fails instead of downgrading every audit to a malformed file.
     worktrees are made it records an office run (`scripts/record-run.rb`,
     `client: dashboard-<cli>`, `model_requested`, later `repo_sha` and the
     prompt's `instruction_sha`) and takes the task's ownership lease with
-    `scripts/task-ownership.rb acquire` under that run id, so `run-agent.sh`
+    `scripts/task-ownership.rb acquire` under that run id, so any other run
     (exit 9) and every fenced status writer are refused while the step runs;
     another holder refuses the Run with the holder and the reason. The step's
     detached wrapper renews the lease every `ownership.renew_interval_seconds`
     while the CLI is alive (across a dashboard restart too); a lease nobody
     renews lapses after `ownership.lease_seconds` (1800 s) and the next acquire
-    reclaims it. It also takes run-agent.sh's task-input-integrity snapshot and
+    reclaims it. It also takes the task-input-integrity snapshot and
     records each worktree's HEAD. When the step ends (any ending, also while
     the dashboard was down: a 5 s tick and the task's GET finalize it once):
     the protocol result; the lease still ours (else nothing runs); then, stopping
@@ -421,8 +422,7 @@ fails instead of downgrading every audit to a malformed file.
   task from `done`, and decide-next-step.rb then names no next role with
   "Completion blocked"); `authorization` (`scripts/authorization-dispatch-check.rb
   decide <T> --role <next>` reports `missing_authorization` or `config_error`,
-  or cannot judge the task; stricter than run-agent.sh, which only warns under
-  `warn_only`); `blocked` (status.yaml `phase: blocked`, `blocked_on`,
+  or cannot judge the task; stricter than the configured `warn_only`); `blocked` (status.yaml `phase: blocked`, `blocked_on`,
   `waiting_for` or `waits_on`); `changes` (the reviewer's `review_verdict` was
   `changes_requested` more than twice in this chain); `cap` (the step cap,
   `DASHBOARD_CHAIN_STEP_CAP`, default 6, overridable 1–20 per chain: the chain
@@ -478,7 +478,7 @@ fails instead of downgrading every audit to a malformed file.
   task is running or being verified (**one step at a time per task**, D8: such an
   item keeps waiting; one waiting item per task, a second is refused 409). At
   start the existing guards still apply: a task lease held by another holder
-  (run-agent.sh, another session), a CLI no longer usable, a task gone, or a
+  (another session), a CLI no longer usable, a task gone, or a
   worktree refused make the item `failed` with that reason, shown in the Launch
   card, the dialog and the queue panel; it is **never retried**: queue it again.
   Triggers: **now** (a "now" is still refused at once while a step runs or is

@@ -13,7 +13,8 @@
 # recorded failure (docs/task-input-integrity.md), not a rule the reviewer's
 # own output can talk its way around.
 #
-# Two hook points, both driven from run-agent.sh:
+# Two hook points, both called by the runtime adapter (the dashboard's
+# stepGovernance.ts):
 #   snapshot <task_dir> <task_id> <agent> <snapshot_file>   (before the runner subprocess)
 #   verify   <task_dir> <task_id> <agent> <snapshot_file>   (after it returns, before output is trusted)
 #

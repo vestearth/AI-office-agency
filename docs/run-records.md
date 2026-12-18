@@ -124,8 +124,9 @@ non-negative integer. Fields the runner did not report stay out of the block
 entirely rather than being written as zero, so a missing metric is never
 mistaken for a measured zero.
 
-Observability is also non-fatal end to end: `run-agent.sh` swallows any failure
-of the record writer. A lost record is a lost metric, never a lost dispatch.
+Who writes them: the dashboard's Start task records each step. A role done in a
+conductor's own session has no run record unless you start one with
+`scripts/record-run.rb start`.
 
 ## Read path for reporting
 
@@ -194,8 +195,8 @@ The acceptance criterion **"evidence can be traced to a `run_id`" is now
 closed**. Each entry in `runs/<task-id>/evidence.yaml` carries a `run_id` field:
 its foreign key into this store, joining "what the run proved" (there) to "what
 the run was" (here). `scripts/record-evidence.sh` reads it from
-`AI_DEV_OFFICE_RUN_ID`, which `run-agent.sh` exports for the duration of a
-dispatch, and records `null` outside one rather than guessing.
+`AI_DEV_OFFICE_RUN_ID`, which an adapter sets for the scripts of its run, and
+records `null` outside one rather than guessing.
 
 Run identity did not change to make this work — the grammar, the writer and the
 storage layout are exactly as described above; the join was implemented entirely

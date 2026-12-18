@@ -4,8 +4,8 @@
 # Standalone extraction of run-agent.sh's `reconcile_blocked_status` Ruby
 # heredoc (Phase 2 of issue #23 — see docs/orchestration-boundary.md §6,
 # recommendation 1). Behavior is unchanged: same ARGV, same stdout messages,
-# same exit codes. run-agent.sh now calls this file instead of embedding the
-# logic inline.
+# same exit codes. Nothing calls it for you
+# (docs/run-agent-dispatch-retired.md).
 #
 # Re-evaluates a `blocked` task's `blocked_on` dependencies: escalates to
 # free-roam if any upstream ended in a terminal-failed state (aborted /

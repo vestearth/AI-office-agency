@@ -21,7 +21,7 @@ Antigravity is not a configured runner in AI Dev Office. Do not describe it as
 part of `runner_selector.priority`, `fallback`, `auto`, or `dispatch`. As an
 operator, it is never written into a machine field; provenance belongs in
 free-text `reason`/`notes`. Delegation happens inside a conductor's interactive
-session, not through `run-agent.sh`.
+session.
 
 ## Operating Modes
 
@@ -84,8 +84,7 @@ draft material.
 
 ## Limitations
 
-- This lane does not invoke Antigravity through `run-agent.sh`.
-- This guide does not change configured runner routing.
+- No office script starts Antigravity.
 - Manual output may still need evidence checks, rewriting, and YAML normalization.
 - If advice conflicts with code, tests, logs, or validated task artifacts, resolve
   with evidence rather than model preference.

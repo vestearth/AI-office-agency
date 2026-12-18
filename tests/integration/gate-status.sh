@@ -6,7 +6,7 @@ set -euo pipefail
 # CompletionGuard.gate_view derives each gate's state (resolved, waits_on,
 # grant, record, passable now) from the enforcing rules, read-only.
 # run-agent.sh status and scripts/adapter-status.rb render it with a revisions
-# summary; tasks without gates or revisions are unchanged, and next_command is
+# summary; tasks without gates or revisions are unchanged, and the next role is
 # never touched. Sections: U the view, A agreement with the writer, C the
 # single-task status, L the all-tasks status, J the adapter JSON.
 
@@ -233,7 +233,7 @@ Revisions: none
 TXT
 gates_block TASK-1300 > "$RUNS/c-actual.txt"
 diff -u "$RUNS/c-expected.txt" "$RUNS/c-actual.txt" || fail "C EAR-384 gates block"
-grep -q "^Next: ./run-agent.sh TASK-1300 dev$" <<<"$(bash "$RUN_AGENT" status TASK-1300)" || fail "C Next: changed"
+grep -q "^Next: dev$" <<<"$(bash "$RUN_AGENT" status TASK-1300)" || fail "C Next: changed"
 # Every other line form, from the U fixture.
 block="$(gates_block TASK-1101)"
 for line in \
@@ -263,7 +263,7 @@ Iteration: 1
 Blocked on: none
 Waiting for: none
 Validation: fail
-Next: ./run-agent.sh TASK-1100 dev
+Next: dev
 TXT
 bash "$RUN_AGENT" status TASK-1100 > "$RUNS/n-actual.txt"
 diff -u "$RUNS/n-expected.txt" "$RUNS/n-actual.txt" || fail "C a task without gates changed its status output"
@@ -272,7 +272,7 @@ diff -u "$RUNS/n-expected.txt" "$RUNS/n-actual.txt" || fail "C a task without ga
 bash "$RUN_AGENT" status > "$RUNS/list.txt"
 grep -q "^TASK-1300 | .* | gates=pass:2,pending:2,ready:1$" "$RUNS/list.txt" || fail "L gates part: $(grep '^TASK-1300 ' "$RUNS/list.txt")"
 grep -q "^TASK-1105 | .* | gates=unreadable$" "$RUNS/list.txt" || fail "L unreadable part"
-grep -qxF "TASK-1100 | phase=assigned | agent=dev | ready=true | iteration=1 | validation=fail | next=./run-agent.sh TASK-1100 dev" "$RUNS/list.txt" \
+grep -qxF "TASK-1100 | phase=assigned | agent=dev | ready=true | iteration=1 | validation=fail | next=dev" "$RUNS/list.txt" \
   || fail "L a task without gates changed its line: $(grep '^TASK-1100 ' "$RUNS/list.txt")"
 # Review Focus: an empty gate map, a malformed revision line, and read-only status.
 D="$(task TASK-1112)"; printf 'completion_gates: {}\n' >> "$D/status.yaml"
@@ -295,7 +295,7 @@ assert_eq "$(json TASK-1300 'd["completion_gates"].last["waits_on"]')" '["implem
 assert_eq "$(json TASK-1300 'd["completion_gates"][1]["ran"]["by"]')" "operator" "J ran"
 assert_eq "$(json TASK-1300 'd["gates_summary"]')" '{"total":4,"resolved":2,"passable":1,"by_status":{"pass":2,"pending":2}}' "J gates_summary"
 assert_eq "$(json TASK-1300 'd.key?("revisions").to_s + " " + d.key?("gates_readable").to_s')" "false false" "J no revisions key, no readability keys when readable"
-assert_eq "$(json TASK-1300 'd["next_command"]')" "./run-agent.sh TASK-1300 dev" "J next_command unchanged"
+assert_eq "$(json TASK-1300 'd["current_agent"]')" "dev" "J current_agent names the next role"
 cmp -s "$D/status.yaml" "$RUNS/j-status.before" || fail "J the adapter query changed status.yaml"
 cmp -s "$D/meta.yaml" "$RUNS/j-meta.before" || fail "J the adapter query changed meta.yaml"
 cp "$RUNS/TASK-1102/authorization.yaml" "$RUNS/j-authz.before"
@@ -304,7 +304,7 @@ cmp -s "$RUNS/TASK-1102/authorization.yaml" "$RUNS/j-authz.before" || fail "J th
 assert_eq "$(json TASK-1105 'd.values_at("gates_readable", "gates_problem", "completion_gates")')" '[false,"completion_gates is not a map",[]]' "J unreadable"
 assert_eq "$(json TASK-1109 'd["revisions"]["count"].to_s + " " + d["revisions"]["latest"]["id"]')" "1 rev-001" "J revisions"
 assert_eq "$(json TASK-1100 'd.keys')" \
-  '["task_id","phase","state","current_agent","iteration","blocked_on","waiting_for","terminal","blocked","next_command","pending_manual_output","last_synced_output","validation","recent_history"]' \
+  '["task_id","phase","state","current_agent","iteration","blocked_on","waiting_for","terminal","blocked","pending_manual_output","last_synced_output","validation","recent_history"]' \
   "J a task without gates keeps today's key set"
 
 # --- F: final-review fixes ---

@@ -348,12 +348,12 @@ export function MonitorView({
                             onClick={() => setDecision({ action, label })}>{label}</button>
                         ))}
                       </div>
-                      <span className="monitor-decision-note">Recorded to decision.yaml; status changes on driver reconcile.</span>
+                      <span className="monitor-decision-note">Recorded to decision.yaml; status changes when scripts/reconcile-decision.rb runs on the task.</span>
                     </>
                   ) : (
                     <details className="monitor-decision-folded">
                       <summary>Record a review decision</summary>
-                      <span className="monitor-decision-note">This run is not in review ({runDetail.currentStep ?? 'unknown phase'}). A decision is recorded to decision.yaml and applied on driver reconcile.</span>
+                      <span className="monitor-decision-note">This run is not in review ({runDetail.currentStep ?? 'unknown phase'}). A decision is recorded to decision.yaml and applied when scripts/reconcile-decision.rb runs on the task.</span>
                       <div className="decision-actions">
                         {DECISION_ACTIONS.map(({ action, label }) => (
                           <button className="decision-button" data-action={action} type="button" key={action}

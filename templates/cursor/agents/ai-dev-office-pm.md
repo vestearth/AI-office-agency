@@ -26,8 +26,8 @@ Also obey repo-wide rules in `AGENTS.md` at the workspace root.
 - After completing your step, write handoff YAML per the Output Contract in `agents/pm.md`, typically `ai-dev-office/runs/<TASK_ID>/pm-output.yaml`.
 - Validate when applicable: `ruby ai-dev-office/validate-yaml.rb <TASK_ID>`.
 
-## Bundled context
+## Task state
 
-From repo root: `./ai-dev-office/run-agent.sh <TASK_ID> pm cursor` writes `ai-dev-office/runs/<TASK_ID>/.cursor-prompt.md`.
+From repo root: `./ai-dev-office/run-agent.sh status <TASK_ID>` shows the phase, the next role and the open gates.
 
 Treat `ai-dev-office/agents/pm.md` as the single source of truth for this role; do not contradict it.

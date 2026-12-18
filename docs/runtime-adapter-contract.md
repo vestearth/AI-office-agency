@@ -13,8 +13,9 @@ adapter exists.
 
 Non-goal, repeated because it is easy to misread a contract doc as an
 announcement of a new integration: **no adapter that talks to a specific
-external runtime is built here.** `run-agent.sh auto` remains the only
-first-class local execution path this repo ships; everything below is
+external runtime is built here.** The adapter this repo ships is the dashboard's
+Start task (§4); `run-agent.sh` no longer dispatches
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). Everything below is
 either already-shipped Phase 2 machinery being pointed at from a new angle,
 or a new read-only script that the workflow kernel does not call and does
 not depend on.
@@ -88,9 +89,9 @@ new.
 |---|---|---|---|
 | 1 | Read current task state | `cat runs/<task-id>/status.yaml`, or `./run-agent.sh status <task-id>` for the human-readable form, or `ruby scripts/adapter-status.rb <task-id>` for machine-readable JSON (§3) | `docs/task-transition-contract.md` §1 — `task_id`, `phase`, `iteration`, `current_agent` are schema-required; `current_agent` is the practical answer to "what's next." |
 | 2 | Determine next role/action | `current_agent` field from operation 1; or, once a role's output file already exists, `ruby scripts/next-agent-from-output.rb <AGENT> <OUTPUT_FILE>` to preview `next_action.agent` before it is synced | `docs/task-transition-contract.md` §2 — reads `next_action.agent`, with the reviewer `review_verdict` fallback. Pure reader, no write. |
-| 3 | Execute a role | However the adapter wants: `./run-agent.sh <task-id> <role> [codex\|cursor-agent\|cursor]`, a direct API/CLI call to any AI runtime, or a human doing the work by hand | Not standardized by this repo, deliberately — this is the "WHO EXECUTES" box (`docs/orchestration-boundary.md` §2) and staying execution-agnostic here is the entire point of the issue. The only requirement downstream is operation 4. |
+| 3 | Execute a role | However the adapter wants: a conductor's own session, a direct API/CLI call to any AI runtime, or a human doing the work by hand | Not standardized by this repo, deliberately — this is the "WHO EXECUTES" box (`docs/orchestration-boundary.md` §2) and staying execution-agnostic here is the entire point of the issue. The only requirement downstream is operation 4. |
 | 4 | Report a role's output back | Write `runs/<task-id>/<role>-output.yaml` conforming to `schemas/agent-output.schema.yaml` (base) or its per-role extension | `docs/task-transition-contract.md` §2 — `summary`, `artifacts`, `next_action.agent`/`next_action.reason`, `blockers` required. No run identity, no runner name, no `AI_DEV_OFFICE_RUN_ID` is read when this file is later validated or synced — a hand-written file that satisfies the schema is indistinguishable from a machine-produced one. |
-| 5 | Validate and transition | `ruby validate-yaml.rb <task-id>` (schema + cross-field validation), then `ruby scripts/enforce-output-contract.rb <task-id> <agent>` (contract gate → `validation_failed` on failure), then `ruby scripts/sync-status-from-output.rb <task-id> <agent> <status-file> <output-file> <today> <reviewer-queue-phase>` (applies the transition) | `docs/task-transition-contract.md` §§ "record/import" and "coupling points." All three are standalone Ruby scripts, callable with no runner and no `run-agent.sh` dispatch. This is the concrete, tested answer to the issue's `office validate` / `office transition` proposed commands — the operations already exist under these names; nothing new needed to be built to expose them. |
+| 5 | Validate and transition | `ruby validate-yaml.rb <task-id>` (schema + cross-field validation), then `ruby scripts/enforce-output-contract.rb <task-id> <agent>` (contract gate → `validation_failed` on failure), then `ruby scripts/sync-status-from-output.rb <task-id> <agent> <status-file> <output-file> <today> <reviewer-queue-phase>` (applies the transition) | `docs/task-transition-contract.md` §§ "record/import" and "coupling points." All three are standalone Ruby scripts, callable with no runner. This is the concrete, tested answer to the issue's `office validate` / `office transition` proposed commands — the operations already exist under these names; nothing new needed to be built to expose them. |
 
 Two supporting operations an adapter should know about but does not have to
 use:
@@ -101,14 +102,14 @@ use:
   <clear-waiting-for> <set-ready> <route-from-assignment>` — re-evaluates a
   `blocked` task's dependencies. An adapter that dispatches work across
   multiple tasks with `blocked_on` relationships should call this after any
-  transition that might unblock a dependent task, the same way
-  `run-agent.sh`'s own dispatch body does.
+  transition that might unblock a dependent task. No shipped command calls it
+  for you.
 - **Mutual exclusion** — `ruby scripts/task-ownership.rb acquire
   <task-dir> <task-id> run_id=<id> agent=<role>` before dispatching, and
   `release` after. Optional and advisory (`docs/task-ownership.md`'s Phase 2
   decision: the fence fails open for any writer that never calls it — it is
   not an access-control boundary), but an adapter that wants to avoid
-  racing a concurrently-running `run-agent.sh auto` on the same task should
+  racing another run (a dashboard step, say) on the same task should
   mint its own `run_id` and participate in the same fence. No code changed
   here; this capability was already complete as of Phase 2.
 
@@ -148,7 +149,6 @@ never a missing key):
   "waiting_for": [],
   "terminal": false,
   "blocked": false,
-  "next_command": "./run-agent.sh TASK-EXAMPLE-1 dev",
   "pending_manual_output": null,
   "last_synced_output": null,
   "validation": "pass",
@@ -224,7 +224,6 @@ writers enforce:
 - When the stored gates are malformed (including a present but unknown
   `requires_authorization`, or `ran` text that is not UTF-8), `completion_gates`
   is `[]` and `gates_readable: false` plus `gates_problem` are added.
-- `next_command` is never affected.
 
 **How it was tested end-to-end**:
 `tests/integration/adapter-status.sh` (discovered by the same
@@ -236,49 +235,26 @@ unknown-task-id case, and asserts the exact JSON fields against each,
 including the read-only guarantee. All five scenarios pass (see the
 Verification section of the PR/report for the run).
 
-## 4. Reference adapter B: the `cursor` runner, reframed
+## 4. Reference adapter B: the dashboard's Start task
 
-`run-agent.sh`'s existing `cursor` runner (`run_runner_once`'s `cursor`
-case) already **is** a generic, working, runtime-agnostic adapter — it was
-built for Cursor specifically, but nothing about its mechanism is
-Cursor-specific. Restating it explicitly as the reference implementation of
-operations 3+4 above, since Phase 3's job includes generalizing this
-pattern rather than inventing a new one:
+`dashboard/server/src/services/stepGovernance.ts` runs one role step with a CLI
+the operator picks, and is the adapter to copy. In order:
 
-1. Dispatch with the `cursor` runner: `./run-agent.sh <task-id> <role>
-   cursor`. This performs **zero** AI invocation — it assembles the same
-   prompt any other runner would receive (task file, status, prior role
-   outputs, review-depth section, SocratiCode context) and writes it to
-   `runs/<task-id>/.cursor-prompt.md`.
-2. The actual execution (operation 3) happens entirely outside this repo's
-   knowledge: paste the prompt into Cursor, or Multica, or a different AI
-   product, or do the work by hand. `ai-dev-office` has no visibility into
-   this step and does not need any.
-3. Whatever executed the work saves `runs/<task-id>/<role>-output.yaml`
-   (operation 4) conforming to the schema — again, by any means: the tool
-   itself, a copy-paste, a script.
-4. Re-run the identical command: `./run-agent.sh <task-id> <role> cursor`.
-   The driver compares the output file's mtime against when this second
-   run started; if it is fresher, it proceeds through
-   `enforce-output-contract.rb` → `sync-status-from-output.rb` →
-   `validate-yaml.rb` (operation 5) exactly as a fully automated runner
-   would.
+1. `scripts/record-run.rb start` — the run id that keys everything below.
+2. `scripts/task-ownership.rb acquire` — refused (exit 9) while another run holds
+   the task.
+3. `scripts/task-input-integrity.rb snapshot`, then the agent runs. It writes
+   `<role>-output.yaml` and nothing else under `runs/<task-id>/`.
+4. When it ends, stopping at the first failure: the output is new this step;
+   `scripts/task-input-integrity.rb verify`; `validate-yaml.rb`;
+   `scripts/enforce-output-contract.rb`; `scripts/sync-status-from-output.rb`.
+5. The run record is closed and the lease released, whatever happened.
 
-The only thing "Cursor" contributes to this pattern is the name of the
-runner flag and the wording of the two `echo` lines in
-`run_runner_once`'s `cursor` case (`run-agent.sh`, ~lines 1289-1298) — an
-operator prompted to open Multica instead of Cursor loses nothing by
-substituting tools, because steps 2-3 are already outside this repo's
-knowledge by design. No code change was needed or made to generalize this;
-it was already general. A future Multica-side automation, if one is ever
-built, could use exactly this mechanism today: run step 1, hand the saved
-`.cursor-prompt.md` to a Multica agent via `multica issue assign` /
-whatever dispatch mechanism it exposes, wait for the agent to run, take
-its result, write it to `<role>-output.yaml`, and re-run step 4. That is a
-complete, safe integration path that requires zero new code in this repo —
-named here as a worked example of what §1's "no orchestration bridge
-exists yet" leaves fully open to build later, without this phase building
-it.
+A chain asks `scripts/decide-next-step.rb` for the next role and
+`scripts/authorization-dispatch-check.rb` whether it may start.
+`tests/integration/lib/role-step.sh` is the same sequence in bash, without the
+lease. A conductor who does the role in their own session runs only the last three
+commands of step 4.
 
 ## 5. If a real Multica task-orchestration bridge is built later (not now)
 
@@ -287,13 +263,13 @@ from scratch — nothing below is implemented, tested, or assumed stable:
 
 - **Reading state into Multica**: a Multica-side automation could poll
   `ruby scripts/adapter-status.rb <task-id> --pretty` (or, for a whole
-  workspace, iterate `runs/*/`) and surface `next_command`/`current_agent`
+  workspace, iterate `runs/*/`) and surface `current_agent`
   as a Multica issue's description or a custom property
   (`multica issue property` / `multica property` per `multica issue
   --help`/`multica property --help`).
 - **Dispatch**: `multica issue assign` (per `multica issue --help`) to hand
-  a task to a Multica agent, using reference adapter B's prompt (§4) as the
-  issue body/instructions — not a new prompt format.
+  a task to a Multica agent, using the prompt reference adapter B (§4) builds as
+  the issue body/instructions — not a new prompt format.
 - **Reporting back**: whatever the Multica agent produces would need
   translating into `runs/<task-id>/<role>-output.yaml` satisfying the
   schema (operation 4) — this translation step is the actual unbuilt
@@ -323,7 +299,8 @@ from scratch — nothing below is implemented, tested, or assumed stable:
   `scripts/force-status-route.rb`, or `scripts/reconcile-blocked-status.rb`
   — `scripts/adapter-status.rb` requires `next-agent-from-output.rb` as a
   library and calls the others by name in this document's prose only.
-- No decision about `run-agent.sh auto`'s future — that remains Phase 4,
+- No decision about `run-agent.sh auto`'s future — that was Phase 4 (since
+  superseded: the dispatcher is retired),
   untouched here.
 - Munder: not researched, not referenced beyond this sentence. The
   operator has explicitly put Munder work on hold; the issue's own Phase 3

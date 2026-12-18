@@ -1,11 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Driver-side reconcile of a human decision (decision.yaml) into the workflow
-# (status.yaml).
+# Applies a human decision (decision.yaml) to the workflow (status.yaml).
 #
-# Single-writer invariant: the dashboard writes decision.yaml, the driver (this
-# script, run from run-agent.sh) writes status.yaml — never the same file.
+# Single-writer invariant: the dashboard writes decision.yaml, this script writes
+# status.yaml — never the same file. The conductor runs it.
 #
 # Idempotent: applies only the LATEST decision, and only once, tracked via
 # status.yaml `decision_applied_at` (= that decision's decided_at).

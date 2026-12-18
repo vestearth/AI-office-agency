@@ -8,9 +8,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DRIVER="$ROOT/run-agent.sh"
-# The extracted run-agent.sh functions are thin wrappers around
-# ruby "$OFFICE_DIR/scripts/<x>.rb" (#23 Phase 2.1), so they need it set.
-OFFICE_DIR="$ROOT"
 ENFORCE="$ROOT/scripts/enforce-output-contract.rb"
 VALIDATOR="$ROOT/validate-yaml.rb"
 RUNS_DIR="$ROOT/runs"
@@ -32,9 +29,8 @@ fail() { echo "[FAIL] $1"; exit 1; }
 last_history() { ruby -ryaml -e 'h=(YAML.safe_load(File.read(ARGV[0]))||{})["history"]||[]; e=h.last||{}; puts((e[ARGV[1]]).to_s)' "$1" "$2"; }
 
 # ── N1: a transition records an `at` timestamp ────────────────────────────────
-awk '/^sync_status_from_output\(\) \{/{f=1} f{print} f && $0=="}"{exit}' "$DRIVER" > "$WORK/sync.sh"
-# shellcheck disable=SC1090
-source "$WORK/sync.sh"
+# The writer every runtime adapter calls (docs/runtime-adapter-contract.md).
+sync_status_from_output() { ruby "$ROOT/scripts/sync-status-from-output.rb" "$@"; }
 mkdir -p "$WORK/n1"
 cat > "$WORK/n1/status.yaml" <<'Y'
 task_id: TASK-N1
