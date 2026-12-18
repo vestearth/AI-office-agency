@@ -1,0 +1,77 @@
+---
+task_id: TASK-VS-143
+task_label: Restore paid buyer counts and rates in slip-api acquisition channels with
+  bounded SQL
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: verification, knowledge_closeout'
+  at: '2026-12-18T03:18:03Z'
+  operator: codex
+- phase: 'gate verification: absent -> pending'
+  agent: pm
+  reason: Verify buyer semantics and PostgreSQL query plan locally
+  at: '2026-12-18T03:18:03Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-18T03:18:03Z'
+  operator: codex
+- phase: 'gate verification: pending -> pass'
+  agent: orchestrator
+  reason: Local buyer regression, overview UI fixtures, SQL plan and Go checks passed
+  at: '2026-12-18T03:21:03Z'
+  operator: codex
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T032103Z-01a28710-8784-7d72-9993-43327555c5d0-vs-acquisition.yaml'
+  at: '2026-12-18T03:21:04Z'
+  operator: codex
+- phase: 'check_after: 2026-12-19T11:50:00+07:00'
+  agent: pm
+  reason: First live usage may fall outside the deployment observation window.
+  at: '2026-12-18T04:49:51Z'
+  operator: codex
+- phase: assigned -> done
+  agent: dev
+  at: '2026-12-18T04:52:08Z'
+  operator: codex
+  reason: 'Earth approved staging and production after passing QA. #244 main eed9ad5,
+    #245 staging c205d1d..94c84d6 ECS 257 to 258, ev-020/022/026/030. #247 prod a750a5a..deb3209
+    ECS 196 to 197 rollback 196. ev-032/033/036/037/038/039. No production endpoint
+    samples in release window.'
+completion_gates:
+  verification:
+    status: pass
+    actor: orchestrator
+    reason: Local buyer regression, overview UI fixtures, SQL plan and Go checks passed
+    updated_at: '2026-12-18T03:21:03Z'
+    evidence_refs:
+    - ev-006
+    - ev-008
+    - ev-009
+    - ev-010
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T032103Z-01a28710-8784-7d72-9993-43327555c5d0-vs-acquisition.yaml'
+    updated_at: '2026-12-18T03:21:04Z'
+    evidence_refs: []
+check_after:
+  at: '2026-12-19T11:50:00+07:00'
+  what: Review authenticated production GET acquisition-channels count, latency and
+    5xx since revision 197. If no samples, report that explicitly.
