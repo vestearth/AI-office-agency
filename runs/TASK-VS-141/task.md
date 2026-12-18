@@ -12,7 +12,7 @@ Rollback: the previous slip-front-end task definition.
 
 ## Result, 2026-12-18
 
-- #105 (`cd9a1f8`) is open into main. Its tree is identical to `0e090fd`, the
+- #105 (`cd9a1f8`) restores #101. Its tree is identical to `0e090fd`, the
   version reviewed and opened on staging in TASK-VS-139. 305 tests, lint,
   typecheck and build pass (ev-001). It was not opened in a browser again.
 - #105 merged into main as `6da79a7`; #106 promoted it to staging (`4c06c23`,
