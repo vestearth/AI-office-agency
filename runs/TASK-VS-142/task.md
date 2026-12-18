@@ -23,3 +23,24 @@ viewsupat's two commits on slip-front-end `main`, promoted as they are:
   no KYC; the test account has 21 shops.
 - Earth accepted staging without the KYC check.
 - Not on production.
+
+## Second promote, 2026-12-18
+
+Earth asked for viewsupat's three commits of the day: `d84dc3b`, `7149423` and
+`04b491d` (KYC onboarding empty state and type choice: layout and text wrapping,
+CSS only).
+
+- On `04b491d`: 305 tests, lint, typecheck and build pass; Tailwind is 4.3.3 and
+  the built CSS has the new `wrap-break-word` class (ev-004). ev-003 is a failed
+  run of the same check: a wrong checkout path, nothing ran.
+- #109 merged main into staging as `51653ad`. **It also carried `b356b27`**,
+  which viewsupat pushed to main at 10:26, between the check and the PR. Earth
+  had not named it. The script's guard that main was still `04b491d` did not
+  stop it. It changes the hint under "shops that need attention" on the home
+  page from the list of shop names to one fixed sentence (th and en added).
+- Checked after the fact on `b356b27`: 305 tests, lint, typecheck and build pass
+  (ev-005). `slip-front-end-staging:200`, 1/1, same settings as `:199`, clean
+  start (ev-006). Rollback `:199`.
+- Seen on staging: the home tile reads "มีสาขาภายในบางร้านหยุดทำงานและต้องจัดการด่วน".
+  The KYC screens were not opened (the test account has shops).
+- Not on production.
