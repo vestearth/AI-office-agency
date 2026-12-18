@@ -43,4 +43,5 @@ CSS only).
   start (ev-006). Rollback `:199`.
 - Seen on staging: the home tile reads "มีสาขาภายในบางร้านหยุดทำงานและต้องจัดการด่วน".
   The KYC screens were not opened (the test account has shops).
+- Earth decided to keep `b356b27` on staging.
 - Not on production.

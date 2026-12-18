@@ -1,18 +1,18 @@
 ---
 task_id: TASK-VS-142
 task_label: Promote viewsupat's stopped-branch colour and KYC button fixes to staging
-phase: pending
-state: pending
+phase: done
+state: done
 iteration: 0
-current_agent: pm
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-18'
-updated_at: '2026-12-18'
+updated_at: '2026-12-18T03:34:27Z'
 history:
 - phase: created -> pending
   agent: pm
@@ -62,6 +62,16 @@ history:
     Earth accepted it without that check on 2026-12-18.'
   at: '2026-12-18T03:21:11Z'
   operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T033427Z-verifyslip-viewsupat-ui-promote.yaml'
+  at: '2026-12-18T03:34:27Z'
+  operator: claude
+- phase: pending -> done
+  agent: pm
+  reason: All gates pass; viewsupat's commits through b356b27 are on staging, not production
+  at: '2026-12-18T03:34:27Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -90,9 +100,8 @@ completion_gates:
     evidence_refs:
     - ev-002
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-18T03:12:07Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T033427Z-verifyslip-viewsupat-ui-promote.yaml'
+    updated_at: '2026-12-18T03:34:27Z'
     evidence_refs: []
