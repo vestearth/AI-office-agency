@@ -67,6 +67,13 @@ history:
     that image, 1 of 1, with the same settings as :197. Rollback :197."
   at: '2026-12-18T02:06:12Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Signed in on staging (slip-front-end-staging:198): an active LINE plan
+    shows 0.205 credits per check, equal to 14,999 / 73,323, and an unopened API channel
+    shows a dash. Thai only; English checked in the served messages.'
+  at: '2026-12-18T02:11:47Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -94,12 +101,14 @@ completion_gates:
     evidence_refs:
     - ev-003
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: on staging the branch detail card shows the same rate as the plan's price
-      divided by its quota
-    updated_at: '2026-12-17T20:54:33Z'
-    evidence_refs: []
+    reason: 'Signed in on staging (slip-front-end-staging:198): an active LINE plan
+      shows 0.205 credits per check, equal to 14,999 / 73,323, and an unopened API
+      channel shows a dash. Thai only; English checked in the served messages.'
+    updated_at: '2026-12-18T02:11:47Z'
+    evidence_refs:
+    - ev-003
   knowledge_closeout:
     status: pending
     actor: pm

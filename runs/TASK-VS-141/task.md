@@ -20,4 +20,7 @@ Rollback: the previous slip-front-end task definition.
   shows a clean start, and th/en messages carry the credit rate texts (ev-003).
   ev-002 has the same output but its error check read the previous task's log
   file; ev-003 is the corrected run.
+- Opened on staging, signed in by Earth: an active LINE plan shows "เรต: 0.205
+  เครดิต / ครั้ง" (14,999 / 73,323) and an unopened API channel shows
+  "เรต: - เครดิต / ครั้ง". English was checked only in the served messages.
 - Production still shows "1 token / ครั้ง" (`722eaa7`).
