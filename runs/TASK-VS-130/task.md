@@ -26,7 +26,7 @@ Worktree: `/Users/earth/Documents/GitHub/slip-admin-TASK-VS-130`.
 
 ## Result (2026-12-16)
 
-Pull request: https://github.com/SparqLab/slip-admin/pull/101 (`cc500f6`), merged to `main` as `ef04c91` and on staging since 2026-12-16 (PR 102, `slip-admin-staging:153`). Not on production. Tests pass (ev-001), type check and build pass (ev-002). `package-visibility.test.ts` needs `bun test`, also on `main`. The repository has no lint setup. The screen was checked in the built-in browser on a local mock with made-up data, at desktop and phone width.
+Pull request: https://github.com/SparqLab/slip-admin/pull/101 (`cc500f6`), merged to `main` as `ef04c91` and on staging since 2026-12-16 (PR 102, `slip-admin-staging:153`), and on production since 2026-12-18 (PR 105, see TASK-VS-131). Tests pass (ev-001), type check and build pass (ev-002). `package-visibility.test.ts` needs `bun test`, also on `main`. The repository has no lint setup. The screen was checked in the built-in browser on a local mock with made-up data, at desktop and phone width.
 
 Reviewed in a second session: no blocking finding. The real screen code also passed against local slip-api builds with the review switch on and off, and against the older API.
 
@@ -42,5 +42,5 @@ slip-api answers 409 only when two saves overlap. A form left open can still ove
 
 ## Next
 
-- Production and the switch wait for Earth.
+- Done on 2026-12-18: production (PR 105) and the switch (TASK-VS-145).
 - Staging runs out of database connections during a deploy and when the admin overview loads, because `POSTGRES_MAX_CONNS` is not set there (default 100, the database allows 81). This is older than this change.

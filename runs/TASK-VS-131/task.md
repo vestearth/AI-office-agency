@@ -19,7 +19,7 @@ Worktree: `/Users/earth/Documents/GitHub/slip-admin-TASK-VS-131`.
 
 ## Result (2026-12-16)
 
-Pull request: https://github.com/SparqLab/slip-admin/pull/103 (`1a97880`), merged to `main` as `bfd49e9` on 2026-12-16 at Earth's request. The merged tree equals the tested tree. Promoted to staging by PR 104 (`57c2e8a`) on 2026-12-16; `slip-admin-staging:154` runs that image and is healthy. Rollback: `slip-admin-staging:153`. Not on production. Tests pass (ev-003), type check and build pass (ev-004). Screen checked in the built-in browser on a local mock.
+Pull request: https://github.com/SparqLab/slip-admin/pull/103 (`1a97880`), merged to `main` as `bfd49e9` on 2026-12-16 at Earth's request. The merged tree equals the tested tree. Promoted to staging by PR 104 (`57c2e8a`) on 2026-12-16; `slip-admin-staging:154` runs that image and is healthy. Rollback: `slip-admin-staging:153`. On production since 2026-12-18 (below). Tests pass (ev-003), type check and build pass (ev-004). Screen checked in the built-in browser on a local mock.
 
 The independent reviewer approved the first commit (`74d5283`) with four notes. The second commit fixes them, with tests. PR 104 says that commit was also reviewed before the promotion, with no blocking finding; that review was done in the SPAR-64 closeout session. The main note: another account opened behind the confirm dialog could receive the confirmed number and names.
 
@@ -31,6 +31,11 @@ Not checked: a PromptPay account or a deleted account on staging, and whether an
 
 A save by someone else between the check and the save is still missed. Closing that needs slip-api to accept the `updated_at` that the form was opened with.
 
-## Next
+## Production (2026-12-18)
 
-Production needs this change together with PR 101, before the switch goes on there. That waits for Earth.
+Earth said "ขึ้น production เลย". PR 105 (https://github.com/SparqLab/slip-admin/pull/105) took PR 101 and PR 103 to `prod` as `fcee79e`, with no other commits. The merged tree equals the staging tree (`b59099b`).
+
+- Before the merge, on `57c2e8a`: type check and build pass. `npm test` passes 97 of 98; `package-visibility.test.ts` imports `bun:test`, fails under node on the old `prod` too, and passes with bun.
+- Live: `slip-admin-production:136`, image `production-sha-fcee79e`, 1 of 1 task. Only the image changed from `:135`. Clean start, the login page answers 200, and the served code contains the names field (ev-006).
+- Rollback: `slip-admin-production:135`.
+- The review switch went on about two hours earlier the same day (TASK-VS-145). Nobody has opened the names screen on production yet.
