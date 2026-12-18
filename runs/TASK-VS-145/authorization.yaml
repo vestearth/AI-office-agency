@@ -1,0 +1,23 @@
+---
+task_id: TASK-VS-145
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth answered 'เปิดเลย' in this Claude session on 2026-12-18 to the question
+    whether to turn the switch on in production now
+  at: '2026-12-18T05:22:16Z'
+  action: deploy_production
+  scope: 'slip-api-production: register a copy of slip-api-production:196 with only
+    PAYMENT_RECEIVER_NAME_REVIEW=true added and roll the service; rollback to :196'
+- id: authz-002
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: Earth said 'เปิดบน staging' on 2026-12-15 (recorded in runs/TASK-VS-122/task.md
+    and its ev-004); copied here so this run's staging gate points at it
+  at: '2026-12-18T05:32:43Z'
+  action: deploy_staging
+  scope: PAYMENT_RECEIVER_NAME_REVIEW=true on slip-api-staging (slip-api-staging:250,
+    kept by later deploys)

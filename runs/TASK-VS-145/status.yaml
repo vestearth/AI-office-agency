@@ -1,0 +1,169 @@
+---
+task_id: TASK-VS-145
+task_label: 'SPAR-64 step 3: turn on receiver name review in production'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: devops
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: devops
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, deploy_staging,
+    staging_acceptance, deploy_production, production_acceptance, knowledge_closeout'
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: the change is verified on the reviewed commit (tests or checks that ran)
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate deploy_staging: absent -> pending'
+  agent: pm
+  reason: the staging deploy ran from the reviewed commit
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate staging_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working on staging
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate deploy_production: absent -> pending'
+  agent: pm
+  reason: the production deploy ran from the commit accepted on staging
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate production_acceptance: absent -> pending'
+  agent: pm
+  reason: the change is observed working in production
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-18T04:29:47Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: devops
+  reason: 'Config-only change: the code it switches on is TASK-VS-122/129 on origin/prod,
+    tested there. Rendered :198 differs from live :197 only by PAYMENT_RECEIVER_NAME_REVIEW=true
+    (masked diff in ev-002).'
+  at: '2026-12-18T05:32:51Z'
+  operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: Switch on in staging since 2026-12-15 as slip-api-staging:250 (TASK-VS-122
+    ev-004); still true in the live staging task definition on 2026-12-18.
+  at: '2026-12-18T05:32:51Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: devops
+  reason: '2026-12-18: two held test rows reviewed in the staging admin screen. Approve
+    credited 103 (INV-2569-000009), reject kept the reason, wallet 101 to 204, two
+    top_up_review activity rows, POST reject 200 and POST approve 200 once each. Earth
+    watched and asked to go on.'
+  at: '2026-12-18T05:32:51Z'
+  operator: claude
+- phase: 'gate deploy_production: pending -> pass'
+  agent: devops
+  reason: Registered slip-api-production:198 = live :197 (image production-sha-deb3209)
+    plus PAYMENT_RECEIVER_NAME_REVIEW=true; rolled 05:22-05:31Z, 3/3 tasks RUNNING
+    HEALTHY on :198, steady state. Base moved from :196 to :197 (TASK-VS-143 image
+    only, same env) between prep and run; rollback target is :197.
+  at: '2026-12-18T05:32:51Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: devops
+    reason: 'Config-only change: the code it switches on is TASK-VS-122/129 on origin/prod,
+      tested there. Rendered :198 differs from live :197 only by PAYMENT_RECEIVER_NAME_REVIEW=true
+      (masked diff in ev-002).'
+    updated_at: '2026-12-18T05:32:51Z'
+    evidence_refs:
+    - ev-002
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-production:198
+      url: https://github.com/SparqLab/slip-api/pull/230
+  deploy_staging:
+    status: pass
+    actor: devops
+    reason: Switch on in staging since 2026-12-15 as slip-api-staging:250 (TASK-VS-122
+      ev-004); still true in the live staging task definition on 2026-12-18.
+    updated_at: '2026-12-18T05:32:51Z'
+    evidence_refs: []
+    requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-002
+    authorization_through: authz-002
+    after:
+    - implementation_verification
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-staging:250
+      url: https://github.com/SparqLab/slip-api/pull/230
+  staging_acceptance:
+    status: pass
+    actor: devops
+    reason: '2026-12-18: two held test rows reviewed in the staging admin screen.
+      Approve credited 103 (INV-2569-000009), reject kept the reason, wallet 101 to
+      204, two top_up_review activity rows, POST reject 200 and POST approve 200 once
+      each. Earth watched and asked to go on.'
+    updated_at: '2026-12-18T05:32:51Z'
+    evidence_refs: []
+    after:
+    - deploy_staging
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-staging
+      url: https://admin-staging.up-slip.com/
+  deploy_production:
+    status: pass
+    actor: devops
+    reason: Registered slip-api-production:198 = live :197 (image production-sha-deb3209)
+      plus PAYMENT_RECEIVER_NAME_REVIEW=true; rolled 05:22-05:31Z, 3/3 tasks RUNNING
+      HEALTHY on :198, steady state. Base moved from :196 to :197 (TASK-VS-143 image
+      only, same env) between prep and run; rollback target is :197.
+    updated_at: '2026-12-18T05:32:51Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    requires_authorization: deploy_production
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-002
+    after:
+    - staging_acceptance
+    requires_record: true
+    ran:
+      by: claude
+      ref: slip-api-production:198
+      url: https://github.com/SparqLab/slip-api/actions/workflows/deploy-production.yml
+  production_acceptance:
+    status: pending
+    actor: pm
+    reason: the change is observed working in production
+    updated_at: '2026-12-18T04:29:47Z'
+    evidence_refs: []
+    after:
+    - deploy_production
+    requires_record: true
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-18T04:29:47Z'
+    evidence_refs: []
