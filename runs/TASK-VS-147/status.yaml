@@ -1,0 +1,82 @@
+---
+task_id: TASK-VS-147
+task_label: 'Queue: say why a job ended without checking the slip'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-18T08:51:36Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression tests seen failing before the fix, then build, vet and the full
+    suite on PostgreSQL 16 without skips
+  at: '2026-12-18T08:51:36Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-18T08:51:36Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: Regression tests failed on main's code (ev-001). Build, vet and the full
+    suite pass on PostgreSQL 16 without skips (ev-002).
+  at: '2026-12-18T11:32:37Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: dev
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T113237Z-verifyslip-queue-failure-reasons.yaml'
+  at: '2026-12-18T11:32:37Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: Re-verified after the run limit. Run-limit tests failed on 875ca8a (ev-007)
+    and the reason tests on main (ev-001). Build, vet and the full suite pass at 7c5e9d9
+    on fresh PostgreSQL 16 databases without skips (ev-009).
+  at: '2026-12-18T11:58:09Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'Re-verified after the review fixes. Build, vet and the full suite pass
+    at ce4d99b on fresh PostgreSQL 16 databases without skips (ev-010). The new assertions
+    fail when the line they cover is removed (ev-011). Earlier red runs: ev-001, ev-007.'
+  at: '2026-12-18T13:54:29Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'Re-verified after the review fixes. Build, vet and the full suite pass
+      at ce4d99b on fresh PostgreSQL 16 databases without skips (ev-010). The new
+      assertions fail when the line they cover is removed (ev-011). Earlier red runs:
+      ev-001, ev-007.'
+    updated_at: '2026-12-18T13:54:29Z'
+    evidence_refs:
+    - ev-001
+    - ev-007
+    - ev-010
+    - ev-011
+    ran:
+      by: operator
+      ref: ce4d99bce0789866fbd51d893db932ae3f765341
+      url: https://github.com/SparqLab/slip-api/pull/251
+  knowledge_closeout:
+    status: pass
+    actor: dev
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261218T113237Z-verifyslip-queue-failure-reasons.yaml'
+    updated_at: '2026-12-18T11:32:37Z'
+    evidence_refs: []

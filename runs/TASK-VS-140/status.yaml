@@ -1,0 +1,81 @@
+---
+task_id: TASK-VS-140
+task_label: 'Queue worker: drain on shutdown, and no rejection for our own infrastructure
+  errors'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-17T20:48:41Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression tests seen failing before the fix, then build, vet and the full
+    suite on PostgreSQL 16 without skips
+  at: '2026-12-17T20:48:41Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-17T20:48:41Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: Both regression tests failed before the fix. Build, vet and the full suite
+    pass on PostgreSQL 16 without skips (1100 tests). ev-001 is an earlier run that
+    hit a flaky plan test which also fails on main right after ANALYZE verifications.
+  at: '2026-12-17T21:57:59Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: dev
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T215759Z-verifyslip-queue-drain.yaml'
+  at: '2026-12-17T21:57:59Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: Re-verified on ef30398 after the review follow-up (flaky test, drain test,
+    README). Build, vet and the full suite pass on PostgreSQL 16 without skips (1101
+    tests).
+  at: '2026-12-18T08:52:20Z'
+  operator: claude
+- phase: merged to main
+  agent: dev
+  reason: 'slip-api 241 merged to main as a068d70 (head ef30398), relayed by the
+    session that merged it with the operator approval given there. Merged tree b172b320
+    is the tree tested before the merge (ev-004). Not in staging or prod; neither is
+    approved.'
+  at: '2026-12-18T08:52:20Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: Re-verified on ef30398 after the review follow-up (flaky test, drain test,
+      README). Build, vet and the full suite pass on PostgreSQL 16 without skips (1101
+      tests).
+    updated_at: '2026-12-18T08:52:20Z'
+    evidence_refs:
+    - ev-003
+    ran:
+      by: operator
+      ref: ef303981712fe745d84399c6c388c2d46fb12771
+      url: https://github.com/SparqLab/slip-api/pull/241
+  knowledge_closeout:
+    status: pass
+    actor: dev
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261217T215759Z-verifyslip-queue-drain.yaml'
+    updated_at: '2026-12-17T21:57:59Z'
+    evidence_refs: []

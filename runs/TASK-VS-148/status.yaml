@@ -1,0 +1,169 @@
+---
+task_id: TASK-VS-148
+task_label: LINE Up-Slip Bot and package charges must stop when the owner is suspended
+  or the shop is closed
+phase: pending
+state: pending
+iteration: 0
+current_agent: pm
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-21'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-18T09:01:09Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression tests seen failing before the fix, then build, vet and the full
+    suite on PostgreSQL 16
+  at: '2026-12-18T09:01:09Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-18T09:01:09Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: new tests fail on origin/main a068d70; vet and the full suite pass on PostgreSQL
+    16. Both ran on the working tree that was then committed unchanged as 2a43c20
+  at: '2026-12-18T09:13:39Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: Second part added (slip-api PR 252). The new tests fail on main's code at
+    e4ac75d (ev-009). Vet and the full suite pass at e93b5e3 on an empty PostgreSQL
+    16 without skips (ev-010, ev-011), and the 32-case charge check takes nothing
+    in any closed state (ev-012).
+  at: '2026-12-18T20:53:04Z'
+  operator: claude
+- phase: 'check_after: 2026-12-22T03:30:00Z'
+  agent: pm
+  reason: promoted to prod 2026-12-21T03:29Z (PR 253)
+  at: '2026-12-21T03:44:30Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'First part promoted to prod with TASK-VS-140 (slip-api PR 253, ca13214..06bc4f1,
+    slip-api-production:200, rollback :199): 0 5xx and 0 ERROR in the 12 minutes after
+    (ev-016; ev-015 is the same check with a script fault). Third part added (slip-api
+    PR 254 at fc3103e, slip-front-end PR 111 at 486d17e): new API tests fail on main''s
+    code (ev-013), vet, build and full suite pass (ev-014), portal tests, ESLint and
+    typecheck pass (ev-020). Independent review: approve with nits on both.'
+  at: '2026-12-21T04:02:42Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'All earlier parts as recorded before (ev-013, ev-014, ev-016, ev-020),
+    second and third parts on staging (ev-021, ev-022, ev-023). Branch status fix
+    added (slip-front-end PR 113 at e84c342, merged as 6fc974f): new tests fail on
+    the code before the fix (ev-024), 325 tests, ESLint and typecheck pass (ev-026).
+    Independent review: approve after one correction.'
+  at: '2026-12-21T05:28:40Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'Earlier parts as recorded before. Branch status fix (slip-front-end PR
+    113, merged as 6fc974f; ev-024, ev-026) and the buy button and allowed IPs fix
+    (PR 114 at 4479317, merged as 0e48fbb): new tests fail on the code before the
+    fix (ev-027), 334 tests, ESLint and typecheck pass (ev-029). Independent review
+    approved both. Neither is on staging yet.'
+  at: '2026-12-21T05:45:44Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'Earlier parts as recorded before. Branch status fix (slip-front-end PR
+    113) and the buy button and allowed IPs fix (PR 114): new tests fail on the code
+    before the fix (ev-027), 334 tests, ESLint and typecheck pass (ev-029), independent
+    review approved both. On staging as b26db54 (PR 115): rollout, config, served
+    code and logs pass (ev-031), and the refresh cases were seen on the test shop.
+    Not on prod.'
+  at: '2026-12-21T05:57:02Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'Earlier parts as recorded before. Portal on prod as 8848ecf (slip-front-end
+    PR 116) without 523c383 and b0f9521, on Earth''s choice: 334 tests, ESLint, typecheck
+    and build pass on the released tree (ev-032); rollout, config, served code and
+    logs pass (ev-033). Not tried signed in on prod. slip-api parts 2 and 3 are on
+    staging only.'
+  at: '2026-12-21T09:06:15Z'
+  operator: claude
+- phase: 'check_after: 2026-12-22T03:30:00Z'
+  agent: pm
+  reason: portal promoted to prod 2026-12-21T09:05Z; no customer request on these
+    routes yet
+  at: '2026-12-21T09:06:15Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'All parts are on prod. slip-api PR 256 (06bc4f1..80cd795) without watcharapol''s
+    four commits, on Earth''s choice: vet, build and 1268 tests pass on the released
+    tree (ev-038), the previous prod code runs on the migrated database (ev-040),
+    rollout, settings, migrations and 12 minutes of traffic pass (ev-042). Portal
+    as recorded before (ev-032, ev-033). Not seen on prod: a closed shop, a top-up,
+    a batch or a queued slip.'
+  at: '2026-12-21T10:18:08Z'
+  operator: claude
+- phase: 'check_after: 2026-12-22T03:30:00Z'
+  agent: pm
+  reason: slip-api promoted to prod 2026-12-21T10:05Z (PR 256); no top-up, queue or
+    closed-shop traffic seen yet
+  at: '2026-12-21T10:18:08Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'All parts are on prod. slip-api PR 256 (06bc4f1..80cd795) without watcharapol''s
+      four commits, on Earth''s choice: vet, build and 1268 tests pass on the released
+      tree (ev-038), the previous prod code runs on the migrated database (ev-040),
+      rollout, settings, migrations and 12 minutes of traffic pass (ev-042). Portal
+      as recorded before (ev-032, ev-033). Not seen on prod: a closed shop, a top-up,
+      a batch or a queued slip.'
+    updated_at: '2026-12-21T10:18:08Z'
+    evidence_refs:
+    - ev-013
+    - ev-014
+    - ev-016
+    - ev-020
+    - ev-021
+    - ev-022
+    - ev-023
+    - ev-024
+    - ev-026
+    - ev-027
+    - ev-029
+    - ev-031
+    - ev-032
+    - ev-033
+    - ev-038
+    - ev-040
+    - ev-042
+    ran:
+      by: operator
+      ref: 80cd795e2f0a38a4bf1b4dde5fa8f28a2fb7c069
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-18T09:01:09Z'
+    evidence_refs: []
+check_after:
+  at: '2026-12-22T03:30:00Z'
+  what: 'slip-api production since 2026-12-21T10:05:20Z (slip-api-production:201):
+    5xx and ERROR lines, any ''line shop'' status lookup failure, ''slip image'' warnings
+    (S3 refusing a held top-up photo), ''queue job ended at the run limit'', and 403
+    ''shop is closed''. Portal since 2026-12-21T09:04:09Z (slip-front-end-production:139):
+    requests on /v1/merchants*, their 4xx and 5xx, branch updates that succeed, and
+    error lines in /ecs/slip-front-end-production'

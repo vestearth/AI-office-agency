@@ -1,0 +1,63 @@
+---
+task_id: TASK-VS-146
+task_label: 'SPAR-106 R5: report recorded quota units per slip and batch'
+phase: assigned
+state: assigned
+iteration: 0
+current_agent: dev
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-18'
+updated_at: '2026-12-18'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-18T08:24:22Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: tests ran on the reviewed commit; no merge or deploy approved
+  at: '2026-12-18T08:24:22Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-18T08:24:22Z'
+  operator: claude
+- phase: review_observations_recorded
+  agent: pm
+  reason: 'Step 0E Slip API review evidence: TASK-VS-146'
+  at: '2026-12-20T20:38:17Z'
+  review_observations:
+  - repository: sparqlab/slip-api
+    pr: 248
+    reviewed_revision: 288cff6a0c949fe485ee58a3c88645a90ddec069
+    verdict_ref: multica:comment:01a2886b-965d-70f4-955f-9cd09a4ac10d
+    verdict_at: '2026-12-18T09:11:21Z'
+    scope: 'Independent review by Michael De Santa (implementer Claude Speed / TASK-VS-146)
+      of PR 248 at 288cff6: recorded quota_units, SPAR-67 charging unchanged, migration
+      099. APPROVE. Merge-order note with PR 246 is a merge condition, not a confirmed
+      product defect. Merge head is later merge-main commit 2050f0c; no typed review
+      of that SHA.'
+    disposition: no_defect
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pending
+    actor: pm
+    reason: tests ran on the reviewed commit; no merge or deploy approved
+    updated_at: '2026-12-18T08:24:22Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-18T08:24:22Z'
+    evidence_refs: []

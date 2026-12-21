@@ -74,4 +74,8 @@ is the landing site, behind Basic Auth, and is not part of this task.)
   its own plan is listed first with the "สำหรับคุณ" label.
 - The customer who reported it confirmed seeing the plan (told by Earth,
   2026-12-17).
+- On 2026-12-17, Earth confirmed the API channel change-package dialog on
+  production and shared a screenshot in the task chat. The 365-day tab is
+  active, the Exclusive plan is listed first with the “สำหรับคุณ” badge, and
+  its selection control is unchecked.
 - Rollback: `slip-api-production:190`, `slip-front-end-production:131`.

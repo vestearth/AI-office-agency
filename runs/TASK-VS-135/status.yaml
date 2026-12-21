@@ -121,6 +121,51 @@ history:
     not yet seen in production traffic; check_after 2026-12-25.
   at: '2026-12-18T03:06:19Z'
   operator: claude
+- phase: review_observations_recorded
+  agent: pm
+  reason: 'Step 0E Slip API review evidence: TASK-VS-135'
+  at: '2026-12-20T20:38:16Z'
+  review_observations:
+  - repository: sparqlab/slip-api
+    pr: 238
+    reviewed_revision: be057789620bf1b96a5c6a0fe31f4272b99540ff
+    verdict_ref: multica:comment:01a28345-6dfa-7703-9e41-b183070adb7a
+    verdict_at: '2026-12-17T09:11:35Z'
+    scope: 'Independent review by Michael De Santa of PR 238 at be05778: lease, fencing,
+      recovery, migration. REQUEST_CHANGES. Confirmed B1 duplicate migration 096 and
+      M1 webhook_started parked as EXPIRED with outcome cleared. MINOR m1/m2 missing
+      tests and m3 migration lock were not treated as blocking.'
+    disposition: defects_found
+    findings:
+    - id: pr238-b1-duplicate-migration-096
+      evidence_refs:
+      - multica:comment:01a28345-6dfa-7703-9e41-b183070adb7a
+      defect_class: data_migration
+    - id: pr238-m1-webhook-started-expired-result-loss
+      evidence_refs:
+      - multica:comment:01a28345-6dfa-7703-9e41-b183070adb7a
+      defect_class: logic_error
+  - repository: sparqlab/slip-api
+    pr: 238
+    reviewed_revision: 6b478e59e9f729dfd29f8abf3f3c4ca5088a8006
+    verdict_ref: multica:comment:01a2851a-5a5a-779d-a2e6-881f0e37e9ff
+    verdict_at: '2026-12-17T17:43:46Z'
+    scope: Independent review by Michael De Santa of PR 238 at 6b478e5 after B1/M1/m1/m2
+      fixes. APPROVE. Remaining MINOR items (interrupted cancel, result_saved fence
+      test, shutdown wait, deleted-branch loop) were not treated as blocking merge.
+      Later round does not supersede the earlier defects_found occurrence.
+    disposition: no_defect
+  - repository: sparqlab/slip-api
+    pr: 238
+    reviewed_revision: fd66c3799dc67a7d6f20512887c42cdd42eecea0
+    verdict_ref: multica:comment:01a285a7-2cf6-7048-a195-1af1dfd1209c
+    verdict_at: '2026-12-17T20:17:35Z'
+    scope: 'Independent review by Michael De Santa of PR 238 at merged head fd66c37:
+      cancelled bank call, result_saved fence test, deleted-branch close. APPROVE.
+      Merge commit 5d2db6a tree equals head tree. Later clean round does not erase
+      the earlier confirmed findings unless superseded.'
+    disposition: no_defect
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
