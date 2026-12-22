@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # office-git-sync.sh — opt-in git auto-sync for multi-user mode
-# (docs/multi-user-git.md). run-agent.sh calls this around every dispatch so
-# the manual pull/push ritual disappears once git_sync.enabled is true.
+# (docs/multi-user-git.md). `run-agent.sh intake` calls pull; push is
+# yours to run after a role.
 #
 # Subcommands:
 #   pull                    rebase-pull the office repo

@@ -1,5 +1,9 @@
 # `run-agent.sh` workflow-vs-runtime classification
 
+> **Historical.** This classifies the 2,933-line `run-agent.sh` of 2026-08. Everything
+> in its Runtime and Boundary sections is gone; see
+> [run-agent-dispatch-retired.md](run-agent-dispatch-retired.md).
+
 Companion to [`docs/orchestration-boundary.md`](orchestration-boundary.md).
 Produced by reading the whole of `run-agent.sh` (2933 lines, as of this
 branch's base commit `c2aa3266`) top to bottom. Line numbers are

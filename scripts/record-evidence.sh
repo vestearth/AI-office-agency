@@ -67,8 +67,8 @@ else
   DIRTY="true"
 fi
 EXECUTED_AT="$(date -u +%FT%TZ)"
-# Run attribution (docs/run-records.md). run-agent.sh exports this for the whole
-# dispatch; it is empty when the wrapper is invoked by hand outside one — and is
+# Run attribution (docs/run-records.md). An adapter exports this for its
+# run; it is empty when the wrapper is invoked by hand outside one — and is
 # then recorded as null rather than guessed.
 RUN_ID="${AI_DEV_OFFICE_RUN_ID:-}"
 

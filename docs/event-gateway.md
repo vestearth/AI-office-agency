@@ -1,5 +1,9 @@
 # Event-Driven Agent Gateway
 
+> **Retired 2026-12.** `scripts/event-gateway.rb` is gone with the `run-agent.sh`
+> dispatcher it called ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). Kept as the design record;
+> the `gateway:` config and the ledger validator stay until the follow-up cleanup.
+
 The pipeline that turns an already-received external event — a GitHub issue
 comment, a CI callback, a future task-board/tester integration — into a normal
 `./run-agent.sh <TASK_ID> <AGENT>` dispatch, composing #17 (policy preflight)
@@ -16,7 +20,7 @@ event (github | test)
   -> ./run-agent.sh        the real, authoritative gate: preflight + ownership
 ```
 
-- Library + CLI: [`scripts/event-gateway.rb`](../scripts/event-gateway.rb)
+- Library + CLI: `scripts/event-gateway.rb`
 - Idempotency store: `runs/_gateway/ledger.yaml` (operational, gitignored)
 - External-ref mapping: `runs/_gateway/external-refs.yaml` (operational, gitignored)
 - Per-task audit mirror: `runs/<task-id>/gateway-events.yaml` (schema:

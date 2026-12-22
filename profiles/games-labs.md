@@ -3,8 +3,8 @@
 Use with:
 
 ```bash
-./ai-dev-office/run-agent.sh --profile games-labs <TASK_ID> reviewer
-OFFICE_PROFILE=games-labs ./ai-dev-office/run-agent.sh <TASK_ID> auto
+./ai-dev-office/run-agent.sh --profile games-labs verify <TASK_ID>
+OFFICE_PROFILE=games-labs ruby ai-dev-office/validate-yaml.rb <TASK_ID>
 ```
 
 Overlay file: `profiles/games-labs.yaml`. Merge contract: `docs/config-profile-merge-contract.md`.
@@ -13,8 +13,7 @@ Overlay file: `profiles/games-labs.yaml`. Merge contract: `docs/config-profile-m
 
 Choose `games-labs` when the target workspace is the Games Lab Go microservice monorepo and you want:
 
-- dependency guard enabled before reviewer/devops/auto runs
-- SocratiCode context provider in optional mode
+- the dependency guard's shared-lib policy
 - shared-lib alignment checks across services
 
 For non-Go or third-party projects, use `generic` or `go-microservice` instead. See [README.md](README.md).
@@ -44,7 +43,7 @@ When this profile is active in the Games Lab monorepo, agents must also follow t
 
 ## Dependency guard
 
-`run-agent.sh` runs `scripts/check-service-dependencies.sh` before `reviewer`, `devops`, and `auto` when `dependency_guard.enabled` is true (default for this profile).
+Nothing runs the guard for you. Before review or deploy work, run `bash ai-dev-office/scripts/check-service-dependencies.sh`.
 
 The guard enforces:
 

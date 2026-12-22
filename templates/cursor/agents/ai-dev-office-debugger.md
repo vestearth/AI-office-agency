@@ -27,8 +27,8 @@ Also obey repo-wide rules in `AGENTS.md` at the workspace root.
 - After completing your step, write `ai-dev-office/runs/<TASK_ID>/debugger-output.yaml` per the Output Contract in `agents/debugger.md`.
 - Validate when applicable: `ruby ai-dev-office/validate-yaml.rb <TASK_ID>`.
 
-## Bundled context
+## Task state
 
-From repo root: `./ai-dev-office/run-agent.sh <TASK_ID> debugger cursor` writes `ai-dev-office/runs/<TASK_ID>/.cursor-prompt.md`.
+From repo root: `./ai-dev-office/run-agent.sh status <TASK_ID>` shows the phase, the next role and the open gates.
 
 Treat `ai-dev-office/agents/debugger.md` as the single source of truth for this role; do not contradict it.

@@ -7,38 +7,37 @@ Commands assume the framework lives at `ai-dev-office/` relative to your workspa
 ```bash
 ./ai-dev-office/run-agent.sh intake "Fix wallet callback failure"
 TASK_ID="TASK-<PREFIX>-NNN" # use the exact id printed by intake
-./ai-dev-office/run-agent.sh "$TASK_ID" pm
-./ai-dev-office/run-agent.sh "$TASK_ID" dev
-./ai-dev-office/run-agent.sh "$TASK_ID" reviewer
+./ai-dev-office/run-agent.sh open "$TASK_ID" --title "Fix wallet callback" --preset staging
 ```
 
-PM creates `runs/<task-id>/task.md` and `status.yaml`, plans work, and assigns Dev or Dev-2.
-If upstream work is required, PM sets `phase: blocked` with `blocked_on`, `waiting_for`, and `ready: false`.
+`open` creates `runs/<task-id>/status.yaml` with the completion gates you chose (`--preset`,
+`--gate <name>:<reason>` or `--no-gates "<reason>"`). Write `runs/<task-id>/task.md` next.
 
-## Auto pipeline
+Then work through the roles in one session, PM → Dev or Dev-2 → Reviewer:
 
-`auto` is one optional, local execution path — a convenience loop over the
-same single-role dispatch shown above, not the required primary path. See
-[docs/orchestration-boundary.md](orchestration-boundary.md) for the
-workflow/runtime boundary and what already works without it.
+1. Read `agents/<role>.md`, `runs/<task-id>/task.md`, `status.yaml` and the earlier role outputs.
+2. Do the role's work and write `runs/<task-id>/<role>-output.yaml`.
+3. Record it, from the `ai-dev-office` directory, stopping at the first command that fails:
 
 ```bash
-./ai-dev-office/run-agent.sh "$TASK_ID" auto
+ruby validate-yaml.rb "$TASK_ID"
+ruby scripts/enforce-output-contract.rb "$TASK_ID" dev
+ruby scripts/sync-status-from-output.rb "$TASK_ID" dev \
+  "runs/$TASK_ID/status.yaml" "runs/$TASK_ID/dev-output.yaml" "$(date +%F)" in_review
 ```
 
-Runs PM → Dev → Reviewer → Done with routing to Debugger, DevOps, or Free Roam when needed.
-Auto mode stops on blocked tasks instead of dispatching downstream agents.
+The sync moves `current_agent` to the next role. `run-agent.sh` does not run agents
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)); for an unattended step, use
+**Start task** in the [dashboard](../dashboard/README.md).
 
-When PM sets `assignment.parallel: true` with valid parallel subtasks (`parallel_safe: true`,
-non-overlapping owned files, distinct `dev` and `dev-2` lanes), auto mode runs both dev agents
-concurrently, writes `dev-parallel.log` and `dev-2-parallel.log`, then routes to Reviewer.
-See `workflows/hybrid-default.yaml` and `tests/integration/auto-parallel.sh`.
+If upstream work is required, PM sets `phase: blocked` with `blocked_on`, `waiting_for`, and `ready: false`.
+Do not start the next role while a task is blocked.
 
 ## Profiles
 
 ```bash
-./ai-dev-office/run-agent.sh --profile generic "$TASK_ID" pm
-OFFICE_PROFILE=games-labs ./ai-dev-office/run-agent.sh "$TASK_ID" reviewer
+./ai-dev-office/run-agent.sh --profile generic status "$TASK_ID"
+OFFICE_PROFILE=games-labs ./ai-dev-office/run-agent.sh verify "$TASK_ID"
 ```
 
 See `docs/config-profile-merge-contract.md` and `profiles/README.md`.
@@ -60,7 +59,7 @@ invalid routing, malformed YAML, and `phase` vs `state` mismatches.
 ```
 
 Read-only summary of phase, routed agent, readiness, blocked dependencies, validation state,
-and suggested next command. Task ids may use `TASK-<PREFIX>-NNN`, `TASK-PKG-NNN`, or `TASK-NNN` (legacy; do not allocate new unprefixed ids when the registry is active) (see docs/multi-user-git.md).
+and the next role. Task ids may use `TASK-<PREFIX>-NNN`, `TASK-PKG-NNN`, or `TASK-NNN` (legacy; do not allocate new unprefixed ids when the registry is active) (see docs/multi-user-git.md).
 
 ## Operator helpers
 
@@ -113,9 +112,9 @@ User Request -> PM -> Dev/Dev-2 -> Reviewer -> Done
 ### Runtime state
 
 - `phase` and `state` should stay aligned; `in_review` is the reviewer queue after Dev handoff
-- `blocked` + `blocked_on` / `waiting_for` / `ready: false` gate dispatch
-- `current_agent` is enforced by `run-agent.sh`
-- `iteration` vs `office.config.yaml -> loop_guard.max_iterations` (default 8) escalates to Free Roam
+- `blocked` + `blocked_on` / `waiting_for` / `ready: false` mean no role should start
+- `current_agent` names the next role; the status writers set it
+- `iteration` counts rework rounds; past `office.config.yaml -> loop_guard.max_iterations` (default 8) hand the task to Free Roam
 - `runs/` is runtime state and should stay gitignored except for `runs/.gitkeep`
 
 ## Runbooks

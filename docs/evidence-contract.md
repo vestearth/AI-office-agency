@@ -64,8 +64,8 @@ evidence", and through the record: which `client` ran, under which `role`, at
 which `repo_sha`. The join is **one-directional**: evidence points at runs, runs
 carry no list of the evidence they produced.
 
-The value is read from `AI_DEV_OFFICE_RUN_ID`, which `run-agent.sh` exports for
-the duration of a dispatch. It uses the run-id grammar verbatim — this contract
+The value is read from `AI_DEV_OFFICE_RUN_ID`, which an adapter (the dashboard's
+Start task) sets for the scripts of its run. It uses the run-id grammar verbatim — this contract
 does not define a second one.
 
 `run_id` is `null` when that variable is unset or empty: the wrapper is

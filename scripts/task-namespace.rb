@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
 # Issue #55: the namespace rules a NEW task id must pass, for
-# `./run-agent.sh open`. They mirror, with the same messages, the two checks
-# run-agent.sh already makes inline: intake's prefix rules (grammar; PKG and GW
-# reserved) and the PM creation gate's registry rule (enforce_new_task_namespace:
-# once office.team.yaml lists prefixes, a new id must be TASK-<your prefix>-NNN,
-# or TASK-<P>-NNN for a registered P listed in office.extra_task_prefixes).
-# run-agent.sh keeps its inline copies because tests run it from a sandboxed
-# office without scripts/; tests/integration/open-task.sh (section N) pins the
-# messages against both.
+# `./run-agent.sh open`: intake's prefix rules (grammar; PKG and GW reserved) and
+# the registry rule (once office.team.yaml lists prefixes, a new id must be
+# TASK-<your prefix>-NNN, or TASK-<P>-NNN for a registered P listed in
+# office.extra_task_prefixes). run-agent.sh's intake keeps its own inline copy of
+# the prefix rules; tests/integration/open-task.sh (section N) pins the messages.
 
 require "yaml"
 

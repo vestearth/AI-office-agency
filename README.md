@@ -54,12 +54,13 @@ Detailed behavior lives in the linked docs; keep this README as an index.
 
 | Doc | Contents |
 |-----|----------|
-| [docs/getting-started.md](docs/getting-started.md) | First task, auto pipeline, status, validate, bootstrap |
-| [docs/orchestration-boundary.md](docs/orchestration-boundary.md) | `auto` as an optional local runner vs. the workflow/runtime boundary; workflow-vs-runtime classification and the task/transition contract |
+| [docs/getting-started.md](docs/getting-started.md) | First task, recording role outputs, status, validate, bootstrap |
+| [docs/orchestration-boundary.md](docs/orchestration-boundary.md) | The workflow/runtime boundary, and the task/transition contract (written before the dispatcher was retired) |
 | [docs/runtime-adapter-contract.md](docs/runtime-adapter-contract.md) | The stable interface an external runtime (Multica or otherwise) adapts to; the corrected Multica CLI finding; `scripts/adapter-status.rb` |
-| [docs/phase4-auto-runner-decision.md](docs/phase4-auto-runner-decision.md) | The #23 Phase 4 decision, with evidence: `run-agent.sh auto` remains fully supported — no alternative execution path has proven stable enough to warrant legacy/compatibility mode or removal |
-| [docs/codex.md](docs/codex.md) | Codex CLI runner (default) and co-conductor, auto-switch |
-| [docs/cursor.md](docs/cursor.md) | Cursor CLI Agent / IDE runner and default subagent |
+| [docs/phase4-auto-runner-decision.md](docs/phase4-auto-runner-decision.md) | Superseded: the 2026-08 decision to keep `run-agent.sh auto` |
+| [docs/run-agent-dispatch-retired.md](docs/run-agent-dispatch-retired.md) | `run-agent.sh` no longer runs agents: what to use instead, and why |
+| [docs/codex.md](docs/codex.md) | Codex as conductor |
+| [docs/cursor.md](docs/cursor.md) | Cursor as default subagent and IDE lane |
 | [docs/claude.md](docs/claude.md) | Claude primary conductor (interactive lane) |
 | [docs/antigravity.md](docs/antigravity.md) | Antigravity CLI research / wide-context subagent and advisory lane |
 | [docs/gemini.md](docs/gemini.md) | Superseded pointer (historical Gemini naming) |
@@ -72,16 +73,15 @@ Detailed behavior lives in the linked docs; keep this README as an index.
 | [profiles/games-labs.md](profiles/games-labs.md) | Games Lab monorepo overlay (dependency guard, shared-lib policy) |
 | [SKILL.md](SKILL.md) | Codex and Cursor skill entrypoint |
 
-Claude and Codex are the **conductors**: a human commands one of them to own a task, solo or delegating to subagents (Cursor, Antigravity CLI) — see the operator model in [AGENTS.md](AGENTS.md#operator-model-conductor-and-subagent). Inside a formal run, `run-agent.sh` selects the automated runner (Codex, then Cursor); Claude and Antigravity CLI are never automated runners there, only optional advisory passes.
+Claude and Codex are the **conductors**: a human commands one of them to own a task, solo or delegating to subagents (Cursor, Antigravity CLI) — see the operator model in [AGENTS.md](AGENTS.md#operator-model-conductor-and-subagent). No script picks a runner: a role's work is done in the conductor's session, or by the CLI chosen in the dashboard's Start task.
 
 ## Quick commands
 
 ```bash
-./ai-dev-office/run-agent.sh TASK-011 pm
-./ai-dev-office/run-agent.sh TASK-011 auto
-./ai-dev-office/run-agent.sh --profile generic TASK-011 dev
-./ai-dev-office/run-agent.sh status TASK-011
-ruby ai-dev-office/validate-yaml.rb TASK-011
+./ai-dev-office/run-agent.sh intake "Fix wallet callback failure"
+./ai-dev-office/run-agent.sh open TASK-EAR-011 --title "Fix wallet callback" --preset staging
+./ai-dev-office/run-agent.sh status TASK-EAR-011
+ruby ai-dev-office/validate-yaml.rb TASK-EAR-011
 ```
 
 ## Integration tests
@@ -112,7 +112,7 @@ ai-dev-office/
   AGENTS.md                 # Framework rules (portable)
   office.config.yaml        # Active config (may be workspace-specific)
   office.config.example.yaml
-  run-agent.sh
+  run-agent.sh              # Task helpers: open, intake, status, verify, cleanup, scaffold
   validate-yaml.rb
   agents/                   # Role prompts (single source of truth)
   workflows/

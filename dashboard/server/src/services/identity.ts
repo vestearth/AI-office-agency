@@ -23,7 +23,7 @@ import { asObject } from './runScanner';
 
 // Mirrors run-agent.sh intake validation: uppercase, starts with a letter.
 export const PREFIX_PATTERN = /^[A-Z][A-Z0-9]*$/;
-// GW: scripts/event-gateway.rb mints TASK-GW-N.
+// GW: reserved for the retired event gateway's TASK-GW-N ids.
 export const RESERVED_PREFIXES = new Set(['PKG', 'TASK', 'GW']);
 const MAX_PREFIX_LEN = 5;
 

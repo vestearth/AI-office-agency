@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # S3/S4/S5 — a human decision must not be silently droppable (S3), re-appliable
-# forever (S4), or ignored by the agent the driver actually dispatches (S5).
+# forever (S4), or leave the task routed to the role it overruled (S5).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RECONCILE="$ROOT/scripts/reconcile-decision.rb"
-DRIVER="$ROOT/run-agent.sh"
-RUNS_DIR="$ROOT/runs"
-WORK="$(mktemp -d)"; BIN="$(mktemp -d)"; CALL="$(mktemp -d)"
+WORK="$(mktemp -d)"
+RUNS_DIR="$WORK/runs"
 T_S5="TASK-S5$$"
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
 # success. bash 3.2 can enter this trap with $?=0 after a set -u abort, so
@@ -15,7 +14,7 @@ T_S5="TASK-S5$$"
 SUITE_DONE=  # an inherited value must never vouch for this run
 finish() {
   local rc=$?
-  rm -rf "$WORK" "$BIN" "$CALL" "$RUNS_DIR/$T_S5"
+  rm -rf "$WORK"
   [[ "$rc" -ne 0 || -n "${SUITE_DONE:-}" ]] || { echo "[FAIL] $(basename "$0") aborted before its final PASS line"; rc=1; }
   exit "$rc"
 }
@@ -73,15 +72,7 @@ grep -qi "decided_at" "$WORK/s4.err" || fail "S4: should warn about the missing 
 [[ -z "$(yval "$TD4/status.yaml" decision_applied_at)" ]] || fail "S4: must not stamp an empty decision_applied_at"
 ok "S4: decision without decided_at is skipped (no apply, no empty applied_at)"
 
-# ── S5: a non-terminal decision dispatches the routed agent, not the CLI one ───
-# The driver (and the reconcile it shells out to) must use the REAL runs dir, so
-# drop the S3/S4 override or reconcile would noop on a task it can't find.
-unset AI_OFFICE_RUNS_DIR
-cat > "$BIN/codex" <<'SH'
-#!/usr/bin/env bash
-c="$S5_CALL/codex.count"; n=0; [[ -f "$c" ]] && n="$(cat "$c")"; echo $((n + 1)) > "$c"; exit 0
-SH
-chmod +x "$BIN/codex"
+# ── S5: a non-terminal decision re-routes the task to the role it names ───────
 mkdir -p "$RUNS_DIR/$T_S5"
 cat > "$RUNS_DIR/$T_S5/status.yaml" <<YAML
 task_id: $T_S5
@@ -102,11 +93,11 @@ decisions:
     decided_at: "2026-06-05T10:00:00Z"
 YAML
 echo "# t" > "$RUNS_DIR/$T_S5/task.md"
-out="$(S5_CALL="$CALL" PATH="$BIN:$PATH" "$DRIVER" "$T_S5" reviewer codex 2>&1)" || true
-echo "$out" | grep -q "dispatching that instead of 'reviewer'" || { echo "$out"; fail "S5: should re-align dispatch to the decision's agent"; }
+rc=0; out="$(ruby "$RECONCILE" "$T_S5" 2>&1)" || rc=$?
+[[ "$rc" -eq 0 ]] || fail "S5: the decision should apply, got exit $rc: $out"
 [[ "$(yval "$RUNS_DIR/$T_S5/status.yaml" phase)" == "debugging" ]] || fail "S5: request_changes should set phase=debugging"
 [[ "$(yval "$RUNS_DIR/$T_S5/status.yaml" current_agent)" == "debugger" ]] || fail "S5: current_agent should be debugger"
-ok "S5: non-terminal decision dispatches the routed agent (debugger), not the CLI agent"
+ok "S5: a non-terminal decision re-routes the task (debugging/debugger)"
 
 SUITE_DONE=1
 echo "[PASS] decision-path-integrity (S3 + S4 + S5)"

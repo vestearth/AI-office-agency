@@ -39,9 +39,8 @@ export async function decideNextStep(officeRoot: string, taskId: string, role: s
 
 /**
  * ruby scripts/authorization-dispatch-check.rb decide <T> --role <role>. The chain is
- * stricter than run-agent.sh: a missing grant or a config error stops it whatever the
- * mode (warn_only would let run-agent.sh go on with a warning), and a task the script
- * cannot judge stops it too.
+ * stricter than the configured mode: a missing grant or a config error stops it even under
+ * warn_only, and a task the script cannot judge stops it too.
  */
 export async function authorizationCheck(officeRoot: string, taskId: string, role: string): Promise<{ ok: boolean; text: string }> {
   const r = await ruby(officeRoot, 'scripts/authorization-dispatch-check.rb', ['decide', taskId, '--role', role]);

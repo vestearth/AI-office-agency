@@ -100,6 +100,13 @@ ruby scripts/update-completion-gate.rb <TASK> na      <GATE> --actor A --reason 
 
 Design: [`docs/superpowers/specs/2026-10-01-completion-gates-1b2-dispatch-authorization-design.md`](superpowers/specs/2026-10-01-completion-gates-1b2-dispatch-authorization-design.md).
 
+> **Who asks now:** the dashboard, before each step of a chain. It is stricter than
+> the table below: a missing grant or a config error stops the chain in every mode
+> except `"off"`, and nothing is logged to `meta.yaml`. The table, the events and the
+> `check_error` recovery describe `run-agent.sh`'s dispatcher, now retired
+> ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)). Work done in a
+> conductor's session is not checked here; the `done` guard above still is.
+
 When `run-agent.sh` dispatches a role listed in `authorization_dispatch.roles` (default `[devops]`) for a task that has a completion gate that is `pending` **and** carries `requires_authorization`, it checks that the ledger holds a grant of exactly that action that is valid **now** (current time, current high-water id; the validity rule above). The check is inferred from state the Office already holds, so a caller cannot skip it by not declaring an action. It is a check on dispatches the Office performs, **not** a sandbox: it does not constrain what the dispatched role does, an operator working by hand, a role outside `roles`, or a task without a pending bound gate.
 
 | Mode (`office.config.yaml`) | `authorized` | `missing_authorization` | `config_error` | `check_error` |
