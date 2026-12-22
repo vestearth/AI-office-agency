@@ -32,3 +32,7 @@ removed `coverage` from that response as unused, so the note cannot show.
 
 `independent_review` is not declared: AGENTS.md skips it for slip-api PRs until
 2026-12-25T15:00Z.
+
+## State (2026-12-22)
+
+slip-api #258 (bdd730a) is open against main. Not merged, not deployed.

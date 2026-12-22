@@ -42,14 +42,30 @@ history:
     --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
   at: '2026-12-22T03:37:40Z'
   operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'slip-api #258 at bdd730a: the new regression test failed before the change
+    (coverage missing) and passes now. Build, vet and go test ./... pass; the repository
+    suite passes on a clean PostgreSQL 16. The note itself is not checked in the browser
+    yet, that is staging_acceptance.'
+  at: '2026-12-22T03:42:17Z'
+  operator: claude
 completion_gates:
   implementation_verification:
-    status: pending
-    actor: pm
-    reason: the change is verified on the reviewed commit (tests or checks that ran)
-    updated_at: '2026-12-22T03:37:40Z'
-    evidence_refs: []
+    status: pass
+    actor: dev
+    reason: 'slip-api #258 at bdd730a: the new regression test failed before the change
+      (coverage missing) and passes now. Build, vet and go test ./... pass; the repository
+      suite passes on a clean PostgreSQL 16. The note itself is not checked in the
+      browser yet, that is staging_acceptance.'
+    updated_at: '2026-12-22T03:42:17Z'
+    evidence_refs:
+    - ev-001
     requires_record: true
+    ran:
+      by: claude
+      ref: bdd730a
+      url: https://github.com/SparqLab/slip-api/pull/258
   deploy_staging:
     status: pending
     actor: pm
