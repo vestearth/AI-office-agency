@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-155
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: "Earth answered 'Merge, check staging' in this Claude session on 2026-12-22,
+    to the question 'Merge slip-api #258 and check the note on staging?'"
+  at: '2026-12-22T03:43:00Z'
+  action: deploy_staging
+  scope: 'SparqLab/slip-api PR #258 (bdd730a) merged to main and main promoted to
+    staging via PR #259; production excluded'

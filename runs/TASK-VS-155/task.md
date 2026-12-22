@@ -35,4 +35,7 @@ removed `coverage` from that response as unused, so the note cannot show.
 
 ## State (2026-12-22)
 
-slip-api #258 (bdd730a) is open against main. Not merged, not deployed.
+slip-api #258 (bdd730a) merged to main (9cf31be) and reached staging via #259
+(slip-api-staging:263, staging-sha-18b8060). The note shows for a range that
+starts on 1 Nov and stays hidden for one that starts on 1 Dec. Production is
+not promoted and needs Earth's approval.

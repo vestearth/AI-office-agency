@@ -50,6 +50,26 @@ history:
     yet, that is staging_acceptance.'
   at: '2026-12-22T03:42:17Z'
   operator: claude
+- phase: 'gate deploy_staging: pending -> pass'
+  agent: devops
+  reason: 'Earth approved staging (authz-001). #258 merged to main as 9cf31be, main
+    promoted via #259, merged tree equals the dry run, only this change, no migrations.
+    slip-api-staging:263 COMPLETED 1/1 on staging-sha-18b8060, Deploy STAGING success,
+    clean boot. The 84 ERROR lines are failed status-counts reads: the logged causes
+    are SQLSTATE 53300 (staging database out of connections) on an endpoint this change
+    does not touch, seen before this deploy too (TASK-VS-119 and TASK-VS-143). acquisition-channels
+    answered 200 on all 5 requests. Rollback: slip-api-staging:262.'
+  at: '2026-12-22T03:56:08Z'
+  operator: claude
+- phase: 'gate staging_acceptance: pending -> pass'
+  agent: pm
+  reason: 'Checked in the Claude browser pane after Earth signed in. Range 1 Nov to
+    22 Dec: the channel card shows the note that signup has asked for a channel since
+    1 Dec 2026 and earlier accounts are in the Unspecified row, and that row is listed.
+    Range 1 to 22 Dec: no note and no Unspecified row. The API returned acquisition_channel_from
+    2026-12-01 for both ranges.'
+  at: '2026-12-22T03:56:08Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -67,24 +87,47 @@ completion_gates:
       ref: bdd730a
       url: https://github.com/SparqLab/slip-api/pull/258
   deploy_staging:
-    status: pending
-    actor: pm
-    reason: the staging deploy ran from the reviewed commit
-    updated_at: '2026-12-22T03:37:40Z'
-    evidence_refs: []
+    status: pass
+    actor: devops
+    reason: 'Earth approved staging (authz-001). #258 merged to main as 9cf31be, main
+      promoted via #259, merged tree equals the dry run, only this change, no migrations.
+      slip-api-staging:263 COMPLETED 1/1 on staging-sha-18b8060, Deploy STAGING success,
+      clean boot. The 84 ERROR lines are failed status-counts reads: the logged causes
+      are SQLSTATE 53300 (staging database out of connections) on an endpoint this
+      change does not touch, seen before this deploy too (TASK-VS-119 and TASK-VS-143).
+      acquisition-channels answered 200 on all 5 requests. Rollback: slip-api-staging:262.'
+    updated_at: '2026-12-22T03:56:08Z'
+    evidence_refs:
+    - ev-002
     requires_authorization: deploy_staging
+    authorization_refs:
+    - authz-001
+    authorization_through: authz-001
     after:
     - implementation_verification
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging 18b8060
+      url: https://github.com/SparqLab/slip-api/pull/259
   staging_acceptance:
-    status: pending
+    status: pass
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-22T03:37:40Z'
-    evidence_refs: []
+    reason: 'Checked in the Claude browser pane after Earth signed in. Range 1 Nov
+      to 22 Dec: the channel card shows the note that signup has asked for a channel
+      since 1 Dec 2026 and earlier accounts are in the Unspecified row, and that row
+      is listed. Range 1 to 22 Dec: no note and no Unspecified row. The API returned
+      acquisition_channel_from 2026-12-01 for both ranges.'
+    updated_at: '2026-12-22T03:56:08Z'
+    evidence_refs:
+    - ev-002
     after:
     - deploy_staging
     requires_record: true
+    ran:
+      by: claude
+      ref: slip-api staging 18b8060
+      url: https://admin-staging.up-slip.com/
   knowledge_closeout:
     status: pending
     actor: pm
