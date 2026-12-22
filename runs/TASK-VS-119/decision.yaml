@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-119
+decisions:
+- decision: reject
+  actor: earth
+  decided_at: '2026-12-22T03:35:19Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: Earth said the funnel is not being
+    added for now and to close the PR, then answered "Yes, close the run" on 2026-12-22.
+    Closed without shipping the card: slip-admin #98 closed unmerged, branch
+    feat/TASK-VS-119-signup-funnel (2388837) kept so it can be reopened. slip-api #224
+    did merge and reached prod on 2026-12-17; its step fields were removed again by
+    slip-api e91d674.'

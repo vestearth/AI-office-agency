@@ -2,18 +2,18 @@
 task_id: TASK-VS-119
 task_label: Overview signup funnel by acquisition channel (slip-api endpoint + slip-admin
   card)
-phase: assigned
-state: assigned
+phase: aborted
+state: aborted
 iteration: 0
-current_agent: dev
-ready: true
+current_agent: 
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
   primary: dev
   parallel: false
 created_at: '2026-12-14'
-updated_at: '2026-12-14'
+updated_at: '2026-12-22'
 history:
 - phase: created -> assigned
   agent: pm
@@ -65,6 +65,24 @@ history:
     draft (UX/UI hold); production not approved.'
   at: '2026-12-14T09:33:41Z'
   operator: claude
+- phase: 'gate staging_acceptance: pending -> na'
+  agent: pm
+  reason: 'The funnel card was never merged or deployed: slip-admin #98 closed unmerged
+    on 2026-12-22 after UX/UI kept the existing Overview. The slip-api step fields
+    that were on staging were later removed by slip-api e91d674, so there is nothing
+    left to accept.'
+  at: '2026-12-22T03:35:02Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T033513Z-verifyslip-admin-signup-funnel.yaml'
+  at: '2026-12-22T03:35:13Z'
+  operator: claude
+- phase: assigned -> aborted
+  agent: orchestrator
+  reason: 'human decision: reject by earth'
+  at: '2026-12-22T03:35:19Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -111,18 +129,21 @@ completion_gates:
       ref: slip-api staging 66da888
       url: https://github.com/SparqLab/slip-api/pull/227
   staging_acceptance:
-    status: pending
+    status: na
     actor: pm
-    reason: the change is observed working on staging
-    updated_at: '2026-12-14T06:21:53Z'
+    reason: 'The funnel card was never merged or deployed: slip-admin #98 closed unmerged
+      on 2026-12-22 after UX/UI kept the existing Overview. The slip-api step fields
+      that were on staging were later removed by slip-api e91d674, so there is nothing
+      left to accept.'
+    updated_at: '2026-12-22T03:35:02Z'
     evidence_refs: []
     after:
     - deploy_staging
     requires_record: true
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-14T06:21:53Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T033513Z-verifyslip-admin-signup-funnel.yaml'
+    updated_at: '2026-12-22T03:35:13Z'
     evidence_refs: []
+decision_applied_at: '2026-12-22T03:35:19Z'
