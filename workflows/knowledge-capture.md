@@ -123,7 +123,7 @@ Full contract: [`docs/knowledge-provenance.md`](../docs/knowledge-provenance.md)
 ## Tooling
 
 A portable, lane-neutral runner does the deterministic parts of this flow for any
-operator (Claude / Codex / Cursor / human):
+operator (Claude / Codex / Grok Build / human):
 
 ```text
 ruby scripts/knowledge-capture.rb <TASK_ID>            # brief + candidate sources + schema skeleton

@@ -2,7 +2,7 @@
 
 Codex is a primary **conductor** in the operator model ([AGENTS.md](../AGENTS.md)):
 a human commands it directly to own a task, solo or delegating to subagents
-(Cursor, Antigravity CLI). It is also one of the CLIs the dashboard's
+(Grok Build, Antigravity CLI). It is also one of the CLIs the dashboard's
 [Start task](../dashboard/README.md) can run for a single step. `run-agent.sh` no
 longer runs Codex ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)).
 
@@ -34,5 +34,5 @@ Use SocratiCode MCP when exposed; otherwise fall back to `scripts/socraticode-tc
 ## Related docs
 
 - [getting-started.md](getting-started.md) — first task, status, validate
-- [cursor.md](cursor.md) — Cursor subagent and IDE lane
+- [cursor.md](cursor.md) — Grok Build subagent and IDE lane
 - [config-profile-merge-contract.md](config-profile-merge-contract.md) — profile overlays

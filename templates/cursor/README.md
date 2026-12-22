@@ -1,4 +1,6 @@
-# Cursor templates
+# Grok Build templates
+
+ดูวิธีตรวจ role และเชื่อมไฟล์เดิมกับ Grok Build CLI ใน [คู่มือ](../../docs/cursor-templates.md#grok-build-cli-discovery)
 
 ไฟล์ในโฟลเดอร์นี้เป็น **template** สำหรับติดตั้งลง `.cursor/` ที่ root ของโปรเจกต์บนเครื่องแต่ละคน — ไม่ commit `.cursor/` จากเครื่องใครเครื่องหนึ่งเข้า repo
 
@@ -38,7 +40,7 @@ cp ai-dev-office/templates/cursor/agents/* .cursor/agents/
 
 ```text
 templates/cursor/
-├── rules/          → .cursor/rules/     (Cursor rules, รวม alwaysApply)
+├── rules/          → .cursor/rules/     (Grok Build rules, รวม alwaysApply)
 ├── agents/         → .cursor/agents/    (subagent stubs → ai-dev-office/agents/*.md)
 └── README.md
 ```

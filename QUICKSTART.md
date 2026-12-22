@@ -1,6 +1,6 @@
 # QUICKSTART — ai-dev-office
 
-เอกสารสั้นสำหรับเริ่มใช้ multi-agent workflow จาก CLI หรือ IDE (Cursor / VS Code tasks)
+เอกสารสั้นสำหรับเริ่มใช้ multi-agent workflow จาก CLI หรือ IDE (Grok Build / VS Code tasks)
 
 รายละเอียดเต็ม: [README.md](README.md) · กฎ repo: [../AGENTS.md](../AGENTS.md)
 
@@ -23,7 +23,7 @@ TASK_ID="TASK-<PREFIX>-NNN" # use the exact id printed by intake
 ./ai-dev-office/run-agent.sh open "$TASK_ID" --title "ชื่องาน" --preset staging   # หรือ --no-gates "<เหตุผล>"
 ```
 
-2) ทำทีละ role ใน session ของ conductor (Claude / Codex / Cursor): อ่าน `agents/<role>.md`,
+2) ทำทีละ role ใน session ของ conductor (Claude หรือ Codex) หรือมอบหมายให้ Grok Build ตามขอบเขต: อ่าน `agents/<role>.md`,
 `task.md`, `status.yaml` แล้วเขียน `runs/<TASK-ID>/<role>-output.yaml`
 
 3) บันทึกผลของ role นั้น (รันจากโฟลเดอร์ `ai-dev-office` และหยุดทันทีที่คำสั่งใดไม่ผ่าน):
@@ -49,7 +49,7 @@ ruby scripts/sync-status-from-output.rb "$TASK_ID" dev \
 | ทาง | ใช้เมื่อ |
 |------|---------|
 | Conductor: Claude หรือ Codex | งานปกติ — ทำเองทั้ง task หรือแบ่งงานย่อยให้ subagent |
-| Cursor (IDE / agent) | แก้โค้ดใน workspace, งาน UI |
+| Grok Build (IDE / agent) | แก้โค้ดใน workspace, งาน UI |
 | Start task ใน dashboard | ให้ CLI ที่เลือกทำหนึ่ง step หรือต่อกันหลาย step แล้ว dashboard ตรวจและบันทึกผลเอง |
 | Antigravity CLI | ค้นข้อมูล / second opinion |
 
@@ -193,7 +193,7 @@ Legacy: `agents/planner.md`, `agents/tester.md` — อ้างอิง v1 เ
 ## SocratiCode (สั้น ๆ)
 
 - Source of truth = โค้ดใน repo · SocratiCode = navigation index เท่านั้น
-- **Cursor:** MCP `user-socraticode` ก่อน CLI (ดู `.cursor/rules/socraticode.mdc`)
+- **Grok Build:** ตรวจชื่อ MCP ผ่าน `grok inspect --json` แล้วใช้ `socraticode` หรือ `user-socraticode` ก่อน CLI (ดู `.cursor/rules/socraticode.mdc`)
 - **Codex:** MCP ก่อน แล้ว fallback `scripts/socraticode-tcp-wrapper.sh`
 - `projectPath`: ลอง `"d:\\llm"` (remote) ก่อน ถ้า fail ใช้ `"/Users/earth/Documents/GitHub"` (local Docker SocratiCode บนเครื่องนี้ — Qdrant + Ollama ผ่าน `npx -y socraticode`)
 

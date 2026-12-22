@@ -90,9 +90,7 @@ actually observe and writes `null` for the rest; it never guesses.
 
 Be blunt about it: the last four fields have **no producer in this harness**.
 Nothing sets `AI_DEV_OFFICE_MODEL`, `AI_DEV_OFFICE_MODEL_OBSERVED`,
-`AI_DEV_OFFICE_SKILL_VERSION`, or `AI_DEV_OFFICE_MCP_PROFILE`, and the Codex and
-Cursor CLIs are not invoked with a pinned model and do not report the one they
-used. So `model_requested`, `model_observed`, `skill_version` and `mcp_profile`
+`AI_DEV_OFFICE_SKILL_VERSION`, or `AI_DEV_OFFICE_MCP_PROFILE`, and the legacy recorder did not capture a verified model for Codex or Grok Build (`cursor-agent`). So `model_requested`, `model_observed`, `skill_version` and `mcp_profile`
 are **structurally always null** right now.
 
 The consequence is concrete: **"success rate by model" and "success rate by
@@ -111,7 +109,7 @@ Populated on every run today: `run_id`, `task_id`, `role`, `client`,
 
 ## `usage` is optional, and its absence is normal
 
-The Codex and Cursor CLIs do not expose token accounting, so the `usage:` block
+The Codex and Grok Build CLIs (recorded as `cursor-agent`) do not expose token accounting, so the `usage:` block
 is **absent** on essentially every run today. That is not a degraded run — it is
 the expected shape. Nothing in the harness, the validator, or the read path
 requires `usage`, and a run with no telemetry validates and completes exactly

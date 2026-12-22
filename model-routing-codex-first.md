@@ -10,8 +10,8 @@
 | Role | Default runtime | Goal |
 |---|---|---|
 | `pm` | Codex | Task slicing, acceptance criteria, risk register |
-| `dev` | Codex, Cursor CLI Agent, or Cursor IDE | Implementation, focused tests, merge-ready output |
-| `dev-2` | Codex, Cursor CLI Agent, or Cursor IDE | Cross-service implementation, migration safety |
+| `dev` | Codex, Grok Build CLI, or its IDE | Implementation, focused tests, merge-ready output |
+| `dev-2` | Codex, Grok Build CLI, or its IDE | Cross-service implementation, migration safety |
 | `reviewer` | Codex | Regression, compatibility, release risk review |
 | `debugger` | Codex | RCA, minimal-risk fixes, production-aware mitigations |
 | `devops` | Codex | CI/CD, deploy risk, runbook and infra changes |
@@ -38,6 +38,6 @@
 ## Minimal Workflow
 
 1. `pm` (Codex): scope and acceptance criteria.
-2. `dev` or `dev-2` (Codex, Cursor CLI Agent, or Cursor IDE): implement and test.
+2. `dev` or `dev-2` (Codex, Grok Build CLI, or its IDE): implement and test.
 3. `reviewer` (Codex): release readiness and verdict.
 4. `debugger` (Codex): only when review requests fixes or incidents need RCA.

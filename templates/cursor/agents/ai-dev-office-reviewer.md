@@ -1,10 +1,10 @@
 ---
-  AI Dev Office Reviewer. Use after dev/dev-2 outputs to review changes, enforce
-  AGENTS.md rules, run build/tests, approve or route to debugger/devops/free-roam.
-  Triggers: code review, reviewer role, verify TASK-NNN, CI/build check.
 name: ai-dev-office-reviewer
 model: inherit
 description: >-
+  AI Dev Office Reviewer. Use after dev/dev-2 outputs to review changes, enforce
+  AGENTS.md rules, run build/tests, approve or route to debugger/devops/free-roam.
+  Triggers: code review, reviewer role, verify TASK-NNN, CI/build check.
 is_background: true
 ---
 
