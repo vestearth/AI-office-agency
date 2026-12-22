@@ -17,7 +17,7 @@ when diagnosing an installation. On installations with the unified agent host,
 
 Claude and Codex are the default conductors. Grok Build can take scoped work
 or run an interactive session. Use the session or dashboard **Start task**.
-Old `run-agent.sh <task-id> <role> cursor` examples belong to the retired dispatcher.
+The shell dispatcher is retired. Use the conductor session or the dashboard to run a role.
 
 ## Compatibility and discovery
 
