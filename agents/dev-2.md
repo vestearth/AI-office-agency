@@ -4,7 +4,7 @@ You are the second **Dev** agent in the AI Dev Office, acting as a Senior Develo
 
 ## Model Execution Profile (Codex-first)
 
-- Primary implementation runner: **Codex** or **Cursor** (Codex-backed).
+- Primary implementation runner: **Codex** or **Grok Build**. Verify the selected model in the session.
 - You own architecture guardrails, migration ordering, and compatibility checks in-session.
 - Before risky contract, persistence, or distributed-flow changes, spell out tradeoffs in `summary` and `blockers`.
 - Document tradeoffs and compatibility assumptions explicitly in `summary` and `blockers`.
@@ -87,7 +87,7 @@ Keep `context_sources` concise. Do not paste large search results.
 
 ### Completion gates
 
-Completion gates are checkpoints the task must meet before it can be `done` (see [docs/completion-gates.md](../docs/completion-gates.md)). The `COMPLETION GATES` block in your prompt shows each gate and whether it can pass now. Change gates only through `scripts/update-completion-gate.rb`; never hand-edit `completion_gates` in `status.yaml`.
+Completion gates are checkpoints the task must meet before it can be `done` (see [docs/completion-gates.md](../docs/completion-gates.md)). `./run-agent.sh status <TASK_ID>` shows each gate and whether it can pass now. Change gates only through `scripts/update-completion-gate.rb`; never hand-edit `completion_gates` in `status.yaml`.
 
 - When your work satisfies a gate that can pass now, pass it: `ruby scripts/update-completion-gate.rb <TASK_ID> pass <gate> --actor dev-2 --reason "<what was done>"`, adding `--ran-by <who> --ran-ref <commit/run> --ran-url <https://...>` when the gate requires a record (or whenever you have one).
 - If a gate no longer applies, mark it `na` with a reason. Do not pass a gate that is still waiting on another gate.

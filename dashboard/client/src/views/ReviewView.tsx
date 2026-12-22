@@ -49,7 +49,7 @@ const ACTION_META: Record<ActionKind, { label: string; description: string; colo
   },
   decision_pending: {
     label: 'Decision pending',
-    description: 'Recorded, waiting for driver reconcile',
+    description: 'Recorded, not applied to status.yaml yet',
     color: '#f59e0b',
   },
   workflow_exception: {

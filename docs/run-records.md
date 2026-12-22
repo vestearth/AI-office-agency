@@ -90,9 +90,7 @@ actually observe and writes `null` for the rest; it never guesses.
 
 Be blunt about it: the last four fields have **no producer in this harness**.
 Nothing sets `AI_DEV_OFFICE_MODEL`, `AI_DEV_OFFICE_MODEL_OBSERVED`,
-`AI_DEV_OFFICE_SKILL_VERSION`, or `AI_DEV_OFFICE_MCP_PROFILE`, and the Codex and
-Cursor CLIs are not invoked with a pinned model and do not report the one they
-used. So `model_requested`, `model_observed`, `skill_version` and `mcp_profile`
+`AI_DEV_OFFICE_SKILL_VERSION`, or `AI_DEV_OFFICE_MCP_PROFILE`, and the legacy recorder did not capture a verified model for Codex or Grok Build (`cursor-agent`). So `model_requested`, `model_observed`, `skill_version` and `mcp_profile`
 are **structurally always null** right now.
 
 The consequence is concrete: **"success rate by model" and "success rate by
@@ -111,7 +109,7 @@ Populated on every run today: `run_id`, `task_id`, `role`, `client`,
 
 ## `usage` is optional, and its absence is normal
 
-The Codex and Cursor CLIs do not expose token accounting, so the `usage:` block
+The Codex and Grok Build CLIs (recorded as `cursor-agent`) do not expose token accounting, so the `usage:` block
 is **absent** on essentially every run today. That is not a degraded run — it is
 the expected shape. Nothing in the harness, the validator, or the read path
 requires `usage`, and a run with no telemetry validates and completes exactly
@@ -124,8 +122,9 @@ non-negative integer. Fields the runner did not report stay out of the block
 entirely rather than being written as zero, so a missing metric is never
 mistaken for a measured zero.
 
-Observability is also non-fatal end to end: `run-agent.sh` swallows any failure
-of the record writer. A lost record is a lost metric, never a lost dispatch.
+Who writes them: the dashboard's Start task records each step. A role done in a
+conductor's own session has no run record unless you start one with
+`scripts/record-run.rb start`.
 
 ## Read path for reporting
 
@@ -194,8 +193,8 @@ The acceptance criterion **"evidence can be traced to a `run_id`" is now
 closed**. Each entry in `runs/<task-id>/evidence.yaml` carries a `run_id` field:
 its foreign key into this store, joining "what the run proved" (there) to "what
 the run was" (here). `scripts/record-evidence.sh` reads it from
-`AI_DEV_OFFICE_RUN_ID`, which `run-agent.sh` exports for the duration of a
-dispatch, and records `null` outside one rather than guessing.
+`AI_DEV_OFFICE_RUN_ID`, which an adapter sets for the scripts of its run, and
+records `null` outside one rather than guessing.
 
 Run identity did not change to make this work — the grammar, the writer and the
 storage layout are exactly as described above; the join was implemented entirely

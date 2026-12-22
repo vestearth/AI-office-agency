@@ -1,5 +1,10 @@
 # Orchestration Boundary
 
+> **Written while `run-agent.sh` still dispatched agents.** That part is retired
+> ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)), so `auto` and single-role dispatch below are
+> history. The boundary itself, and the scripts named as the workflow side, still hold;
+> [runtime-adapter-contract.md](runtime-adapter-contract.md) is the current contract.
+
 Status: **Phase 1 of [#23](https://github.com/vestearth/AI-office-agency/issues/23)
 — documentation only.** No script, schema, or config file changed. This
 document describes the boundary as it exists in the code today and proposes

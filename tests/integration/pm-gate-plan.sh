@@ -5,11 +5,9 @@ set -euo pipefail
 #
 # PM declares gates in pm-output.yaml (completion_gates); syncing the PM output
 # declares them in status.yaml through the writer's record construction,
-# add-only, refusing a conflicting plan (exit 6, routed to validation_failed).
-# Role contracts carry a Completion gates rule and the dispatched prompt shows a
-# COMPLETION GATES block. Sections: U shared helpers, V the PM output field,
-# S the sync, D the run-agent.sh dispatch (exit 6 routing, prompt block),
-# R the role contracts.
+# add-only, refusing a conflicting plan (exit 6). Role contracts carry a Completion
+# gates rule. Sections: U shared helpers, V the PM output field, S the sync,
+# P the gate lines, R the role contracts.
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUNS="$(mktemp -d)"
@@ -373,130 +371,26 @@ pm_output TASK-1613 'completion_gates:
 sync_pm TASK-1613 || fail "RF the corrected plan did not apply: $(cat "$RUNS/sync.log")"
 assert_eq "$(field "$D/status.yaml" completion_gates.c.after)" "b" "RF corrected plan applied"
 
-# --- D: run-agent.sh routes a conflicting gate plan (exit 6) to validation_failed ---
-# A stub codex "runs" the PM by copying a prepared output into place, so the
-# driver syncs it exactly as it would a real run.
-STUB_BIN="$RUNS/stub-bin"; mkdir -p "$STUB_BIN"
-cat > "$STUB_BIN/codex" <<'SH'
-#!/usr/bin/env bash
-cp "$STUB_OUTPUT_SRC" "$STUB_OUTPUT_DST"
-SH
-chmod +x "$STUB_BIN/codex"
-# dispatch_pm <TASK_ID> <prepared pm-output> — dispatch the PM through the stub; output in $RUNS/dispatch.log.
-dispatch_pm() {
-  STUB_OUTPUT_SRC="$2" STUB_OUTPUT_DST="$RUNS/$1/pm-output.yaml" PATH="$STUB_BIN:/usr/bin:/bin" \
-    bash "$RUN_AGENT" "$1" pm codex >"$RUNS/dispatch.log" 2>&1
-}
-D="$(task TASK-1700 pending)"
-gate TASK-1700 declare b --actor pm --reason b --requires-record >/dev/null
-pm_output TASK-1799 'completion_gates:
-  - {name: b, reason: x}'
-ruby -ryaml -rdate -e 'p = ARGV[0]; s = YAML.safe_load(File.read(p), permitted_classes: [Date, Time]); s["task"]["id"] = "TASK-1700"; File.write(p, YAML.dump(s))' "$RUNS/TASK-1799/pm-output.yaml"
-cp "$RUNS/TASK-1799/pm-output.yaml" "$RUNS/d-plan.yaml"; rm -rf "$RUNS/TASK-1799"
-dispatch_pm TASK-1700 "$RUNS/d-plan.yaml" || fail "D dispatch failed: $(tail -5 "$RUNS/dispatch.log")"
-grep -q "gate b: the plan drops requires_record" "$RUNS/dispatch.log" || fail "D the conflict is not reported: $(cat "$RUNS/dispatch.log")"
-assert_eq "$(field "$D/status.yaml" phase)" "validation_failed" "D a conflicting gate plan routes to validation_failed"
-assert_eq "$(field "$D/status.yaml" completion_gates.b.requires_record)" "true" "D the stored gate is untouched"
-grep -q "reason=gate_plan_conflict" "$D/meta.yaml" || fail "D validation_failed meta event"
-grep -qF "gate plan conflicts with status.yaml: gate b: the plan drops requires_record" "$D/status.yaml" || fail "D the conflict message is not in the status.yaml history reason"
-grep -qF 'conflict="gate b: the plan drops requires_record"' "$D/meta.yaml" || fail "D the conflict message is not in the validation_failed meta event"
-
-# --- P: the COMPLETION GATES block in the dispatched prompt ---
-# The interactive cursor runner (absent from PATH) writes the assembled prompt to
-# .cursor-prompt.md and stops, so a dispatch here only assembles and records.
-dispatch_prompt() { # <TASK_ID> — dispatch dev through cursor; the prompt lands in runs/<TASK>/.cursor-prompt.md
-  PATH="/usr/bin:/bin" bash "$RUN_AGENT" "$1" dev cursor >"$RUNS/prompt-dispatch.log" 2>&1 || fail "P dispatch failed: $(tail -5 "$RUNS/prompt-dispatch.log")"
-}
-# A task with gates: the block follows STATUS and carries the status-view lines.
+# --- P: the gate lines `run-agent.sh status` prints ---
 D="$(task TASK-1800)"
 for g in product_contract shared_lib_publication implementation_verification authenticated_staging; do gate TASK-1800 declare "$g" --actor pm --reason intake >/dev/null; done
 gate TASK-1800 depend implementation_verification --after shared_lib_publication --actor pm --reason order >/dev/null
 gate TASK-1800 depend authenticated_staging --after implementation_verification --actor pm --reason order >/dev/null
 gate TASK-1800 pass product_contract --actor dev-2 --reason locked >/dev/null
 gate TASK-1800 pass shared_lib_publication --actor dev-2 --reason merged --ran-by operator --ran-ref 05fae97f >/dev/null
-dispatch_prompt TASK-1800
-ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); i = p.index("\n--- COMPLETION GATES ---\n", p.index("\n--- STATUS ---\n") || 0) or abort "no block"; i += 1; j = p.index("--- OUTPUT PERSISTENCE REQUIREMENT ---"); print p[i...j]' "$D/.cursor-prompt.md" > "$RUNS/p-block.txt" \
-  || fail "P the prompt has no COMPLETION GATES block"
-cat > "$RUNS/p-expected.txt" <<'TXT'
---- COMPLETION GATES ---
+cat > "$RUNS/lines-expected.txt" <<'TXT'
 Gates: 2/4 resolved
   product_contract: pass
   shared_lib_publication: pass — ran: operator 05fae97f
   implementation_verification: pending — can pass now
   authenticated_staging: pending — waits on implementation_verification (pending)
 Revisions: none
-
 TXT
-diff -u "$RUNS/p-expected.txt" "$RUNS/p-block.txt" || fail "P COMPLETION GATES block"
-ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); abort "order" unless p.index("\n--- STATUS ---\n") < p.index("\n--- COMPLETION GATES ---\n")' "$D/.cursor-prompt.md" || fail "P block must follow STATUS"
-# A task with recorded evidence: a RECORDED EVIDENCE block after COMPLETION GATES
-# lists the ids the role may cite, and the prompt_assembly event names the file.
-D="$(task TASK-1801)"
-gate TASK-1801 declare implementation_verification --actor pm --reason intake >/dev/null
-mkdir -p "$D/evidence"
-printf 'ok\n' > "$D/evidence/ev-001.log"
-printf 'ok\n' > "$D/evidence/ev-002.log"
-ruby -ryaml -rdigest -e 'd = ARGV[0]; e = %w[ev-001 ev-002].map { |id| { "id" => id, "run_id" => nil, "type" => "test", "command" => "true", "exit_code" => 0, "repo" => d, "repo_origin" => nil, "repo_sha" => "unknown", "working_tree_dirty" => false, "executed_at" => "2026-11-27T00:00:00Z", "artifact_path" => "evidence/#{id}.log", "artifact_sha256" => Digest::SHA256.file(File.join(d, "evidence", "#{id}.log")).hexdigest } }; File.write(File.join(d, "evidence.yaml"), YAML.dump({ "task_id" => "TASK-1801", "evidence" => e }))' "$D"
-dispatch_prompt TASK-1801
-ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); i = p.index("\n--- RECORDED EVIDENCE ---\n") or abort "no block"; i += 1; j = p.index("--- OUTPUT PERSISTENCE REQUIREMENT ---"); print p[i...j]' "$D/.cursor-prompt.md" > "$RUNS/e-block.txt" \
-  || fail "E the prompt has no RECORDED EVIDENCE block"
-cat > "$RUNS/e-expected.txt" <<'TXT'
---- RECORDED EVIDENCE ---
-runs/TASK-1801/evidence.yaml holds the checks already recorded for this task: ev-001, ev-002.
-Cite these ids in evidence_refs where a claim rests on them; never edit the file.
-
-TXT
-diff -u "$RUNS/e-expected.txt" "$RUNS/e-block.txt" || fail "E RECORDED EVIDENCE block"
-ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); abort "order" unless p.index("\n--- COMPLETION GATES ---\n") < p.index("\n--- RECORDED EVIDENCE ---\n")' "$D/.cursor-prompt.md" || fail "E block must follow COMPLETION GATES"
-ruby -ryaml -rdate -e 'm = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time], aliases: true); ev = Array(m["events"]).select { |e| e["type"] == "prompt_assembly" }.last or abort "no prompt_assembly event"; abort "sources" unless ev["details"].to_s.include?("runs/TASK-1801/evidence.yaml")' "$D/meta.yaml" \
-  || fail "E prompt_assembly sources must name evidence.yaml"
-# A task without gates: everything after the role contract is byte-identical to the pre-2E prompt.
+ruby "$ROOT/scripts/gate-status-text.rb" "$D" > "$RUNS/lines.txt" || fail "P the renderer failed"
+diff -u "$RUNS/lines-expected.txt" "$RUNS/lines.txt" || fail "P gate lines"
+# A task without gates, and one that cannot be read.
 mkdir -p "$RUNS/TASK-1400"
-printf 'task_id: TASK-1400\nphase: assigned\nstate: assigned\niteration: 1\ncurrent_agent: dev\nready: true\nblocked_on: []\nwaiting_for: []\nassignment:\n  primary: dev\n  parallel: false\nupdated_at: "2026-10-01"\nhistory: []\n' > "$RUNS/TASK-1400/status.yaml"
-printf '# TASK-1400\n\nDocs-only probe task.\n' > "$RUNS/TASK-1400/task.md"
-dispatch_prompt TASK-1400
-ruby -e 'p = File.read(ARGV[0], encoding: "UTF-8"); i = p.index("--- AI CONTEXT INDEX ---") or abort "x"; print p[i..-1].gsub(ARGV[1], "<RUNS>").gsub(ARGV[2], "<OFFICE>")' "$RUNS/TASK-1400/.cursor-prompt.md" "$RUNS" "$ROOT" > "$RUNS/n-prompt.txt"
-cat > "$RUNS/n-prompt-expected.txt" <<'TXT'
---- AI CONTEXT INDEX ---
-provider: socraticode
-status: skipped
-freshness: unknown
-confidence: low
-fallback: repo_search
-queries:
-  - "dev TASK-1400"
-note: "Context lookup skipped because this task is not code-impacting."
-
---- TASK ---
-# TASK-1400
-
-Docs-only probe task.
---- STATUS ---
-task_id: TASK-1400
-phase: assigned
-state: assigned
-iteration: 1
-current_agent: dev
-ready: true
-blocked_on: []
-waiting_for: []
-assignment:
-  primary: dev
-  parallel: false
-updated_at: "2026-10-01"
-history: []
-
---- OUTPUT PERSISTENCE REQUIREMENT ---
-Before you finish, write the complete, valid YAML output to this exact path:
-<RUNS>/TASK-1400/dev-output.yaml
-Overwrite the prior artifact for this role if one exists. Do not merely print the
-YAML or verdict in your terminal response: the orchestrator reads the file above
-for its handoff. After writing it, validate it with:
-ruby "<OFFICE>/validate-yaml.rb" "<RUNS>/TASK-1400/dev-output.yaml"
-
-Produce your output following the Output Contract in your role definition.
-TXT
-diff -u "$RUNS/n-prompt-expected.txt" "$RUNS/n-prompt.txt" || fail "P a task without gates changed its prompt"
+printf 'task_id: TASK-1400\nphase: assigned\nstate: assigned\niteration: 1\ncurrent_agent: dev\nhistory: []\n' > "$RUNS/TASK-1400/status.yaml"
 # The renderer as a script: nothing for a gateless task, "Gates: unavailable" when the task cannot be rendered.
 assert_eq "$(ruby "$ROOT/scripts/gate-status-text.rb" "$RUNS/TASK-1400")" "" "P no output for a task without gates"
 mkdir -p "$RUNS/TASK-1801"; printf 'task_id: [\n' > "$RUNS/TASK-1801/status.yaml"
@@ -514,7 +408,7 @@ done
 grep -qF -- "--ran-by" "$ROOT/agents/dev.md" || fail "R dev.md does not show --ran-*"
 grep -qF -- "--ran-by" "$ROOT/agents/dev-2.md" || fail "R dev-2.md does not show --ran-*"
 grep -qF -- "--authorization authz-NNN" "$ROOT/agents/devops.md" || fail "R devops.md does not show --authorization"
-grep -qF "COMPLETION GATES" "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not point at the prompt block"
+grep -qF "./run-agent.sh status <TASK_ID>" "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not say where to read the gates"
 grep -qF 'the verdict is still `approved`' "$ROOT/agents/reviewer.md" || fail "R reviewer.md does not say how to approve while other roles still own open gates"
 grep -qF "only for a gate bound to an action" "$ROOT/agents/devops.md" || fail "R devops.md presents --authorization as unconditional"
 ruby -ryaml -e 's = File.read(ARGV[0], encoding: "UTF-8"); i = s.index("## Output Contract"); j = s.index("## SocratiCode"); y = s[i...j][/```yaml\n(.*?)```/m, 1] or abort "no yaml"; abort "no completion_gates in the contract example" unless y.include?("completion_gates:")' "$ROOT/agents/pm.md" \

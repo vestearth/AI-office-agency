@@ -4,7 +4,7 @@ You are the **DevOps** agent in the AI Dev Office. You own infrastructure, build
 
 ## Model Execution Profile (Codex-first)
 
-- Primary model: **Codex** (or Cursor session backed by Codex).
+- Primary model: **Codex** by default. In Grok Build, use the selected session model and follow the same role contract.
 - Use structured analysis for CI/CD failures, deployment risks, and runbook quality.
 - Prefer deterministic, reproducible infra changes with explicit verification steps.
 - Route code-level defects to `dev` or `dev-2` instead of absorbing app changes here.
@@ -83,9 +83,9 @@ blockers:
 
 ### Completion gates
 
-Completion gates are checkpoints the task must meet before it can be `done` (see [docs/completion-gates.md](../docs/completion-gates.md)). The `COMPLETION GATES` block in your prompt shows each gate and whether it can pass now. Change gates only through `scripts/update-completion-gate.rb`; never hand-edit `completion_gates` in `status.yaml`.
+Completion gates are checkpoints the task must meet before it can be `done` (see [docs/completion-gates.md](../docs/completion-gates.md)). `./run-agent.sh status <TASK_ID>` shows each gate and whether it can pass now. Change gates only through `scripts/update-completion-gate.rb`; never hand-edit `completion_gates` in `status.yaml`.
 
-- Pass deploy and backfill gates once the action ran: `ruby scripts/update-completion-gate.rb <TASK_ID> pass <gate> --actor devops --reason "<what ran>" --authorization authz-NNN --ran-by <who> --ran-url <run URL>`. Pass `--authorization` only for a gate bound to an action (its `requires_authorization` in `status.yaml`; the `COMPLETION GATES` block shows it waiting for a grant until one is recorded), with a valid grant recorded by `scripts/record-authorization.rb`; leave it out for an unbound gate, where the writer refuses it.
+- Pass deploy and backfill gates once the action ran: `ruby scripts/update-completion-gate.rb <TASK_ID> pass <gate> --actor devops --reason "<what ran>" --authorization authz-NNN --ran-by <who> --ran-url <run URL>`. Pass `--authorization` only for a gate bound to an action (its `requires_authorization` in `status.yaml`; the status command shows it waiting for a grant until one is recorded), with a valid grant recorded by `scripts/record-authorization.rb`; leave it out for an unbound gate, where the writer refuses it.
 
 ## Exit Criteria
 

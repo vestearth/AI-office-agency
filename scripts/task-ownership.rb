@@ -76,7 +76,7 @@ module TaskOwnership
   end
 
   # WORKTREE: SUPPLIED, not reliably detectable. `git rev-parse --show-toplevel`
-  # answers for the CALLER'S cwd, and the normal invocation is `./run-agent.sh`
+  # answers for the CALLER'S cwd, and the scripts normally run
   # from the office directory — so autodetection labels every task with the same
   # path (the office checkout), which is NOT the checkout the agent goes on to
   # edit. Enforcing exclusivity on that value serializes the whole office to one
@@ -428,14 +428,13 @@ module TaskOwnership
     :owner
   end
 
-  # Fence helper for the ruby heredocs in run-agent.sh and for the helper
-  # scripts it spawns: one call, exits 9 with a loud message on refusal, returns
-  # quietly otherwise. Credentials come from the environment the driver exports.
+  # Fence helper for the status writers: one call, exits 9 with a loud message on refusal, returns
+  # quietly otherwise. Credentials come from the environment the caller exports.
   # `force_orchestrator` drops the epoch even when one is present, for writers
   # that are structurally not the dispatch (see the ORCHESTRATOR lane above).
   def fence!(task_dir, run_id = ENV["AI_DEV_OFFICE_RUN_ID"], force_orchestrator: false)
     # The kill switch. `ownership.enabled: false` reaches here because
-    # run-agent.sh translates it into this variable at acquire time — the fence
+    # the adapter translates it into this variable at acquire time — the fence
     # runs inside the task lock and cannot spawn a config resolver. Passing
     # through is LOUD whenever it actually waives a live lease, so a disabled
     # office never silently looks like a governed one.

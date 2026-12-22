@@ -81,17 +81,16 @@ ls "$WORK/runs/TASK-M5/"status.yaml.corrupt.* >/dev/null 2>&1 || fail "M5: a .co
 [[ "$(cat "$WORK/runs/TASK-M5/status.yaml")" == "$before" ]] || fail "M5: corrupt status.yaml must NOT be overwritten with a stub"
 ok "M5 corrupt status -> backup + die, original preserved (no stub write)"
 
-# ---- S7: corrupt status.yaml -> driver refuses with a one-line message, no backtrace ----
-mkdir -p "$WORK/cs/TASK-CS-001"
-printf 'phase: [\n' > "$WORK/cs/TASK-CS-001/status.yaml"
+# ---- S7: corrupt status.yaml -> `status` says so in one line, no backtrace ----
+mkdir -p "$WORK/cs/TASK-901"
+printf 'phase: [\n' > "$WORK/cs/TASK-901/status.yaml"
 cs_out="$WORK/cs.out"
 rc=0
-(cd "$ROOT" && OFFICE_DEPENDENCY_GUARD_ENABLED=false OFFICE_CONTEXT_PROVIDER_ENABLED=false \
-  AI_OFFICE_RUNS_DIR="$WORK/cs" bash run-agent.sh TASK-CS-001 devops codex) >"$cs_out" 2>&1 || rc=$?
-[[ "$rc" -ne 0 ]] || fail "S7: corrupt status.yaml must make the driver exit non-zero"
-grep -Fq "$WORK/cs/TASK-CS-001/status.yaml" "$cs_out" || { cat "$cs_out"; fail "S7: message must name the corrupt status.yaml path"; }
+AI_OFFICE_RUNS_DIR="$WORK/cs" bash "$DRIVER" status TASK-901 >"$cs_out" 2>&1 || rc=$?
+[[ "$(cat "$WORK/cs/TASK-901/status.yaml")" == "phase: [" ]] || fail "S7: status must not touch a corrupt status.yaml"
+grep -qx "Validation: fail" "$cs_out" || { cat "$cs_out"; fail "S7: status must report the corrupt file as failing validation"; }
 if grep -Eq "Psych::|\.rb:[0-9]+:in " "$cs_out"; then cat "$cs_out"; fail "S7: raw Ruby backtrace leaked"; fi
-ok "S7 corrupt status.yaml -> driver refuses with actionable message, no backtrace"
+ok "S7 corrupt status.yaml -> status reports 'Validation: fail', file untouched, no backtrace"
 
 SUITE_DONE=1
-echo "[PASS] resilience-fail-loud: S1 (sync exit 3/4) + M5 (no stub flatten) + S7 (driver refuses corrupt status)"
+echo "[PASS] resilience-fail-loud: S1 (sync exit 3/4) + M5 (no stub flatten) + S7 (status reports corrupt status)"

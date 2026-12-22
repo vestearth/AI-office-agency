@@ -5,8 +5,8 @@ import { RUBY, ruby } from './officeScripts';
 
 // D6/D8: the task's ownership lease, taken through the office's own mechanism
 // (scripts/task-ownership.rb, docs/task-ownership.md), so a dashboard step fences
-// run-agent.sh (its ownership_acquire is refused, exit 9) and every status writer that
-// calls the fence. The dashboard holds it for the whole step, from before the
+// any other run (its acquire is refused, exit 9) and every status writer that calls the
+// fence. The dashboard holds it for the whole step, from before the
 // worktrees are made until verification and the commit are done, and releases it on
 // every ending (success, failure, Stop, time limit, lost).
 //
@@ -14,7 +14,7 @@ import { RUBY, ruby } from './officeScripts';
 // 1800 s) after its last renewal, and the next acquire reclaims it, archiving the old
 // holder. Renewal comes from the step's detached wrapper (the heartbeat: renewArgv
 // every renew_interval_seconds while the CLI is alive), so it survives a dashboard
-// restart and stops when the process is gone, exactly like run-agent.sh's renewer.
+// restart and stops when the process is gone.
 
 const SCRIPT = 'scripts/task-ownership.rb';
 
@@ -94,7 +94,7 @@ export class TaskLease {
     return [RUBY, path.join(this.officeRoot, SCRIPT), 'renew', grant.taskDir, `run_id=${grant.runId}`];
   }
 
-  /** The credentials run-agent.sh exports to its fenced writers: run id and epoch, or the office kill switch when ownership is off. */
+  /** The credentials the fenced writers read: run id and epoch, or the office kill switch when ownership is off. */
   fencedEnv(grant: LeaseGrant): Record<string, string> {
     return grant.disabled
       ? { AI_DEV_OFFICE_RUN_ID: grant.runId, AI_DEV_OFFICE_OWNERSHIP: 'off' }

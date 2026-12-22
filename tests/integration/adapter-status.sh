@@ -69,7 +69,7 @@ echo "== Scenario 1: pending role, no output file yet =="
 OUT1="$(ruby "$ADAPTER" "$T_PENDING")"
 assert_eq "$T_PENDING" "$(json_value "$OUT1" 'data["task_id"]')" "task_id"
 assert_eq "dev" "$(json_value "$OUT1" 'data["current_agent"]')" "current_agent"
-assert_eq "./run-agent.sh $T_PENDING dev" "$(json_value "$OUT1" 'data["next_command"]')" "next_command"
+assert_eq "false" "$(json_value "$OUT1" 'data.key?("next_command")')" "no command is suggested: no script dispatches a role"
 assert_eq "false" "$(json_value "$OUT1" 'data["terminal"]')" "terminal"
 assert_eq "" "$(json_value "$OUT1" 'data["pending_manual_output"].nil? ? "" : "present"')" "no pending output expected"
 
@@ -130,7 +130,6 @@ YAML
 echo "== Scenario 3: terminal task =="
 OUT3="$(ruby "$ADAPTER" "$T_DONE")"
 assert_eq "true" "$(json_value "$OUT3" 'data["terminal"]')" "done task should be terminal"
-assert_eq "" "$(json_value "$OUT3" 'data["next_command"].nil? ? "" : data["next_command"]')" "terminal task has no next_command"
 
 # ── Fixture 4: blocked task ───────────────────────────────────────────────────
 mkdir -p "$RUNS_DIR/$T_BLOCKED"
@@ -151,7 +150,6 @@ YAML
 echo "== Scenario 4: blocked task =="
 OUT4="$(ruby "$ADAPTER" "$T_BLOCKED")"
 assert_eq "true" "$(json_value "$OUT4" 'data["blocked"]')" "blocked task flagged"
-assert_eq "" "$(json_value "$OUT4" 'data["next_command"].nil? ? "" : data["next_command"]')" "blocked task has no next_command"
 assert_eq "TASK-OTHER-1" "$(json_value "$OUT4" 'data["blocked_on"][0]')" "blocked_on surfaced"
 
 # ── Unknown task: clean failure, not a crash ──────────────────────────────────

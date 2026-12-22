@@ -17,8 +17,7 @@
 #
 # Any external runtime/control-plane (Multica, a future dispatcher, a human
 # with a script) can poll this to answer "what should happen next for
-# TASK-X" as machine-readable JSON, without needing to understand
-# run-agent.sh's internals or shell into it. It is optional: nothing in the
+# TASK-X" as machine-readable JSON. It is optional: nothing in the
 # workflow kernel calls this script, and the workflow works identically if
 # it is never invoked (`./run-agent.sh status TASK-X` remains the
 # human-readable equivalent).
@@ -88,16 +87,6 @@ last_synced_output = status["last_synced_output"].is_a?(Hash) ? status["last_syn
 terminal = TERMINAL_AGENTS.include?(current_agent) || phase == "done" || state == "done"
 blocked = phase == "blocked" || state == "blocked"
 
-next_command = if terminal
-                 nil
-               elsif blocked
-                 nil
-               elsif current_agent.empty?
-                 nil
-               else
-                 "./run-agent.sh #{task_id} #{current_agent}"
-               end
-
 pending_manual_output = nil
 if !terminal && !current_agent.empty?
   output_path = File.join(task_dir, "#{current_agent}-output.yaml")
@@ -133,7 +122,6 @@ result = {
   "waiting_for" => waiting_for,
   "terminal" => terminal,
   "blocked" => blocked,
-  "next_command" => next_command,
   "pending_manual_output" => pending_manual_output,
   "last_synced_output" => last_synced_output,
   "validation" => validation_status(task_id),

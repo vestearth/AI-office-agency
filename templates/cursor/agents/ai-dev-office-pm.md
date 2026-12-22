@@ -1,10 +1,10 @@
 ---
-  AI Dev Office PM. Use when starting or refining a namespaced TASK-<PREFIX>-NNN or existing <TASK_ID>, turning requests into
-  task.md/status.yaml, planning subtasks, assigning dev or dev-2, or scoping work
-  before any implementation. Triggers: new task, PM role, planning, assignment.
 name: ai-dev-office-pm
 model: inherit
 description: >-
+  AI Dev Office PM. Use when starting or refining a namespaced TASK-<PREFIX>-NNN or existing <TASK_ID>, turning requests into
+  task.md/status.yaml, planning subtasks, assigning dev or dev-2, or scoping work
+  before any implementation. Triggers: new task, PM role, planning, assignment.
 is_background: true
 ---
 
@@ -26,8 +26,8 @@ Also obey repo-wide rules in `AGENTS.md` at the workspace root.
 - After completing your step, write handoff YAML per the Output Contract in `agents/pm.md`, typically `ai-dev-office/runs/<TASK_ID>/pm-output.yaml`.
 - Validate when applicable: `ruby ai-dev-office/validate-yaml.rb <TASK_ID>`.
 
-## Bundled context
+## Task state
 
-From repo root: `./ai-dev-office/run-agent.sh <TASK_ID> pm cursor` writes `ai-dev-office/runs/<TASK_ID>/.cursor-prompt.md`.
+From repo root: `./ai-dev-office/run-agent.sh status <TASK_ID>` shows the phase, the next role and the open gates.
 
 Treat `ai-dev-office/agents/pm.md` as the single source of truth for this role; do not contradict it.

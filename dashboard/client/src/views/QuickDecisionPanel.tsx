@@ -109,7 +109,7 @@ export function QuickDecisionPanel({ review, status, onClose, onDecided }: Quick
           <footer>
             <div className="decision-context">
               <strong>Decision</strong>
-              <span>Recorded to decision.yaml; status changes on driver reconcile.</span>
+              <span>Recorded to decision.yaml; status changes when scripts/reconcile-decision.rb runs on the task.</span>
             </div>
             <div className="decision-actions">
               {DECISION_ACTIONS.map(({ action, label }) => (

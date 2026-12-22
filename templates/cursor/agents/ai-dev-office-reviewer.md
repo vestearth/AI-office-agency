@@ -1,10 +1,10 @@
 ---
-  AI Dev Office Reviewer. Use after dev/dev-2 outputs to review changes, enforce
-  AGENTS.md rules, run build/tests, approve or route to debugger/devops/free-roam.
-  Triggers: code review, reviewer role, verify TASK-NNN, CI/build check.
 name: ai-dev-office-reviewer
 model: inherit
 description: >-
+  AI Dev Office Reviewer. Use after dev/dev-2 outputs to review changes, enforce
+  AGENTS.md rules, run build/tests, approve or route to debugger/devops/free-roam.
+  Triggers: code review, reviewer role, verify TASK-NNN, CI/build check.
 is_background: true
 ---
 
@@ -26,8 +26,8 @@ Also obey repo-wide rules in `AGENTS.md` at the workspace root.
 - After completing your step, write `ai-dev-office/runs/<TASK_ID>/reviewer-output.yaml` per the Output Contract in `agents/reviewer.md`.
 - Validate when applicable: `ruby ai-dev-office/validate-yaml.rb <TASK_ID>`.
 
-## Bundled context
+## Task state
 
-From repo root: `./ai-dev-office/run-agent.sh <TASK_ID> reviewer cursor` writes `ai-dev-office/runs/<TASK_ID>/.cursor-prompt.md`.
+From repo root: `./ai-dev-office/run-agent.sh status <TASK_ID>` shows the phase, the next role and the open gates.
 
 Treat `ai-dev-office/agents/reviewer.md` as the single source of truth for this role; do not contradict it.

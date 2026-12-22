@@ -20,7 +20,7 @@ This file is the target project's own `AGENTS.md`.
 - Use `ai-dev-office/scripts/bootstrap-project.sh` for first-time setup and `ai-dev-office/scripts/sync-to-project.sh` for refreshes.
 - Do not install or sync AI Dev Office runtime task history, logs, generated handoff outputs, secrets, local config, or machine-specific MCP files by default.
 - Keep project-specific behavior in this project's own `AGENTS.md`, `office.config.yaml`, selected profiles, ignored local config, environment variables, or CLI flags.
-- Cursor user-global MCP config, such as `~/.cursor/mcp.json`, is host-local. It selects remote or local SocratiCode for that workstation and does not belong in target repos.
+- Grok Build user-global MCP config, such as `~/.cursor/mcp.json`, is host-local. It selects remote or local SocratiCode for that workstation and does not belong in target repos.
 
 ## Review Priorities
 

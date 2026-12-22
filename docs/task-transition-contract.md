@@ -66,7 +66,7 @@ Not required but load-bearing for correctness once present:
   `scripts/update-task-branch.rb`; the validator checks shape and stored
   terminal state. See [`partial-branches.md`](partial-branches.md).
 - `authorization.yaml` (issue #28 Phase 1B.1, optional) — an append-only ledger of grants/revokes per task. A gate that declares `requires_authorization` is checked against it by the guard (`can_transition_to_done_in`), as of the gate's own `(updated_at, authorization_through)`. See [`authorization-ledger.md`](authorization-ledger.md).
-- Dispatch-time authorization check (issue #28 Phase 1B.2) — not a status field: immediately before `record_run_start`, `run-agent.sh` checks a configured role's dispatch against the pending bound gates and the ledger, and appends one `authorization_dispatch_check` event (no `run_id`) to `meta.yaml` per applicable admission attempt. It never writes `status.yaml`. `warn_only` (shipped) proceeds; `required` refuses before any run record or lease exists. See [`authorization-ledger.md`](authorization-ledger.md#dispatch-time-authorization-check-phase-1b2).
+- Dispatch-time authorization check (issue #28 Phase 1B.2) — not a status field: `scripts/authorization-dispatch-check.rb` checks a configured role's dispatch against the pending bound gates and the ledger. It never writes. The dashboard asks it before each step of a chain; `run-agent.sh` asked it at dispatch, and logged an `authorization_dispatch_check` event, until its dispatcher was retired. See [`authorization-ledger.md`](authorization-ledger.md#dispatch-time-authorization-check-phase-1b2).
 - Failure classification (issue #28 Phase 1D) — `scripts/classify-task-failure.rb` records a source-backed `failure_classified` event in `meta.yaml` and routes recovery through existing task phases. The event carries a machine-readable class, source reference, and recovery action; the status transition is written under the same task lock. See [`failure-recovery.md`](failure-recovery.md).
 - `revisions` (issue #28 Phase 2A, optional) — append-only record of plan/scope changes, written only by `scripts/revise-task-plan.rb`. Each entry declares the gates/branches the change added (`effects`, created in the same write) or records `no_new_gates` with a reason. It adds no `done` rule; the gates and branches it declared are enforced by the existing guards. See [`plan-revisions.md`](plan-revisions.md).
 
@@ -133,68 +133,34 @@ Traced directly through `sync_status_from_output` and
    output file transitions the task **identically** to a runner-produced
    one, provided it passes schema validation.
 
-The one piece the driver adds around this that a fully manual path would
-otherwise miss is the "was this file actually just written" check
-(`INTERACTIVE_RUNNER`/`OUTPUT_MTIME_EPOCH`, main dispatch body ~lines
-2830-2876): when the dispatched runner is `cursor` (which performs no AI
-invocation — it only writes `.cursor-prompt.md`, see
-`run_runner_once`'s `cursor` case, ~lines 1289-1298), the driver compares
-the output file's mtime against the moment the run started. If the file is
-older, it skips the sync ("Output file exists but was not updated in this
-interactive run... re-run this command to sync") rather than replaying a
-stale artifact. **This is the existing, designed manual-import path**: run
-`./run-agent.sh <TASK_ID> <ROLE> cursor` once to get the prompt saved, do
-the work in any tool (an IDE, a different AI, by hand), save
-`<role>-output.yaml`, then re-run the identical command — the driver now
-sees a fresh mtime and proceeds through the same
-`enforce-output-contract.rb` → `sync_status_from_output` →
-`validate-yaml.rb` path described above.
+One check is left to whoever runs the step: that the file was written by **this**
+step and is not an older artifact. The dashboard compares it with a digest taken
+before the agent started. Doing the role by hand, you know, because you just wrote it.
 
-## Explicitly not-yet-runtime-independent coupling points {#coupling-points-not-yet-runtime-independent}
+## What the scripts do not do for you {#coupling-points-not-yet-runtime-independent}
 
-Named precisely, per the brief, rather than glossed over:
+These protections belong to the step, not to the transition scripts. The
+dashboard's Start task provides 1 to 3; a role done by hand has none of them
+unless you add them. (`run-agent.sh` wrapped them around every dispatch until
+that part was retired: [run-agent-dispatch-retired.md](run-agent-dispatch-retired.md).)
 
-1. **The transition logic is standalone, but only reachable through
-   `run-agent.sh`'s dispatch body for preflight/ownership/runner concerns.**
-   The core "apply this output and transition the task" paths were extracted
-   from `run-agent.sh` heredocs into `scripts/sync-status-from-output.rb`,
+1. **The transition logic is standalone.** Applying an output is
+   `scripts/sync-status-from-output.rb`; the others are
    `scripts/force-status-route.rb`, `scripts/reconcile-blocked-status.rb`,
-   `scripts/reconcile-decision.rb` and `scripts/decide-next-step.rb`
-   (issue #23 Phase 2). A non-`run-agent.sh` driver can call them directly;
-   what it does not get is the preflight, ownership acquisition,
-   task-input-integrity snapshotting and runner selection that
-   `run-agent.sh` wraps around them.
-2. **Ownership leases are keyed to `AI_DEV_OFFICE_RUN_ID`, which only
-   `run-agent.sh` mints.** `record_run_start` (via `scripts/record-run.rb`)
-   is the sole writer of this env var, and `ownership_acquire` explicitly
-   no-ops when it is unset (`[[ -n "${AI_DEV_OFFICE_RUN_ID:-}" ]] || return
-   0`) — so the fence **fails open**, not closed, for any execution path
-   that doesn't set it. A future external orchestrator wanting mutual
-   exclusion against a `run-agent.sh`-driven run would need to mint a
-   compatible run id and set the same env var, or accept that its writes
-   are unfenced. Not fatal today (nothing currently requires the id to
-   exist before a transition can happen — sync and force-route both proceed
-   regardless), but it is real: ownership *protection* is currently only
-   active for `run-agent.sh`-originated dispatches.
-3. **Task-input-integrity protection is 100% coupled to going through
-   `run-agent.sh`.** `task_input_integrity_snapshot`/`_verify` wrap
-   specifically around the runner subprocess call inside `run-agent.sh`'s
-   own dispatch body (~lines 2818-2864). A role run entirely outside this
-   script — e.g. an operator pasting a prompt into a chat UI by hand with no
-   `run-agent.sh` invocation at all, not even the `cursor` no-op runner —
-   gets none of this protection. It only applies to the "dispatch through
-   `run-agent.sh`" path, including its manual-`cursor`-runner variant
-   described above (which *does* invoke `run-agent.sh` twice, so it *is*
-   covered).
+   `scripts/reconcile-decision.rb` and `scripts/decide-next-step.rb`. None of them
+   runs a preflight, takes a lease or checks input integrity.
+2. **Ownership leases are keyed to `AI_DEV_OFFICE_RUN_ID`.** `scripts/record-run.rb
+   start` mints it. With it unset the fence **fails open**, not closed, so a writer
+   that never sets it is unfenced. A status write is still refused while somebody
+   else holds a live lease.
+3. **Task-input-integrity protection needs a snapshot before the agent and a
+   verify after it** (`scripts/task-input-integrity.rb`). A role run outside an
+   adapter gets none of it.
 4. **`AI_DEV_OFFICE_RUN_ID` also tags `meta.yaml` events** (`log_meta_event`,
    `event["run_id"] = run_id unless run_id.empty?`) — purely observability,
    optional, and already designed to degrade gracefully (absent outside a
    dispatch). Not a hard coupling, listed here only so it isn't confused
    with #2/#3 above, which do gate real behavior.
-5. **Multi-user git sync (`office-git-sync.sh` pull/push) only runs from
-   inside `run-agent.sh`'s dispatch body.** A role executed entirely outside
-   `run-agent.sh` bypasses the pull-before-dispatch / push-after-dispatch
-   hooks; an operator on a team with `git_sync.enabled: true` would need to
-   run `bash scripts/office-git-sync.sh pull`/`push` manually to stay in
-   sync. Minor coupling, worth naming since Phase 2's "manual role, no
-   `run-agent.sh` at all" scenario would silently drop this today.
+5. **Multi-user git sync**: `run-agent.sh intake` pulls when `git_sync.enabled` is
+   true. Pushing a role's result is manual:
+   `bash scripts/office-git-sync.sh push <TASK_ID>`.

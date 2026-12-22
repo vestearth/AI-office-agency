@@ -10,9 +10,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DRIVER="$ROOT/run-agent.sh"
-# The extracted run-agent.sh functions are thin wrappers around
-# ruby "$OFFICE_DIR/scripts/<x>.rb" (#23 Phase 2.1), so they need it set.
-OFFICE_DIR="$ROOT"
 RUNS_DIR="$ROOT/runs"
 WORK="$(mktemp -d)"; T_S8="TASK-S8$$"
 # EXIT trap: clean up, keep a failing status, and never let an abort pass as
@@ -38,9 +35,7 @@ RUBY
 }
 
 # ── S6: failed upstream escalates the dependent (no forever-wedge) ─────────────
-awk '/^reconcile_blocked_status\(\) \{/{f=1} f{print} f && $0=="}"{exit}' "$DRIVER" > "$WORK/rbs.sh"
-# shellcheck disable=SC1090
-source "$WORK/rbs.sh"
+reconcile_blocked_status() { ruby "$ROOT/scripts/reconcile-blocked-status.rb" "$@"; }
 R="$WORK/runs"; mkdir -p "$R/TASK-DEP" "$R/TASK-DEPN"
 cat > "$R/TASK-DEP/status.yaml" <<'Y'
 task_id: TASK-DEP

@@ -1,6 +1,5 @@
 # SocratiCode Context Provider
 
-`run-agent.sh` can inject a SocratiCode context section into role prompts for code-impacting work.
 SocratiCode is the codebase intelligence layer: evidence discovery, navigation,
 symbol/context search, flow mapping, graph inspection, and impact analysis.
 **Repository evidence remains authoritative** — SocratiCode is navigation only.
@@ -20,21 +19,15 @@ Use SocratiCode early. Trust evidence finally.
 ## Configuration layers
 
 1. `SOCRATICODE_PRIMARY_PROJECT` / `SOCRATICODE_FALLBACK_PROJECT` env vars
-2. `office.config.yaml` → `context_provider.project_paths`
-3. Profile overlay (`profiles/*.yaml`) and `profiles/*.local.yaml`
-4. `office.config.local.yaml`
+2. Your session's SocratiCode setup (MCP `projectPath`)
 
 Set paths in local config — never hardcode machine paths in committed framework docs.
 
-## Default runner behavior
+## In role work
 
-When `context_provider.enabled` is true (see profile/config):
-
-- Adds `--- AI CONTEXT INDEX ---` to the prompt when lookup succeeds
-- Logs `context_provider` event in `meta.yaml`
-- Falls back to repo inspection (`rg`, files on disk, tests) without failing the run when optional
-- Skips injection for non-code tasks
-- Applies to `pm`, `dev`, `dev-2`, `reviewer`, `debugger`, `free-roam` (not `devops` by default)
+No script adds SocratiCode results to a prompt; query it yourself when the task
+touches code. The `context_provider` config keys have no reader left
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)).
 
 Agent outputs may include concise `context_sources`; do not paste large search dumps into YAML handoffs.
 
@@ -56,7 +49,7 @@ If both paths fail or SocratiCode is unavailable, say so explicitly and fall bac
 | `codebase_symbol` / `codebase_symbols` | Inspect or list specific symbols |
 | `codebase_graph_*` | Dependencies, impact, cycles (when exposed) |
 
-**Cursor:** MCP server `user-socraticode` when available (see target project Cursor rules).
+**Grok Build:** check `grok inspect --json` for the configured MCP name (`socraticode` or `user-socraticode`). Confirm the backend with `codebase_status`.
 
 **Codex:** SocratiCode MCP when exposed; else CLI wrapper.
 

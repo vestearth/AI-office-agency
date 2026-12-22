@@ -8,11 +8,8 @@
 # Prints exactly one line
 #   outcome=<outcome> mode=<mode> actions=<a,b>
 # and exits 0 (proceed), 14 (refuse) or 2 (usage error). Any other exit — 3 when
-# the task state cannot be judged, 1 on a crash — is not a result: run-agent.sh
-# treats it as `check_error` and resolves it WITHOUT this file (see the driver's
-# scope recovery, which duplicates gate_state and the roles test on purpose and
-# is pinned to this file by the agreement test in
-# tests/integration/authorization-dispatch.sh).
+# the task state cannot be judged, 1 on a crash — is not a result: the caller
+# must not start the role (the dashboard's chain stops).
 #
 # The check is inferred from state the Office already holds: a dispatch of a
 # configured role, for a task with a gate that is `pending` and carries
@@ -33,8 +30,8 @@ module AuthorizationDispatchCheck
   MODES = %w[off warn_only required].freeze
   DEFAULT_MODE = "warn_only"
   DEFAULT_ROLES = %w[devops].freeze
-  # Mirrors agents/manifest.yaml and the literal in run-agent.sh's scope
-  # recovery; tests/integration/authorization-dispatch.sh pins all three.
+  # Mirrors agents/manifest.yaml; tests/integration/authorization-dispatch.sh
+  # pins the two.
   CONCRETE_ROLES = %w[pm dev dev-2 reviewer debugger devops free-roam].freeze
   EXIT_PROCEED = 0
   EXIT_USAGE = 2
@@ -49,7 +46,6 @@ module AuthorizationDispatchCheck
   module_function
 
   # :none (no pending bound gate), :bound, or :malformed (cannot be judged).
-  # Kept byte-for-byte equivalent to gate_state in run-agent.sh.
   def gate_state(status)
     return :malformed unless status.is_a?(Hash)
     return :none unless status.key?("completion_gates")

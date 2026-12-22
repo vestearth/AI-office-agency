@@ -1,11 +1,17 @@
 # Grok Build adapter evaluation
 
+> Historical evaluation of a separate runner. For current CLI and IDE setup, use the [Grok Build guide](cursor.md). The existing `cursor-agent` ID remains in use.
+
 Date: 2026-12-03. Status: **not enabled**.
 
 Re-checked 2026-12-19 against Grok Build CLI `2.0.21`; see
 [Re-check 2026-12-19](#re-check-2026-12-19). `cursor agent` no longer runs the
 CLI described in the 2026-12-03 sections below (`2026.12.02-8b70b6c`), so read
 those sections as history.
+
+The `run-agent.sh` runner lane this evaluates is itself retired since 2026-12
+([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)); the CLI facts below
+still apply to anything else that starts this CLI.
 
 This records a read-only probe of the rebranded Cursor / Grok Build CLI as a
 possible execution adapter for AI Dev Office. It does not change

@@ -195,7 +195,7 @@ export function RunPanel({ taskId, role, note, tools, targets, primary, blockers
         {CLI_HELP[stepCliNow]}. Runs in the task&apos;s primary worktree{primary ? ` (${primary})` : ''} on this machine,
         writes only in the task&apos;s worktrees and its runs dir, and keeps going if this dialog closes or the dashboard
         restarts{tools?.timeLimitMinutes ? `; stopped and failed after ${tools.timeLimitMinutes} min` : ''}. The dashboard holds the task&apos;s
-        lease for the whole step (run-agent.sh is refused meanwhile), then runs the office scripts itself and, only when they pass, commits each
+        lease for the whole step (other runs are refused meanwhile), then runs the office scripts itself and, only when they pass, commits each
         worktree&apos;s diff on its task branch: local only, never pushed. The agent never commits; a commit of its own fails the step.
       </p>
       {(!active || when !== 'now') && !queued && !chainRunning && (

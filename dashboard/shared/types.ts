@@ -917,7 +917,7 @@ export interface KnowledgeHumanDecision {
   notePath: string;
 }
 
-/** A Start-button launch: a run-agent.sh step for a task, or the knowledge re-check run. */
+/** A Start-button launch: one role step for a task, or the knowledge re-check run. */
 export type OfficeLaunchKind = "task" | "knowledge";
 export type RunTermination = "completed" | "operator_stop" | "timeout" | "runner_failure" | "unknown";
 

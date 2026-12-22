@@ -17,8 +17,8 @@ Later sources win over earlier ones:
 A profile may be selected by CLI flag or environment variable:
 
 ```bash
-./ai-dev-office/run-agent.sh --profile generic TASK-001 pm
-OFFICE_PROFILE=generic ./ai-dev-office/run-agent.sh TASK-001 pm
+./ai-dev-office/run-agent.sh --profile generic status TASK-001
+OFFICE_PROFILE=generic ./ai-dev-office/run-agent.sh status TASK-001
 ```
 
 If no profile is selected, the framework should use the default config without applying a project profile.

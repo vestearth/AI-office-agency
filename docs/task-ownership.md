@@ -52,7 +52,7 @@ five independently-nullable fields that can disagree with each other.
 `epoch` is the part the issue does not sketch and the design turns on. It is
 the fencing token, and it is the value the fence actually **compares**: every
 *grant* increments it, monotonically, for the life of the task; renewal does
-not. A dispatch is handed its epoch at acquire time (`run-agent.sh` exports it
+not. A run is handed its epoch at acquire time (the adapter exports it
 as `AI_DEV_OFFICE_OWNERSHIP_EPOCH`) and every status write it makes — directly
 or through a helper it spawns — is checked against the register.
 
@@ -167,8 +167,8 @@ an unreadable neighbour is not evidence that a worktree is free.
 
 **`worktree_exclusive` defaults to `false`, and that is not timidity — the
 feature is unsound with an autodetected worktree.** The detection probe answers
-for the *caller's* current directory, and the normal invocation is
-`./run-agent.sh` from the office directory. So every task records the same
+for the *caller's* current directory, and the scripts are normally run
+from the office directory. So every task records the same
 path — the office checkout — which is not the checkout the agent goes on to
 edit. Turning the scan on against that value refuses the second task of the
 day and every one after it, serializing the entire office to one concurrent
@@ -255,9 +255,9 @@ an obvious omission rather than an invisible one:
 
 | Writer | Lane |
 |---|---|
-| `run-agent.sh` `sync_status_from_output` | owner |
-| `run-agent.sh` `force_status_route` | owner when the dispatch exports an epoch, orchestrator otherwise (the parent auto runner) |
-| `run-agent.sh` `reconcile_blocked_status` | orchestrator, and only after its own no-op guards — an invocation that would not write is not gated |
+| `scripts/sync-status-from-output.rb` | owner |
+| `scripts/force-status-route.rb` | owner when the run exports an epoch, orchestrator otherwise |
+| `scripts/reconcile-blocked-status.rb` | orchestrator, and only after its own no-op guards — an invocation that would not write is not gated |
 | `scripts/enforce-output-contract.rb` `mark_validation_failed` | owner |
 | `scripts/reconcile-decision.rb` | orchestrator |
 
@@ -315,9 +315,9 @@ fence runs inside the task lock and cannot afford to spawn a config resolver,
 so it consults the environment and nothing else.
 
 `ownership.enabled: false` therefore reaches the fence *indirectly*:
-`run-agent.sh` resolves the flag at acquire time and exports the env var when
-it is false. The two are equivalent for anything the driver runs — the
-dispatch, and every helper it spawns.
+the adapter (the dashboard's `taskLease.ts`) resolves the flag at acquire time and
+exports the env var when it is false. The two are equivalent for everything that
+adapter runs.
 
 The one place they differ, stated so nobody is surprised: a status writer
 invoked **outside** a driver dispatch (`reconcile-decision.rb` run by hand, say)
@@ -427,6 +427,12 @@ does not make the register authentic, so it is a mitigation, not the fix.
 
 ## Phase 2 decision (#23): the lease stays `run-agent.sh`-scoped, not generalized
 
+> **Overtaken.** The dashboard became the second writer this section waits for: it
+> mints run ids with `scripts/record-run.rb` and takes the lease through the CLI in
+> point 4. `run-agent.sh` no longer dispatches
+> ([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)), so the dashboard is now the only
+> shipped holder. Kept for the reasoning.
+
 Issue #23 Phase 2 (docs/orchestration-boundary.md §6, recommendation 3) asks
 for a deliberate decision, not a default: should the `AI_DEV_OFFICE_RUN_ID`
 -keyed lease remain something only `run-agent.sh` mints and checks, or should
@@ -501,7 +507,7 @@ concrete, scoped follow-ups for whichever Phase 3 adapter actually needs them
 | 3 | store error (task dir missing, unwritable) |
 | **9** | **REFUSED** — a conflicting owner, unreadable state, or unreadable config |
 
-`run-agent.sh` treats 9 from `acquire` as fatal for the dispatch (continuing
+An adapter treats 9 from `acquire` as fatal for the step (continuing
 would be exactly the lost update this exists to prevent) and propagates it.
 Release, by contrast, is best effort — but only because the lease is the
 backstop: a lease that outlives its run stops being renewed (the renewer exits

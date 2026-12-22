@@ -25,7 +25,7 @@ Keep `handler message` only in `shared-lib`; do not introduce or preserve local 
 Use focused tests for behavior or contract-impacting edits.
 A human operator may use Claude or Antigravity CLI as a manual advisory lane for selective implementation tradeoff or patch-risk cross-checks.
 If complexity expands beyond safe scope, escalate to dev-2 or free-roam.
-Use Codex first; use Cursor CLI Agent or Cursor IDE only when routing requires it.
+Use Codex first; use Grok Build CLI or IDE only when routing requires it.
 ```
 
 ## dev-2

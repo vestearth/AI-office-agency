@@ -8,7 +8,7 @@ import { makeOffice, VALID_DEV_OUTPUT } from '../testing/officeFixture';
 import { LeaseRefusedError, TaskLease } from './taskLease';
 
 // D6/D8: the dashboard takes the task's ownership lease through the office's own
-// scripts/task-ownership.rb, so run-agent.sh and every fenced status writer is refused
+// scripts/task-ownership.rb, so any other run and every fenced status writer is refused
 // while a dashboard step holds it. Every test runs the real scripts in a temp office root.
 
 const RUN_A = 'run-20261017T010000Z-TASK-T-1-dev-aaaaaa';
@@ -38,25 +38,26 @@ test('acquire takes the office lease for the step; another holder is refused wit
   } finally { office.cleanup(); }
 });
 
-test('while the dashboard holds the lease run-agent.sh is refused (exit 9) and changes nothing; after release it dispatches', async () => {
+test('while the dashboard holds the lease another run is refused (exit 9) and changes nothing; after release it acquires', async () => {
   const office = makeOffice();
   try {
     const dir = office.task('TASK-T-1');
     const lease = new TaskLease(office.root);
     const grant = await lease.acquire(dir, 'TASK-T-1', { runId: RUN_A, agent: 'dev', reason: 'dashboard step' });
     const statusBefore = fs.readFileSync(path.join(dir, 'status.yaml'), 'utf8');
-    // The cursor runner assembles the prompt and invokes no AI: the dispatch path up to
-    // ownership_acquire is the real one.
-    const held = spawnSync('bash', ['run-agent.sh', 'TASK-T-1', 'dev', 'cursor'], { cwd: office.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, env: { ...process.env, AI_DEV_OFFICE_RUN_ID: '' } });
+    // Another session takes the lease from the command line, not through TaskLease.
+    const acquire = () => spawnSync('ruby', ['scripts/task-ownership.rb', 'acquire', dir, 'TASK-T-1', 'agent=dev'],
+      { cwd: office.root, encoding: 'utf8', env: { ...process.env, AI_DEV_OFFICE_RUN_ID: RUN_B } });
+    const held = acquire();
     assert.equal(held.status, 9, held.stdout + held.stderr);
     assert.match(held.stderr, new RegExp(`TASK ownership refused: TASK-T-1 is held by run ${RUN_A}`));
     assert.equal(fs.readFileSync(path.join(dir, 'status.yaml'), 'utf8'), statusBefore);
     assert.equal(ownership(dir).holder?.run_id, RUN_A);
 
     await lease.release(grant, 'step finished');
-    const free = spawnSync('bash', ['run-agent.sh', 'TASK-T-1', 'dev', 'cursor'], { cwd: office.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, env: { ...process.env, AI_DEV_OFFICE_RUN_ID: '' } });
+    const free = acquire();
     assert.equal(free.status, 0, free.stdout + free.stderr);
-    assert.match(free.stdout, /Prompt saved/);
+    assert.equal(ownership(dir).holder?.run_id, RUN_B);
   } finally { office.cleanup(); }
 });
 
