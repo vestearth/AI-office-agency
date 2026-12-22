@@ -43,10 +43,10 @@ actual runtime behavior remain stronger evidence than the vault.
     decision, important contract, or materially conflicting evidence. Record
     the escalation reason in the audit scope or closeout. Ordinary Codex audits
     remain Luna High.
-  - **Cursor (IDE / Agent Task):** use Cursor Auto (omit an explicit model, or
-    keep the Cursor adapter `model: inherit`). Do not force Codex model slugs on
-    the Cursor lane — the harness Auto router picks the model. Codex escalation
-    rules above do not apply to Cursor Auto dispatches.
+  - **Grok Build (IDE / Agent Task):** inherit the session model (omit an explicit model, or
+    keep the Grok Build adapter `model: inherit`). Do not force Codex model slugs on
+    the Grok Build lane. Check the selected model in the session. Codex escalation
+    rules above apply only to Codex.
   - This split is a coordinator/model-routing policy only; it does not change
     the librarian's evidence or write boundaries.
 - Write the audit artifact to:

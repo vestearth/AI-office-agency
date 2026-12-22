@@ -5,7 +5,7 @@
 Claude is a **primary conductor** in AI Dev Office: an operator a human commands
 directly to own a task end to end. Claude fulfils role contracts per phase
 (`pm dev dev-2 reviewer debugger devops free-roam done`), may run a task solo, and
-may delegate scoped sub-work to subagents (Cursor, Antigravity CLI, or a same-operator
+may delegate scoped sub-work to subagents (Grok Build, Antigravity CLI, or a same-operator
 Claude subagent). See the operator model in [AGENTS.md](../AGENTS.md).
 
 ## What this is not
@@ -98,7 +98,7 @@ preference.
 ## Related docs
 
 - [codex.md](codex.md) — Codex: co-conductor
-- [cursor.md](cursor.md) — Cursor: default subagent and IDE lane
+- [cursor.md](cursor.md) — Grok Build: default subagent and IDE lane
 - [antigravity.md](antigravity.md) — Antigravity CLI: research / wide-context subagent and advisory lane
 - [gemini.md](gemini.md) — superseded pointer (historical Gemini naming)
 - [getting-started.md](getting-started.md) — validate and status

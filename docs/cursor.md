@@ -1,41 +1,42 @@
-# Cursor Guide
+# Grok Build guide
 
-Cursor is the interactive coding cockpit for manual assist, UI-heavy edits, and
-human-in-the-loop coding. Cursor Agent and Cursor IDE must still work from
-source evidence, selected ai-skills, project `AGENTS.md`, current repository
-truth, tests, and verification results.
+Grok Build was formerly Cursor. Open the IDE with `grok-build .` or run
+`grok` in the workspace. Check `grok --version` and `grok-build agent --version`
+when diagnosing an installation. On installations with the unified agent host,
+`cursor-agent` and `agent` can be aliases for `grok`.
 
-In the operator model ([AGENTS.md](../AGENTS.md)) Cursor's default role is
-**subagent** — a conductor (Claude or Codex) delegates workspace-local edits to
-it. It may also conduct local-workspace tasks directly, and the dashboard's
-[Start task](../dashboard/README.md) can run one step with its CLI.
-`run-agent.sh` no longer runs Cursor or writes a `.cursor-prompt.md`
-([run-agent-dispatch-retired.md](run-agent-dispatch-retired.md)).
-As an operator it is never written into a machine field; provenance goes
-in free-text. (Cursor is also the intentionally un-wired ai-skills oracle lane on
-this team — see knowledge-base ADR-0002; that is independent of its operator role.)
+## Working on a task
 
-## Doing a role in Cursor
+1. Open the workspace and repository `AGENTS.md` files. Read the assigned
+   `agents/<role>.md`, `runs/<task-id>/task.md`, `status.yaml` and previous outputs.
+2. Confirm the scope with the conductor. Use the relevant skill and verify
+   source, tests and runtime evidence. Only one operator runs a given role at a time.
+3. Write `runs/<task-id>/<role>-output.yaml` and run
+   `ruby validate-yaml.rb <task-id>` from the office directory. Follow the
+   [output contract](runtime-adapter-contract.md) when recording the result.
 
-1. Read `ai-dev-office/agents/<agent>.md`
-2. Read `runs/<task-id>/task.md`, `status.yaml` and the earlier role outputs
-3. Follow the Output Contract
-4. Save `runs/<task-id>/<agent>-output.yaml`
-5. Record it with the three commands in [getting-started.md](getting-started.md#first-task)
+Claude and Codex are the default conductors. Grok Build can take scoped work
+or run an interactive session. Use the session or dashboard **Start task**.
+Old `run-agent.sh <task-id> <role> cursor` examples belong to the retired dispatcher.
 
-Every operator shares `runs/<task-id>/`. Different roles of one task may be done
-in different tools, but never the same role in two tools at once.
+## Compatibility and discovery
 
-## Cursor rules and subagents
+- Keep `cursor-agent` and `cursor` in runner configuration, historical records
+  and UI integrations that require them. Use `cursor` in the existing
+  `history[].operator` enum for this adapter. Record Grok Build and the actual
+  model in free text. A role field takes the role name.
+- [Install the IDE templates](cursor-templates.md). Keep `.cursor/rules/`,
+  `.cursor/agents/` and the host's `~/.cursor/mcp.json` in their existing locations.
+  Never copy private settings into a repository.
+- From the project root, check `grok inspect --json`. Inspect the names of
+  `agents` and `mcpServers` and the paths in `projectInstructions`. Discovery
+  alone does not establish that a model ran or a server is healthy.
+- If the CLI misses an IDE role, link the corresponding file as described in
+  [the template guide](cursor-templates.md) or use
+  `grok --agent .cursor/agents/ai-dev-office-dev.md` for that role.
+- Keep `model: inherit` for the [knowledge librarian](../workflows/knowledge-librarian.md).
+  The session supplies the model. Do not force a Codex slug or assume a model
+  from the executable name.
 
-Install and template guidance: [cursor-templates.md](cursor-templates.md).
-
-For session-closeout `knowledge-librarian` on Cursor, keep Auto (`model:
-inherit` on the Cursor adapter). Do not force Terra/Sol; that quality-first
-profile remains Codex-only — see
-[workflows/knowledge-librarian.md](../workflows/knowledge-librarian.md).
-
-## Related docs
-
-- [codex.md](codex.md) — Codex conductor
-- [getting-started.md](getting-started.md) — validate and status
+See [SocratiCode](socraticode.md), [Codex](codex.md) and the
+[historical adapter evaluation](grok-build-adapter-evaluation.md).

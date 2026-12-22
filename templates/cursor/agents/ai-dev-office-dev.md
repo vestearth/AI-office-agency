@@ -1,10 +1,10 @@
 ---
-  AI Dev Office Dev. Use for focused implementation, bugfixes, and refactors within
-  explicit task scope after PM assignment. Triggers: dev role, implement feature,
-  fix bug per task.md, hand off to reviewer.
 name: ai-dev-office-dev
 model: inherit
 description: >-
+  AI Dev Office Dev. Use for focused implementation, bugfixes, and refactors within
+  explicit task scope after PM assignment. Triggers: dev role, implement feature,
+  fix bug per task.md, hand off to reviewer.
 is_background: true
 ---
 

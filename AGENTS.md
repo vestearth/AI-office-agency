@@ -129,11 +129,12 @@ operator you call.
   `assignment.primary`, `next_action.agent`, `handoff.to` / `handoff.from`, and
   `events[].agent` (these are `expect_enum` in `validate-yaml.rb`).
 - **Operator** — the runtime actor that performs work (e.g. Claude, Codex,
-  Cursor, Antigravity). Operators are interchangeable and are **never** written into
+  Grok Build, Antigravity). Operators are interchangeable and are **never** written into
   the enforced enum fields above. Operator provenance belongs in free-text
   (`reason` / `notes`). `history[].agent` is a **shape-validated provenance**
   field (`expect_string`, not an enum), so it may record either the role or the
   operator that performed a transition — do not treat it as an enum field.
+  Grok Build uses the existing `cursor` operator ID. Record the actual model in review evidence.
   Every governed writer also records `history[].operator` (`claude codex cursor
   antigravity copilot`) beside the role: from `AI_DEV_OFFICE_HISTORY_OPERATOR`,
   else the shell's harness marker. A row you write by hand adds
@@ -148,7 +149,7 @@ Each task has exactly **one conductor** and zero or more subagents:
 - **Subagent** — an operator a conductor delegates scoped sub-work to. Delegation
   happens inside the conductor's interactive session
   and adds no runner, hook, scheduler, or MCP. Recommended default subagents:
-  Cursor (workspace-local edits) and Antigravity CLI (research / wide-context). A conductor
+  Grok Build (workspace-local edits) and Antigravity CLI (research / wide-context). A conductor
   may also delegate to a same-operator subagent.
 
 **Solo is the default.** A conductor may complete a task alone. Delegation is an
@@ -191,7 +192,7 @@ it. The portable default is suggest-only; an auto-write is allowed only when the
 target repository's own `knowledge-base/AGENTS.md` explicitly names the product
 scope, allowed targets, evidence gate, and human review mode.
 
-- Any operator (Claude / Codex / Cursor / human): run the lane-neutral runner
+- Any operator (Claude / Codex / Grok Build / human): run the lane-neutral runner
   `scripts/knowledge-capture.rb <TASK_ID>` (brief + candidate sources + schema
   skeleton), apply the `knowledge-capture` skill's judgment, write
   `runs/<task-id>/knowledge-capture-output.yaml`, then validate with
@@ -227,9 +228,9 @@ scope, allowed targets, evidence gate, and human review mode.
   includes an architecture decision or important contract, or contains
   materially conflicting evidence. Include the escalation reason in the audit
   scope or closeout; ordinary Codex audits remain on Luna High.
-- For a **Cursor** `knowledge-librarian` dispatch (IDE or Agent Task), use
-  Cursor Auto: omit an explicit model override (adapter `model: inherit`). Do
-  not force Codex model slugs on the Cursor lane.
+- For a **Grok Build** `knowledge-librarian` dispatch (IDE or Agent Task), omit
+  an explicit model override (adapter `model: inherit`). Do
+  not force Codex model slugs on the Grok Build lane.
 - In an explicitly approved auto-write scope, `requires_human_review: true`
   means post-write review. The librarian records authorization and every applied
   change, but never commits, pushes, accepts ADRs, or promotes shared knowledge.

@@ -16,7 +16,7 @@ new durable knowledge + existing impact  -> capture, then librarian_reconcile
 
 ## Running It
 
-The rule is lane-neutral: Claude, Codex, Cursor, and a human run the same
+The rule is lane-neutral: Claude, Codex, Grok Build, and a human run the same
 script and get the same answer for the same inputs.
 
 ```text

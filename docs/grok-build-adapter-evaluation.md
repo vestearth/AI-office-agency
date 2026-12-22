@@ -1,5 +1,7 @@
 # Grok Build adapter evaluation
 
+> Historical evaluation of a separate runner. For current CLI and IDE setup, use the [Grok Build guide](cursor.md). The existing `cursor-agent` ID remains in use.
+
 Date: 2026-12-03. Status: **not enabled**.
 
 Re-checked 2026-12-19 against Grok Build CLI `2.0.21`; see

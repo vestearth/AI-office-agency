@@ -16,12 +16,12 @@ AI Dev Office coordinates the workflow and records the verification trail. It
 does not replace current repository files, tests, CI, logs, runtime config, API
 contracts, or actual runtime behavior as source of truth.
 
-This file is only the entrypoint. Before acting on runner, profile, Cursor, or SocratiCode behavior, follow the linked guide for that topic.
+This file is only the entrypoint. Before acting on runner, profile, Grok Build, or SocratiCode behavior, follow the linked guide for that topic.
 
 Must-read runtime anchors:
 - Role prompts in `agents/*.md` are authoritative.
 - Task state in `runs/<task-id>/status.yaml` is the AI Dev Office run-state record.
-- Use linked docs before changing runner, profile, Cursor, or SocratiCode behavior.
+- Use linked docs before changing runner, profile, Grok Build, or SocratiCode behavior.
 
 ## Docs (read these first)
 
@@ -29,7 +29,7 @@ Must-read runtime anchors:
 |-------|------|
 | [docs/getting-started.md](docs/getting-started.md) | First task, recording role outputs, status, validate |
 | [docs/codex.md](docs/codex.md) | Codex conductor |
-| [docs/cursor.md](docs/cursor.md) | Cursor subagent or Cursor IDE |
+| [docs/cursor.md](docs/cursor.md) | Grok Build CLI and IDE |
 | [docs/claude.md](docs/claude.md) | Claude conductor (interactive lane); closing a task |
 | [docs/antigravity.md](docs/antigravity.md) | Antigravity CLI research / wide-context subagent |
 | [docs/gemini.md](docs/gemini.md) | Superseded pointer (historical Gemini naming) |
@@ -55,7 +55,7 @@ ruby ai-dev-office/scripts/validate-knowledge-librarian.rb path/to/audit.yaml
 
 Profile example: `./ai-dev-office/run-agent.sh --profile generic status "$TASK_ID"`
 
-## Cursor session
+## Grok Build session
 
 1. Read `agents/<role>.md` for Output Contract
 2. Read `runs/<task-id>/task.md` and `status.yaml`

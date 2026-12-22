@@ -3,7 +3,7 @@ description: Go module deps — no replace, sync go.sum, readonly Docker/CI buil
 alwaysApply: true
 ---
 
-# Go Module Dependencies (Cursor)
+# Go Module Dependencies (Grok Build)
 
 Applies to every `Games-Labs-*/`, `api-gateway/`, and other Go service directories in this monorepo.
 

@@ -49,7 +49,7 @@ If both paths fail or SocratiCode is unavailable, say so explicitly and fall bac
 | `codebase_symbol` / `codebase_symbols` | Inspect or list specific symbols |
 | `codebase_graph_*` | Dependencies, impact, cycles (when exposed) |
 
-**Cursor:** MCP server `user-socraticode` when available (see target project Cursor rules).
+**Grok Build:** check `grok inspect --json` for the configured MCP name (`socraticode` or `user-socraticode`). Confirm the backend with `codebase_status`.
 
 **Codex:** SocratiCode MCP when exposed; else CLI wrapper.
 

@@ -1,9 +1,9 @@
 ---
-description: SocratiCode discovery policy (Cursor MCP-first)
+description: SocratiCode discovery policy (Grok Build MCP-first)
 alwaysApply: true
 ---
 
-# SocratiCode Discovery (Cursor)
+# SocratiCode Discovery (Grok Build)
 
 Before answering or modifying codebase-specific tasks:
 
@@ -15,8 +15,8 @@ Before answering or modifying codebase-specific tasks:
    - **Local fallback is not plain repo inspection.** `__REPO_ROOT__` is this repo root indexed by **local SocratiCode on this machine** (Docker: Qdrant + Ollama; MCP via `npx -y socraticode`). It is a separate backend from the remote `d:\llm` provider.
    - Treat unindexed/invalid-path errors on the primary path the same way — retry the local Docker index before giving up on SocratiCode
    - Always pass explicit `projectPath`; do not omit or rely on defaults
-   - Cursor's user-global MCP config is `~/.cursor/mcp.json`. Configure SocratiCode there (remote wrapper or `npx -y socraticode`). That file is host-local — do not commit it.
-4. **MCP-first** when Cursor exposes the user-global SocratiCode MCP server from `~/.cursor/mcp.json` (`socraticode`):
+   - Grok Build's user-global MCP config is `~/.cursor/mcp.json`. Configure SocratiCode there (remote wrapper or `npx -y socraticode`). That file is host-local — do not commit it.
+4. **MCP-first** when Grok Build exposes the user-global SocratiCode MCP server from `~/.cursor/mcp.json` (`socraticode`):
    - Start: `codebase_status`, `codebase_list_projects`
    - Discovery: `codebase_search`, `codebase_symbol`, `codebase_symbols`
    - Health/graph: `codebase_health`, `codebase_graph_circular`, `codebase_graph_query`, `codebase_impact`, `codebase_flow`

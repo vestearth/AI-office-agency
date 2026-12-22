@@ -1,5 +1,7 @@
 # AI Dev Office Dashboard
 
+Grok Build uses the existing `cursor-agent` runner ID. The UI may still label the editor `Cursor`. Check [Grok Build setup](../docs/cursor.md) before troubleshooting a role.
+
 Filesystem-backed operational dashboard for `ai-dev-office/runs`. Most views are
 read models; the narrow write surface is documented below.
 
@@ -323,9 +325,9 @@ fails instead of downgrading every audit to a malformed file.
     worktrees are made or reused exactly as for a Run, after you confirm the
     repositories; the app opens one folder, the primary worktree, so a multi-repo
     task picks it under "Folder to open" (it becomes the primary, and the prompt
-    names the others as writable). **Cursor** stays prompt only (its deeplink
+    names the others as writable). **Grok Build** (the `Cursor` UI option) stays prompt only (its deeplink
     cannot set a folder): Prepare worktree makes or reuses it and shows its path;
-    open that folder in Cursor and paste the prompt. Copy prompt is there for
+    open that folder in Grok Build and paste the prompt. Copy prompt is there for
     every target. The open prompt is the Run prompt with the hand-off lines
     changed: the session runs `validate-yaml.rb` itself and leaves enforce, sync
     and the commit to you, since the dashboard does not verify or commit a session
@@ -333,8 +335,8 @@ fails instead of downgrading every audit to a malformed file.
     smallest limit, `claude-cli://`); a longer prompt is **refused, never cut**
     (the end of the prompt is the output contract and the no-commit rule), with
     the count, in the dialog and by the server (413) before any worktree is made:
-    shorten the instructions, or Copy prompt. Cursor has no cap. The deep links
-    are macOS only (D9): elsewhere they are disabled with the reason, Cursor
+    shorten the instructions, or Copy prompt. Grok Build has no cap. The deep links
+    are macOS only (D9): elsewhere they are disabled with the reason, Grok Build
     still works. Open is refused while a Run is running or being verified on the
     task, and takes **no lease**. Each hand-off is recorded in
     `runs/<TASK>/open-handoffs.yaml` (dashboard-owned like `decision.yaml`,
