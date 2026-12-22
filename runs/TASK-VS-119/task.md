@@ -64,3 +64,9 @@ fields again.
 
 Earth confirmed on 2026-12-19 that this covers the funnel card only. The
 TASK-VS-117 channel card on prod stays as it is.
+
+## Closed without the card (2026-12-22)
+
+Earth: the funnel is not being added for now, close the PR. slip-admin #98
+was closed unmerged. Its branch feat/TASK-VS-119-signup-funnel (2388837) is
+kept on GitHub, so the PR can be reopened.
