@@ -301,9 +301,27 @@ Earth: "เตรียม slip-api ขึ้น prod". Prod runs `06bc4f1` (`sl
 - Verify answered 422 for 2.59% of the calls in those 12 minutes; six windows of the old version read 2.21% to 2.99%.
 - Not proven on prod: no top-up, no batch, no queued slip and no closed-shop request in that window. Whether S3 takes the
   photos is still open.
+- Check of 2026-12-22 (10:05Z to 03:18Z, 17 hours, ev-043): the only 5xx are 20 "bank verifier unavailable" on verify; the bank
+  service logs give `bank_network` for the ones traced (16:13 to 16:17Z), and the 17 hours before the deploy had 47. Shop and branch pages answer 200, one shop was
+  created, the portal log holds no error. Still no top-up, no queued slip and no closed shop, so those stay unproven.
+- 90-day rule for the prod bucket: `add-topup-slip-expiry.sh` in this folder (on this Mac only, not tracked) adds it and keeps the two rules that are there. Tested
+  against a fake S3 (refused, lost write, repeat, conflicting rule); only the read-only preview ran on the real buckets. The
+  result equals the staging rules. Applied to the prod bucket on 2026-12-22 03:23Z on Earth's go-ahead ("รันให้เลย"), with the
+  `vestearth` profile; read back: the new rule is there and the two earlier rules are unchanged (ev-044). This corrects the
+  VS-144 note that this profile cannot set it. The prod folder held no photo then.
 
 ## Pending
 
+- Handed to a new session on 2026-12-22 (Earth: "handoff ไป session ใหม่ได้เลย"): a read-only review of the six commits held
+  back from prod (slip-api PR 234, and `523c383` and `b0f9521` in slip-front-end). The next staging to prod merge has no
+  conflict in either repo (dry run), so nothing technical stops those commits from shipping with it.
+- Left in this run: the prod check on 2026-12-28 (`check_after`) and the `knowledge_closeout` gate.
+- Removed on 2026-12-22 on Earth's yes ("ลบได้เลย"): both worktrees and all nine branches of this task, local and on GitHub. Every
+  commit is still in the history of `main` or `prod`. Tips, to restore one with `git branch <name> <sha>`:
+  - slip-api: `fix/…-closed-shop-line-charges` `4d7aab0`, `fix/…-closed-shop-queue-manual` `e93b5e3`,
+    `fix/…-shop-close-branches` `fc3103e`, `release/…-production` `cc0c1b0`, `release/…-production-2` `d518feb`.
+  - slip-front-end: `fix/…-branch-refresh-actions` `4479317`, `fix/…-branch-status-refresh` `e84c342`,
+    `fix/…-shop-closed-branches` `486d17e`, `release/…-production` `8eac616`.
 - `523c383` and `b0f9521` (Thanwa) are on `main` and staging, not on prod. Before they ship, slip-api has to accept a
   sign-up without first and last name, and Earth has to decide whether top-up without an approved KYC is intended.
   By the code, email sign-up on staging has the same mismatch now; not tried.
@@ -319,7 +337,6 @@ Earth: "เตรียม slip-api ขึ้น prod". Prod runs `06bc4f1` (`sl
 - watcharapol's four commits (slip-api PR 234) are on `main` and staging, not on prod. The next full staging to prod merge
   brings them. Before that: a review, a decision on creating shops without KYC, a yes from accounting on the `WHR`, `INV`
   and `REC` documents, and portal pages that match them.
-- Someone with bucket rights adds the 90-day rule for `private/topup-slips/` on the prod bucket. Photos can arrive there now.
 - S3 rights for `private/topup-slips/` are not proven. If S3 refuses, the top-up goes on without the photo.
 - https://github.com/SparqLab/slip-api/pull/252 merged into `main` as `4ea3f5f` on Earth's go-ahead
   (2026-12-18 21:11Z), after Earth read the summary. The merged tree `481a843` is the tested tree of
