@@ -29,7 +29,34 @@ not affected.
 - ev-005: build, vet, race on the touched packages and the full suite on an empty PostgreSQL 16,
   no skips, on the final diff (ev-003 is the same run before the log change).
 
+## Pull request, 2026-12-22
+
+- https://github.com/SparqLab/slip-api/pull/266 at `2722402`, rebased on main `e49e043` without conflicts. Earth asked for the PR; no merge and no deploy.
+- At that time the gap was live: PR 246 and `PAYMENT_RECEIVER_NAME_REVIEW` are both on production. No top-up has been held there yet.
+- ev-006: the committed code, build, vet and the full suite on PostgreSQL 16 with no skips, and the new tests failing with main's `payment.go`.
+
+## Merge and staging, 2026-12-22
+
+- PR 266 was merged to main on 2026-12-22 as `21b560d`, on Earth's yes, after the review approved `2722402` with nits
+  (github:comment:7945467207). The main tree equals the reviewed tree.
+- Staging, on Earth's yes, 2026-12-22: PR 267, `8ec1179..8b7d187`, tree equal to main, no migrations. `slip-api-staging:267` runs
+  `staging-sha-8b7d187`, clean boot, no ERROR, env and secrets unchanged from `:266` (the rollback revision) (ev-007).
+  This proves the boot only: staging has had no top-up slip since 2026-12-18.
+
+## Production, 2026-12-24
+
+- On Earth's yes in chat ("ขึ้น prod เลย"): slip-api PR 273 (TASK-VS-163) took `2722402` to prod as a cherry-pick, without the KYC and
+  tax-document work on main. The release had its own independent review.
+- `slip-api-production:202` runs `production-sha-6fb9e0e`, 3 of 3, env and secrets unchanged from `:201`, the rollback revision.
+  In the 12 minutes after the rollout: no 5xx and no ERROR (TASK-VS-163 ev-002, ev-004).
+- This proves the boot and the normal traffic only: no top-up came in during that window, and no top-up has been held yet.
+
 ## Pending
 
-- Commit, PR into main, merge and deploy: Earth's call. The gates are closed once the diff is committed.
-- Not tested against real S3. The bucket settings listed in TASK-VS-144 are still needed before production.
+- First held top-up on production: check that the row is saved with its photo.
+- Follow-up from the review: the held row is saved with the request's context, so a customer who
+  disconnects during the S3 lookup (3 seconds at most now) still loses it. `context.WithoutCancel` fixed it in the reviewer's test. Fixed in TASK-VS-158
+  (PR 268), on production since 2026-12-24 in the same release.
+- Also from the review: avatar and KYC uploads have no S3 time limit either. Separate task if wanted.
+- Not tested against real S3. The 90-day expiry is set on both buckets (TASK-VS-148 ev-044). Whether the app may write to
+  `private/topup-slips/` is not proven; if S3 refuses, the top-up is held without a photo.

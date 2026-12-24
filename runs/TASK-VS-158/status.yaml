@@ -1,0 +1,93 @@
+---
+task_id: TASK-VS-158
+task_label: 'Top-up review: save the held row when the customer disconnects during
+  the photo lookup'
+phase: pending
+state: pending
+iteration: 0
+current_agent: pm
+ready: true
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-22'
+updated_at: '2026-12-22'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-12-22T10:21:50Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: regression test seen failing before the fix, then build, vet and the full
+    suite on PostgreSQL 16
+  at: '2026-12-22T10:21:50Z'
+  operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: someone other than the author reviewed the exact commit to be merged
+  at: '2026-12-22T10:21:50Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-22T10:21:50Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'slip-api eef143f: the new test fails with main''s payment.go (ev-001, ev-002)
+    and passes with the fix; build, vet and the full suite on PostgreSQL 16 pass,
+    1312 tests, no skips (ev-002). Not run against real S3.'
+  at: '2026-12-22T10:23:24Z'
+  operator: claude
+- phase: 'gate implementation_verification: pass -> pass'
+  agent: dev
+  reason: 'slip-api 71f9576: the test fails with main''s payment.go and on eef143f
+    without the photo (ev-001, ev-003), and passes with the fix; build, vet and the
+    full suite on PostgreSQL 16 pass, 1312 tests, no skips (ev-004). Not run against
+    real S3.'
+  at: '2026-12-22T10:30:27Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'https://github.com/SparqLab/slip-api/pull/268 at 71f957666b6608d9894b8eca44695ecfd53ab994:
+    approved in round 2 by a fresh reviewer subagent that did not write the change,
+    posted by it, github:comment:7947318426 (round 1 at eef143f: github:comment:7947208954)'
+  at: '2026-12-22T10:32:43Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'slip-api 71f9576: the test fails with main''s payment.go and on eef143f
+      without the photo (ev-001, ev-003), and passes with the fix; build, vet and
+      the full suite on PostgreSQL 16 pass, 1312 tests, no skips (ev-004). Not run
+      against real S3.'
+    updated_at: '2026-12-22T10:30:27Z'
+    evidence_refs:
+    - ev-001
+    - ev-003
+    - ev-004
+    ran:
+      by: local
+      ref: 71f9576
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'https://github.com/SparqLab/slip-api/pull/268 at 71f957666b6608d9894b8eca44695ecfd53ab994:
+      approved in round 2 by a fresh reviewer subagent that did not write the change,
+      posted by it, github:comment:7947318426 (round 1 at eef143f: github:comment:7947208954)'
+    updated_at: '2026-12-22T10:32:43Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pending
+    actor: pm
+    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+    updated_at: '2026-12-22T10:21:50Z'
+    evidence_refs: []

@@ -13,7 +13,7 @@ assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-19'
-updated_at: '2026-12-19'
+updated_at: '2026-12-22'
 history:
 - phase: created -> pending
   agent: pm
@@ -32,18 +32,50 @@ history:
     --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
   at: '2026-12-18T21:53:46Z'
   operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: someone other than the author reviewed the exact commit to be merged
+  at: '2026-12-22T09:25:50Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'slip-api 2722402 (PR 266): new tests fail with main''s payment.go and pass
+    with the fix; build, vet and the full suite on PostgreSQL 16 pass, 1311 tests,
+    no skips (ev-006). Not run against real S3.'
+  at: '2026-12-22T09:25:55Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'https://github.com/SparqLab/slip-api/pull/266 at 2722402accab8d92d2e4ae07606d7bfa9109f1f2:
+    approve with nits by a fresh reviewer subagent that did not write the change,
+    posted by it, github:comment:7945467207'
+  at: '2026-12-22T09:31:46Z'
+  operator: claude
 completion_gates:
   implementation_verification:
-    status: pending
-    actor: pm
-    reason: regression tests seen failing before the fix, then build, vet and the
-      full suite on PostgreSQL 16
-    updated_at: '2026-12-18T21:53:46Z'
-    evidence_refs: []
+    status: pass
+    actor: dev
+    reason: 'slip-api 2722402 (PR 266): new tests fail with main''s payment.go and
+      pass with the fix; build, vet and the full suite on PostgreSQL 16 pass, 1311
+      tests, no skips (ev-006). Not run against real S3.'
+    updated_at: '2026-12-22T09:25:55Z'
+    evidence_refs:
+    - ev-006
+    ran:
+      by: local
+      ref: '2722402'
   knowledge_closeout:
     status: pending
     actor: pm
     reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
       --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
     updated_at: '2026-12-18T21:53:46Z'
+    evidence_refs: []
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'https://github.com/SparqLab/slip-api/pull/266 at 2722402accab8d92d2e4ae07606d7bfa9109f1f2:
+      approve with nits by a fresh reviewer subagent that did not write the change,
+      posted by it, github:comment:7945467207'
+    updated_at: '2026-12-22T09:31:46Z'
     evidence_refs: []
