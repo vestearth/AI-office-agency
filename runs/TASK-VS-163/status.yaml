@@ -2,11 +2,11 @@
 task_id: TASK-VS-163
 task_label: 'slip-api production release: held top-ups, queued plan on close, admin
   filters (VS-149, 154-158)'
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: devops
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -71,6 +71,11 @@ history:
     in knowledge-reviews/closeouts/20261224T183231Z-verifyslip-production-release-20261224.yaml'
   at: '2026-12-24T18:32:31Z'
   operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T18:52:30Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -119,3 +124,4 @@ completion_gates:
       in knowledge-reviews/closeouts/20261224T183231Z-verifyslip-production-release-20261224.yaml'
     updated_at: '2026-12-24T18:32:31Z'
     evidence_refs: []
+decision_applied_at: '2026-12-24T18:52:30Z'

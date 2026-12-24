@@ -2,11 +2,11 @@
 task_id: TASK-VS-162
 task_label: Promote slip-api main fa2799d to staging (KYC submit accepts empty profile
   fields, PR CI)
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: devops
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -45,6 +45,11 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183234Z-verifyslip-production-release-20261224.yaml'
   at: '2026-12-24T18:32:34Z'
   operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T18:52:30Z'
+  operator: claude
 completion_gates:
   deploy_staging:
     status: pass
@@ -66,3 +71,4 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183234Z-verifyslip-production-release-20261224.yaml'
     updated_at: '2026-12-24T18:32:34Z'
     evidence_refs: []
+decision_applied_at: '2026-12-24T18:52:30Z'

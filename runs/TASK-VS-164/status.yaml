@@ -2,11 +2,11 @@
 task_id: TASK-VS-164
 task_label: 'slip-front-end production release: closed branch guard and queued plan
   texts (VS-157)'
-phase: assigned
-state: assigned
+phase: done
+state: done
 iteration: 0
-current_agent: devops
-ready: true
+current_agent: done
+ready: false
 blocked_on: []
 waiting_for: []
 assignment:
@@ -68,6 +68,11 @@ history:
   reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183232Z-verifyslip-production-release-20261224.yaml'
   at: '2026-12-24T18:32:33Z'
   operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T18:52:30Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -112,3 +117,4 @@ completion_gates:
     reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183232Z-verifyslip-production-release-20261224.yaml'
     updated_at: '2026-12-24T18:32:33Z'
     evidence_refs: []
+decision_applied_at: '2026-12-24T18:52:30Z'
