@@ -13,7 +13,7 @@ assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-22'
-updated_at: '2026-12-22'
+updated_at: '2026-12-25'
 history:
 - phase: created -> pending
   agent: pm
@@ -60,6 +60,11 @@ history:
     posted by it, github:comment:7947318426 (round 1 at eef143f: github:comment:7947208954)'
   at: '2026-12-22T10:32:43Z'
   operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183230Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-24T18:32:30Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -85,9 +90,8 @@ completion_gates:
     updated_at: '2026-12-22T10:32:43Z'
     evidence_refs: []
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-22T10:21:50Z'
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261224T183230Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-24T18:32:30Z'
     evidence_refs: []

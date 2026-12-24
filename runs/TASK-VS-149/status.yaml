@@ -13,7 +13,7 @@ assignment:
   primary: pm
   parallel: false
 created_at: '2026-12-19'
-updated_at: '2026-12-22'
+updated_at: '2026-12-25'
 history:
 - phase: created -> pending
   agent: pm
@@ -51,6 +51,12 @@ history:
     posted by it, github:comment:7945467207'
   at: '2026-12-22T09:31:46Z'
   operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+    in knowledge-reviews/closeouts/20261224T183229Z-verifyslip-topup-review-queue.yaml'
+  at: '2026-12-24T18:32:29Z'
+  operator: claude
 completion_gates:
   implementation_verification:
     status: pass
@@ -65,11 +71,11 @@ completion_gates:
       by: local
       ref: '2722402'
   knowledge_closeout:
-    status: pending
+    status: pass
     actor: pm
-    reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
-      --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
-    updated_at: '2026-12-18T21:53:46Z'
+    reason: 'closeout recorded: capture + librarian_reconcile (new_knowledge_with_existing_impact)
+      in knowledge-reviews/closeouts/20261224T183229Z-verifyslip-topup-review-queue.yaml'
+    updated_at: '2026-12-24T18:32:29Z'
     evidence_refs: []
   independent_review:
     status: pass
