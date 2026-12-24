@@ -1,0 +1,13 @@
+---
+task_id: TASK-VS-163
+authorizations:
+- id: authz-001
+  type: grant
+  actor: earth
+  via: claude-chat
+  reason: 'Earth answered ''ขึ้น prod เลย'' in this Claude session on 2026-12-24,
+    just before the merge at 10:02Z, to the question whether to merge slip-api #273
+    to production. Recorded after the deploy.'
+  at: '2026-12-24T10:31:08Z'
+  action: deploy_production
+  scope: 'SparqLab/slip-api PR #273 at 64f37d1 merged to prod; slip-front-end excluded'
