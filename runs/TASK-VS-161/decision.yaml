@@ -1,0 +1,10 @@
+---
+task_id: TASK-VS-161
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-24T09:25:06Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: on 2026-12-24 Earth chose "review, then merge"
+    (independent verdict on the PRs, CI green, merge the four PRs, no deploy), and after the merge
+    chose to close this task, commit and push the record, and update the CI1 Doc.'

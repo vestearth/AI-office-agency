@@ -1,0 +1,97 @@
+---
+task_id: TASK-VS-161
+task_label: 'CI1 follow-up: run the test workflows on push to main in the four slip
+  repos'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-24'
+updated_at: '2026-12-24'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-12-24T08:53:19Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: each changed workflow passes on its PR and its test job is seen running
+    on a push event, not skipped
+  at: '2026-12-24T08:53:19Z'
+  operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: someone other than the author reviewed the exact commits to be merged
+  at: '2026-12-24T08:53:19Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-24T08:53:19Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: 'The test job ran and passed on a push event (change plus one temporary
+    trigger line, since removed) and on the PR run of each head: slip-api 1312, slip-system
+    68, slip-front-end 348, slip-admin 119, no fail, no skip. A run on main itself
+    is only possible after the merge.'
+  at: '2026-12-24T09:07:25Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'Fresh-context Claude reviewer subagent that did not write the change posted
+    the verdict on each PR before the merge: slip-api #272 approve at f397c925 (github:comment:8027593305),
+    slip-system #32 approve at 23a9e630 (github:comment:8027593991), slip-front-end
+    #123 approve with nits at e1114d04 (github:comment:8027594613), slip-admin #111
+    approve at b97bc895 (github:comment:8027595318). No blocking findings.'
+  at: '2026-12-24T09:07:25Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: librarian (existing_knowledge_drift) in knowledge-reviews/closeouts/20261224T092506Z-spar-107-ci1-push-main.yaml'
+  at: '2026-12-24T09:25:06Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T09:25:06Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: 'The test job ran and passed on a push event (change plus one temporary
+      trigger line, since removed) and on the PR run of each head: slip-api 1312,
+      slip-system 68, slip-front-end 348, slip-admin 119, no fail, no skip. A run
+      on main itself is only possible after the merge.'
+    updated_at: '2026-12-24T09:07:25Z'
+    evidence_refs:
+    - ev-001
+    - ev-003
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'Fresh-context Claude reviewer subagent that did not write the change
+      posted the verdict on each PR before the merge: slip-api #272 approve at f397c925
+      (github:comment:8027593305), slip-system #32 approve at 23a9e630 (github:comment:8027593991),
+      slip-front-end #123 approve with nits at e1114d04 (github:comment:8027594613),
+      slip-admin #111 approve at b97bc895 (github:comment:8027595318). No blocking
+      findings.'
+    updated_at: '2026-12-24T09:07:25Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: librarian (existing_knowledge_drift) in knowledge-reviews/closeouts/20261224T092506Z-spar-107-ci1-push-main.yaml'
+    updated_at: '2026-12-24T09:25:06Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-24T09:25:06Z'
