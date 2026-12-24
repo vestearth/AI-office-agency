@@ -1,0 +1,96 @@
+---
+task_id: TASK-VS-152
+task_label: 'SPAR-107 CI1 slip-admin: PR workflow runs the Bun test suites'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-22'
+updated_at: '2026-12-24'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-12-22T03:31:10Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: PR CI runs every slip-admin test file under the Bun runtime the repo pins,
+    reports pass/fail/skip, and fails on any fail, skip, or zero-pass run
+  at: '2026-12-22T03:31:10Z'
+  operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: non-author review of the slip-admin PR workflow diff and CI evidence before
+    merge
+  at: '2026-12-22T03:31:10Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-22T03:31:10Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: pm
+  reason: 'slip-admin PR #109: 12/12 files, pass=102 fail=0 skip=0 locally and in
+    PR CI run 50964823993; negative-control run 50964647941 failed on a missing dependency'
+  at: '2026-12-22T03:40:06Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T034006Z-spar-107-ci1-slip-admin.yaml'
+  at: '2026-12-22T03:40:06Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'https://github.com/SparqLab/slip-admin/pull/109 at 37ed679f7a40270c6337c49e111a268f0edd1181:
+    approve with nits (none blocking), reviewed by a fresh-context Claude reviewer
+    subagent that did not write the change, github:comment:8025179699. Posted on 2026-12-24,
+    AFTER the merge of 2026-12-22T05:23:43Z (f8b603b); the only verdict before the
+    merge was the Michael De Santa APPROVE on Multica SPAR-107 at 2026-12-22T03:51Z,
+    not on the PR'
+  at: '2026-12-24T07:36:04Z'
+  operator: claude
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T07:42:26Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: pm
+    reason: 'slip-admin PR #109: 12/12 files, pass=102 fail=0 skip=0 locally and in
+      PR CI run 50964823993; negative-control run 50964647941 failed on a missing
+      dependency'
+    updated_at: '2026-12-22T03:40:06Z'
+    evidence_refs:
+    - ev-001
+    - ev-002
+    - ev-003
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'https://github.com/SparqLab/slip-admin/pull/109 at 37ed679f7a40270c6337c49e111a268f0edd1181:
+      approve with nits (none blocking), reviewed by a fresh-context Claude reviewer
+      subagent that did not write the change, github:comment:8025179699. Posted on
+      2026-12-24, AFTER the merge of 2026-12-22T05:23:43Z (f8b603b); the only verdict
+      before the merge was the Michael De Santa APPROVE on Multica SPAR-107 at 2026-12-22T03:51Z,
+      not on the PR'
+    updated_at: '2026-12-24T07:36:04Z'
+    evidence_refs: []
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T034006Z-spar-107-ci1-slip-admin.yaml'
+    updated_at: '2026-12-22T03:40:06Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-24T07:42:26Z'

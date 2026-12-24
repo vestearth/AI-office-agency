@@ -1,0 +1,93 @@
+---
+task_id: TASK-VS-150
+task_label: 'SPAR-107 CI1 slip-api: PR workflow with temporary PostgreSQL'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: pm
+  parallel: false
+created_at: '2026-12-22'
+updated_at: '2026-12-24'
+history:
+- phase: created -> pending
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, knowledge_closeout'
+  at: '2026-12-22T03:17:25Z'
+  operator: cursor
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: PR CI runs Go tests against temporary PostgreSQL, reports pass/fail/skip,
+    and fails when integration DSNs are missing
+  at: '2026-12-22T03:17:25Z'
+  operator: cursor
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-22T03:17:25Z'
+  operator: cursor
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T032954Z-spar-107-ci1.yaml'
+  at: '2026-12-22T03:29:54Z'
+  operator: cursor
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: someone other than the author reviewed the exact commit to be merged (CI
+    change in a product repo; gate was missing when the task was opened)
+  at: '2026-12-24T07:30:21Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: 'https://github.com/SparqLab/slip-api/pull/257 at 63fb05cd8eba8bbc37b3b151f55895a471f2481e:
+    approve with nits (none blocking), reviewed by a fresh-context Claude reviewer
+    subagent that did not write the change, posted before the merge, github:comment:8025293249'
+  at: '2026-12-24T07:40:40Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: pm
+  reason: 'slip-api PR #257 merged as fa2799d. PR CI run 50962408916 on GitHub: pass=1271
+    fail=0 skip=0 with temporary PostgreSQL. On merged main fa2799d (local): pass=1312
+    fail=0 skip=0. Without PostgreSQL (local): 341 fail and the reporter rejects it;
+    not exercised on a GitHub runner'
+  at: '2026-12-24T07:43:30Z'
+  operator: claude
+- phase: pending -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-24T07:43:30Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: pm
+    reason: 'slip-api PR #257 merged as fa2799d. PR CI run 50962408916 on GitHub:
+      pass=1271 fail=0 skip=0 with temporary PostgreSQL. On merged main fa2799d (local):
+      pass=1312 fail=0 skip=0. Without PostgreSQL (local): 341 fail and the reporter
+      rejects it; not exercised on a GitHub runner'
+    updated_at: '2026-12-24T07:43:30Z'
+    evidence_refs:
+    - ev-001
+    - ev-003
+    - ev-004
+    - ev-005
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: skip (no_durable_delta) in knowledge-reviews/closeouts/20261222T032954Z-spar-107-ci1.yaml'
+    updated_at: '2026-12-22T03:29:54Z'
+    evidence_refs: []
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: 'https://github.com/SparqLab/slip-api/pull/257 at 63fb05cd8eba8bbc37b3b151f55895a471f2481e:
+      approve with nits (none blocking), reviewed by a fresh-context Claude reviewer
+      subagent that did not write the change, posted before the merge, github:comment:8025293249'
+    updated_at: '2026-12-24T07:40:40Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-24T07:43:30Z'

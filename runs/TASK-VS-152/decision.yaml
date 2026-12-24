@@ -1,0 +1,10 @@
+---
+task_id: TASK-VS-152
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-24T07:42:26Z'
+  against_phase: pending
+  note: 'recorded from chat by the Claude conductor: on 2026-12-24 Earth chose "review, then merge":
+    an independent reviewer posts the verdict on the PRs, merge the three open PRs, record the gates,
+    close the work, no deploy.'
