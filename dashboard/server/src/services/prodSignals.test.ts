@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import os from 'os';
 import path from 'path';
 import type { RunSummary } from '@shared/types';
 import {
-  AwsCall, ClusterConfig, ProdSignalsService, SignalsConfig, classifyCoverage, collapseFailures, corpusHas, errorPhrase,
-  deployOverlap, deployWindows, groupFailures, parseLine, pathTerm, readErrorEvents, redact,
+  AwsCall, ClusterConfig, ProdSignalsService, SignalsConfig, classifyCoverage, collapseFailures, corpusHas, createSignalsService, errorPhrase,
+  deployOverlap, deployWindows, groupFailures, loadSignalsConfig, parseLine, pathTerm, readErrorEvents, redact,
 } from './prodSignals';
 import { RunScanner } from './runScanner';
 
@@ -452,4 +453,18 @@ test('coverage: with no usable error phrase, a path match still owns the group',
   assert.equal(res.coverage, 'mentioned');
   assert.deepEqual(res.mentionedBy.map((r) => r.id), ['TASK-EAR-400']);
   assert.deepEqual(res.related, []);
+});
+
+test('loadSignalsConfig has no built-in AWS profile or region: a file without them is refused', async () => {
+  delete process.env.PROD_SIGNALS_AWS_PROFILE;
+  const file = path.join(fsSync.mkdtempSync(path.join(os.tmpdir(), 'signals-')), 'signals.yaml');
+  fsSync.writeFileSync(file, 'clusters:\n  - cluster: c1\n    task_prefix: AL\n');
+  await assert.rejects(loadSignalsConfig(file), /needs aws_profile and region/);
+  fsSync.writeFileSync(file, 'aws_profile: p1\nregion: r1\nclusters:\n  - cluster: c1\n    task_prefix: AL\n');
+  const cfg = await loadSignalsConfig(file);
+  assert.deepEqual([cfg.awsProfile, cfg.region, cfg.clusters.length], ['p1', 'r1', 1]);
+});
+
+test('with no prod_signals file in the office settings there is no signals service', () => {
+  assert.equal(createSignalsService(null), null);
 });
