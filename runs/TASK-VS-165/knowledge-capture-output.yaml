@@ -1,0 +1,59 @@
+task_id: TASK-VS-165
+capture_type: lesson
+target_repo: knowledge-base
+target_note: "Knowledge Base/40 Lessons/A Client That Never Retries Can Still Send Twice — Check Redirects, HTTP 2 And The Proxy.md"
+summary: Go's HTTP client can resend a POST by itself through redirects and HTTP/2 resets, so a send-once call needs more than the absence of a retry loop.
+sources:
+  - https://github.com/SparqLab/slip-system/pull/33
+  - ai-dev-office/runs/TASK-VS-165/task.md
+  - ai-dev-office/runs/TASK-VS-165/evidence.yaml
+recommended_action: create_note
+requires_human_review: true
+provenance:
+  freshness: current
+  verified_at: "2026-12-25"
+  task_id: TASK-VS-165
+  evidence_refs: [ev-002, ev-003, ev-004]
+  repo_origin: SparqLab/slip-system
+  repo_sha: 4c2e7033b71072d1b457718c20ae1ed4725b2cb9
+  confidence: high
+note_patch: |
+  # A Client That Never Retries Can Still Send Twice — Check Redirects, HTTP 2 And The Proxy
+
+  > From TASK-VS-165 (2026-12-25). An adapter that had to send each slip once
+  > had no retry loop, and an independent review still found four ways to send
+  > a slip again. Go 1.25.6.
+
+  ## What happened
+
+  | Path | Seen in a local test | Fix |
+  |---|---|---|
+  | A 307 redirect to the same path | The slip was sent 10 times | `CheckRedirect` returns `http.ErrUseLastResponse` |
+  | HTTP/2 resets after the request was read (`PROTOCOL_ERROR`, GOAWAY) | More than 1,000 sends in one call | Allow only HTTP/1.1 on the transport |
+  | HTTP/2 `REFUSED_STREAM` | 4 sends | The same |
+  | gRPC `Unavailable` for a failure after the send | The Service Connect proxy resends it on another task | A code the proxy does not resend |
+
+  The limiter counted one call in the first three cases.
+
+  ## The rule
+
+  1. For a call that must be sent once, test the number of requests that a
+     server receives. The number of times your code calls the client proves
+     nothing.
+  2. To pin a cloned `http.Transport` to HTTP/1.1, set `Protocols` and also
+     clear `TLSClientConfig.NextProtos`. A clone can still offer h2, and then
+     every call to an HTTP/2 server fails.
+  3. Do not wrap a client timeout with `%w` when a caller checks
+     `context.DeadlineExceeded`. Go's client timeout matches it, so the
+     handler reads it as the caller's own deadline.
+  4. Over HTTP/1.1, `httptrace.WroteRequest` runs before the buffer is
+     flushed. It can report success for a write that then fails, so treat any
+     `WroteRequest` as "may have been sent".
+
+  ## Related
+
+  - [[40 Lessons/A Status Code Is A Retry Policy — Check What The Proxy Retry Was Masking|A status code is a retry policy]]
+
+  Sources:
+  - https://github.com/SparqLab/slip-system/pull/33 (review comments with the reset tests)
+  - ai-dev-office/runs/TASK-VS-165/evidence.yaml (ev-002)

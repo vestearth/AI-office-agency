@@ -1,0 +1,9 @@
+---
+task_id: TASK-VS-165
+decisions:
+- decision: approve
+  actor: earth
+  decided_at: '2026-12-25T04:51:46Z'
+  against_phase: assigned
+  note: 'recorded from chat by the Claude conductor: on 2026-12-25 Earth chose to merge the PR into
+    main and close this task, with no deploy and no connection to the real verify path.'

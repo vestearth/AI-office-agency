@@ -1,0 +1,88 @@
+---
+task_id: TASK-VS-165
+task_label: 'slip-system: adapter for a second slip-verification provider, off and
+  not wired'
+phase: done
+state: done
+iteration: 0
+current_agent: done
+ready: false
+blocked_on: []
+waiting_for: []
+assignment:
+  primary: dev
+  parallel: false
+created_at: '2026-12-25'
+updated_at: '2026-12-25'
+history:
+- phase: created -> assigned
+  agent: pm
+  reason: 'opened with completion gates: implementation_verification, independent_review,
+    knowledge_closeout'
+  at: '2026-12-25T03:54:07Z'
+  operator: claude
+- phase: 'gate implementation_verification: absent -> pending'
+  agent: pm
+  reason: every documented test-mode case and every documented error reason has a
+    passing test, seen failing first; the whole slip-system suite passes with Redis
+  at: '2026-12-25T03:54:07Z'
+  operator: claude
+- phase: 'gate independent_review: absent -> pending'
+  agent: pm
+  reason: someone other than the author reviewed the exact commit to be merged
+  at: '2026-12-25T03:54:07Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: absent -> pending'
+  agent: pm
+  reason: 'a knowledge closeout is recorded for this task: ruby scripts/knowledge-closeout.rb
+    --task <TASK_ID> ... --record --resolve-gate (a recorded skip passes it)'
+  at: '2026-12-25T03:54:07Z'
+  operator: claude
+- phase: 'gate implementation_verification: pending -> pass'
+  agent: dev
+  reason: every documented test-mode case and error reason has a test; whole slip-system
+    suite with Redis 175 passed, 0 failed, 0 skipped at 7b45e3f; the run against the
+    provider's real test mode still needs a test key
+  at: '2026-12-25T04:47:44Z'
+  operator: claude
+- phase: 'gate independent_review: pending -> pass'
+  agent: reviewer
+  reason: fresh-context reviewer subagent, not the author, approved the exact head
+    7b45e3f and posted the verdict on SparqLab/slip-system#33
+  at: '2026-12-25T04:47:44Z'
+  operator: claude
+- phase: 'gate knowledge_closeout: pending -> pass'
+  agent: pm
+  reason: 'closeout recorded: capture (new_durable_knowledge) in knowledge-reviews/closeouts/20261225T045147Z-verifyslip-second-provider.yaml'
+  at: '2026-12-25T04:51:47Z'
+  operator: claude
+- phase: assigned -> done
+  agent: orchestrator
+  reason: 'human decision: approve by earth'
+  at: '2026-12-25T04:51:47Z'
+  operator: claude
+completion_gates:
+  implementation_verification:
+    status: pass
+    actor: dev
+    reason: every documented test-mode case and error reason has a test; whole slip-system
+      suite with Redis 175 passed, 0 failed, 0 skipped at 7b45e3f; the run against
+      the provider's real test mode still needs a test key
+    updated_at: '2026-12-25T04:47:44Z'
+    evidence_refs:
+    - ev-002
+  independent_review:
+    status: pass
+    actor: reviewer
+    reason: fresh-context reviewer subagent, not the author, approved the exact head
+      7b45e3f and posted the verdict on SparqLab/slip-system#33
+    updated_at: '2026-12-25T04:47:44Z'
+    evidence_refs:
+    - ev-003
+  knowledge_closeout:
+    status: pass
+    actor: pm
+    reason: 'closeout recorded: capture (new_durable_knowledge) in knowledge-reviews/closeouts/20261225T045147Z-verifyslip-second-provider.yaml'
+    updated_at: '2026-12-25T04:51:47Z'
+    evidence_refs: []
+decision_applied_at: '2026-12-25T04:51:46Z'
