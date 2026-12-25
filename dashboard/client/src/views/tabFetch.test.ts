@@ -329,7 +329,7 @@ describe('Acceptance evidence on the dashboard', () => {
       generatedAt: '2026-12-01T00:00:00Z',
       ladder: RELEASE_LADDER.map((rung) => ({ rung, label: RUNG_LABEL[rung] })),
       products: [{
-        id: 'vs', name: 'VerifySlip', taskPrefix: 'VS',
+        id: 'vs', name: 'VerifySlip', taskPrefix: 'VS', taskPrefixes: ['VS'],
         counts: {
           byHighest: { none: 0, implementation_verification: 0, deploy_staging: 0, staging_acceptance: 1, deploy_production: 0, production_acceptance: 0 },
           waitingOnProd: 0, noProdGates: 1, unreadable: 0, noGates: 0, trains: 0, aborted: 0,

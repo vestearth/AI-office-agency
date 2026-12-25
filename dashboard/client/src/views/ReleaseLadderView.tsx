@@ -7,6 +7,7 @@ import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { navigateTo } from '../navigation';
 import { proofGroups, proofLabel } from './ladderProof';
 import { distinctTitle } from './runTitle';
+import { prefixScope } from './prefixScope';
 import { isComplete } from './releaseProgress';
 import { formatUpdated } from './monitorList';
 import { GateEvidenceDetails } from './GatesCard';
@@ -87,7 +88,7 @@ function UngatedProducts({ products }: { products: ReleaseLadderProduct[] }) {
           <button key={p.id} type="button" className={`ladder-toggle ${open === p.id ? 'active' : ''}`} aria-expanded={open === p.id}
             onClick={() => setOpen(open === p.id ? null : p.id)}>
             {open === p.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            {p.name} <span className="flow-scope">{p.taskPrefix === 'TASK' ? 'TASK-*' : `TASK-${p.taskPrefix}-*`} · {p.noGates.length} run{p.noGates.length === 1 ? '' : 's'}</span>
+            {p.name} <span className="flow-scope">{prefixScope(p.taskPrefixes)} · {p.noGates.length} run{p.noGates.length === 1 ? '' : 's'}</span>
           </button>
         ))}
       </div>
@@ -113,7 +114,7 @@ function ProductLadder({ product, ladder }: { product: ReleaseLadderProduct; lad
   return (
     <section className="card ladder-product" aria-labelledby={`ladder-${product.id}`}>
       <div className="flow-card-head">
-        <h2 id={`ladder-${product.id}`}>{product.name} <span className="flow-scope">{product.taskPrefix === 'TASK' ? 'TASK-*' : `TASK-${product.taskPrefix}-*`}</span></h2>
+        <h2 id={`ladder-${product.id}`}>{product.name} <span className="flow-scope">{prefixScope(product.taskPrefixes)}</span></h2>
         <span className="flow-scope">{total - product.counts.trains} gated task{total - product.counts.trains === 1 ? '' : 's'}{product.counts.trains ? ` · ${product.counts.trains} release train${product.counts.trains === 1 ? '' : 's'}` : ''} · {product.counts.noGates} without gates{product.counts.unreadable ? ` · ${product.counts.unreadable} unreadable` : ''}{product.counts.aborted ? ` · ${product.counts.aborted} aborted (not on the ladder)` : ''}</span>
       </div>
 

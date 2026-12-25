@@ -522,6 +522,8 @@ export interface ReleaseLadderProduct {
   id: string;
   name: string;
   taskPrefix: string;
+  /** Every task prefix the product covers (a project may own several). */
+  taskPrefixes: string[];
   counts: {
     byHighest: Record<ReleaseRung | "none", number>;
     waitingOnProd: number;
