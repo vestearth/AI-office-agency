@@ -119,3 +119,22 @@ test('worktreePolicy flattens the projects in file order', () => {
     { match: ['a-web'], branch: 'main', rule: 'web' }, { match: ['a-*'], branch: 'staging', rule: 'services' }, { match: ['b-*'], branch: 'main', rule: 'b' },
   ] });
 });
+
+test('a list that carries a rule is never dropped silently: one name alone is a list of one, anything else says so', () => {
+  const one = parse({ projects: [{ name: 'A', prefixes: ['AA'], read_only_repos: 'a-ref' }], agent_rules: 'Rule one.' });
+  assert.deepEqual([one.projects[0].readOnlyRepos, one.agentRules, one.problems], [['a-ref'], ['Rule one.'], []]);
+  const bad = parse({
+    projects: [
+      { name: 'A', prefixes: ['AA'], read_only_repos: { repo: 'a-ref' } },
+      { name: 'B', prefixes: ['BB'], read_only_repos: ['b-ref', 7] },
+    ],
+    agent_rules: 42,
+  });
+  assert.deepEqual([bad.projects[0].readOnlyRepos, bad.projects[1].readOnlyRepos, bad.agentRules], [[], ['b-ref'], []]);
+  assert.equal(bad.problems.length, 3);
+  for (const text of [/projects\[0\]\.read_only_repos: must be a list of strings \(ignored\)/,
+    /projects\[1\]\.read_only_repos: every entry must be a non-empty string \(1 ignored\)/,
+    /agent_rules: must be a list of strings \(ignored\)/]) {
+    assert.ok(bad.problems.some((p) => text.test(p)), String(text));
+  }
+});

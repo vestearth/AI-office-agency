@@ -21,6 +21,16 @@ const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const strings = (v: unknown): string[] => asList(v).filter((x): x is string => typeof x === 'string');
 
+/** A list that carries a rule: never dropped silently. One string alone is a list of one; a wrong type or a bad entry is reported. */
+function ruleList(raw: unknown, key: string, problems: string[]): string[] {
+  if (raw === undefined || raw === null) return [];
+  if (typeof raw === 'string') return raw.trim() ? [raw] : [];
+  if (!Array.isArray(raw)) { problems.push(`${key}: must be a list of strings (ignored)`); return []; }
+  const kept = raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+  if (kept.length < raw.length) problems.push(`${key}: every entry must be a non-empty string (${raw.length - kept.length} ignored)`);
+  return kept;
+}
+
 function parseRepos(raw: unknown, projectName: string, label: string, problems: string[]): RepoRule[] {
   const repos: RepoRule[] = [];
   asList(raw).forEach((r, j) => {
@@ -57,7 +67,7 @@ function parseProjects(raw: unknown, problems: string[]): ProjectSettings[] {
         prefixes.push(prefix);
       }
     }
-    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, `projects[${i}]`, problems), readOnlyRepos: strings(entry.read_only_repos) });
+    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, `projects[${i}]`, problems), readOnlyRepos: ruleList(entry.read_only_repos, `projects[${i}].read_only_repos`, problems) });
   });
   return projects;
 }
@@ -109,7 +119,7 @@ export function parseOfficeSettings(raw: unknown, officeRoot: string, source: st
   };
   settings.links = parseLinks(doc.links, problems);
   settings.prodSignalsFile = resolveExisting(doc.prod_signals, 'prod_signals', officeRoot, exists, problems);
-  settings.agentRules = strings(doc.agent_rules).map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  settings.agentRules = ruleList(doc.agent_rules, 'agent_rules', problems).map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
   return settings;
 }
 
