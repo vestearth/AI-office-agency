@@ -1,0 +1,40 @@
+# Settings the dashboard reads for this office (dashboard/server/src/services/officeSettings.ts).
+# Everything here is optional: a dashboard with no file shows runs under their task
+# prefix, has no Readiness or Knowledge page, no external links, and never calls AWS.
+# Read once when the dashboard server starts: restart it after an edit.
+# Relative paths start from this folder.
+projects:
+  - name: Games Labs
+    prefixes: [EAR]
+    repos:
+      - match: [shared-lib, Games-Labs-backoffice]
+        start_branch: main
+        why: "AGENTS.md Git policy: shared-lib and Games-Labs-backoffice target main"
+      - match: ["Games-Labs-*"]
+        start_branch: staging
+        why: "AGENTS.md Git policy: Games-Labs-* service repositories target staging, never main"
+      - match: [api-gateway]
+        start_branch: staging
+        why: "AGENTS.md Git policy: api-gateway targets staging, never main"
+    read_only_repos: [Games-Lab-Android]
+  - name: VerifySlip
+    prefixes: [VS]
+    repos:
+      - match: ["slip-*"]
+        start_branch: main
+        why: "AGENTS.md Git policy: VerifySlip slip-* branches start from the latest main"
+  - name: Casper
+    prefixes: [KAS]
+  - name: Event gateway
+    prefixes: [GW]
+menu:
+  release: true
+  knowledge_dir: ../knowledge-base
+  knowledge_scope: games_labs
+links:
+  - label: Reliability
+    href: https://aws.upslip.net/reliability
+    title: "AWS Tracking reliability view by DevOps (repo aws-tracking): API latency, task restarts, errors. Opens in a new tab; sign in with the UpSlip admin account."
+prod_signals: dashboard/config/prod-signals.yaml
+agent_rules:
+  - "Do not scale *-prod ECS above 0 or start RDS without the operator's approval."
