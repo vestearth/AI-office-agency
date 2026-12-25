@@ -217,3 +217,10 @@ export function worktreePolicy(settings: OfficeSettings): WorktreePolicy {
     baseRules: settings.projects.flatMap((p) => p.repos.map((r) => ({ match: r.match, branch: r.startBranch, rule: r.why }))),
   };
 }
+
+/** Why no agent may start in this office now; null when one may. */
+export function startRefusal(settings: OfficeSettings): string | null {
+  const [first, ...others] = settings.ruleProblems;
+  if (first === undefined) return null;
+  return `Office settings need fixing before an agent can start: ${first}${others.length ? ` (and ${others.length} more)` : ''}`;
+}

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import fsSync from 'fs';
 import fs from 'fs/promises';
 import yaml from 'js-yaml';
@@ -21,7 +21,7 @@ import {
 import type { OfficeLaunch, OpenTarget, RunQueueItem, TaskLaunchResponse, TaskOpenResponse, TaskWorkspaceResponse } from '../../../shared/types';
 import { knowledgeEnabled, knowledgeOff, knowledgeReviewService } from './knowledgeReviews';
 import { officeSettings } from '../office';
-import { worktreePolicy } from '../services/officeSettings';
+import { startRefusal, worktreePolicy } from '../services/officeSettings';
 import { KnowledgeChain } from '../services/knowledgeChain';
 import { HandoffStore, macOpener, OPEN_TARGETS, openAvailability, openRefusal, openStep } from '../services/openHandoff';
 import { OPEN_PROMPT_CAP } from '../../../shared/openHandoff';
@@ -39,6 +39,17 @@ const taskModel = (cli: TaskCli) => (cli === 'codex' ? CODEX_MODEL : cli === 'cl
 
 const router = Router();
 router.use(localOnly);
+
+// A settings file with a rule problem may hide a rule that guards the agents (a read-only
+// repository, a start branch, an agent rule), so nothing starts one until the file is fixed
+// and the server restarted: the queue's `start` below refuses every item (it also starts
+// items with no click), and these requests are refused before anything is claimed, queued
+// or created. Reading, previewing, stopping, cancelling and cleaning up still work.
+const refusal = startRefusal(officeSettings);
+const agentStart: RequestHandler = (_req, res, next) => {
+  if (refusal === null) return next();
+  res.status(409).json({ error: refusal });
+};
 
 // A task step runs in the task's worktrees (worktrees.ts: one per confirmed repository,
 // the first one its working directory); the knowledge re-check runs at the workspace
@@ -127,7 +138,7 @@ router.get('/knowledge', knowledgeOff, (_req, res) => {
   return res.json({ launch: officeLauncher.latest('knowledge'), chain: knowledgeChain.view(), ...(queued ? { queued: queue.itemView(queued.id) } : {}) });
 });
 
-router.post('/knowledge', knowledgeOff, async (req, res) => {
+router.post('/knowledge', agentStart, knowledgeOff, async (req, res) => {
   const rounds = Number(req.body?.rounds ?? 1);
   try {
     const { launch, chain, queued } = await knowledgeChain.start(rounds);
@@ -247,7 +258,10 @@ const newTasks: NewTasks = new NewTasks(config.newTasksFile, {
 const queue: RunQueue = new RunQueue(config.queueFile, {
   launches: officeLauncher, cap: config.runConcurrency, busy: stepInFlight, newLaunchId: () => officeLauncher.newId(),
   verifying: (launchId) => governance.view(launchId)?.state === 'verifying',
-  start: (item) => (item.kind === 'knowledge' ? startKnowledgeRound(item) : startQueuedStep(item)),
+  start: async (item) => {
+    if (refusal !== null) throw Object.assign(new Error(refusal), { status: 409 });
+    return item.kind === 'knowledge' ? startKnowledgeRound(item) : startQueuedStep(item);
+  },
   // After-chain triggers (D12) read the role chains; `chains` is defined right below.
   chains: { get: (id) => chains.get(id), latest: (taskId) => chains.latest(taskId) },
 });
@@ -344,7 +358,7 @@ async function startQueuedStep(item: RunQueueItem): Promise<StartOutcome> {
 // queue item). A start that is refused answers 409 with the reason (the item stays on
 // record as failed). Nothing is queued for a CLI that cannot run, and a "now" is refused
 // while a step runs or is being verified on the task (D8), like before the queue.
-router.post('/task/:taskId', async (req, res) => {
+router.post('/task/:taskId', agentStart, async (req, res) => {
   const { taskId } = req.params;
   const files = await taskFiles(taskId);
   if ('error' in files) return res.status(files.status).json({ error: files.error });
@@ -386,7 +400,7 @@ router.post('/task/:taskId', async (req, res) => {
 // first step takes the trigger and the note; the chain refuses to start (409 with the
 // reason) where it would stop at once. 201 with the chain and the launch when step 1
 // started, 202 when it waits in the queue.
-router.post('/task/:taskId/chain', async (req, res) => {
+router.post('/task/:taskId/chain', agentStart, async (req, res) => {
   const { taskId } = req.params;
   const files = await taskFiles(taskId);
   if ('error' in files) return res.status(files.status).json({ error: files.error });
@@ -464,7 +478,7 @@ router.post('/task/:taskId/prompt', async (req, res) => {
 // or reused like a Run's), with the open-mode prompt prefilled and not sent. No lease:
 // the hand-off is recorded on the task instead (open-handoffs.yaml), so a later Run
 // warns. The platform and the prompt cap are checked before any worktree is made.
-router.post('/task/:taskId/open', async (req, res) => {
+router.post('/task/:taskId/open', agentStart, async (req, res) => {
   const { taskId } = req.params;
   const files = await taskFiles(taskId);
   if ('error' in files) return res.status(files.status).json({ error: files.error });
@@ -579,7 +593,7 @@ router.get('/new-task', async (_req, res) => {
 // the task view says why it could not be (the task stays opened). Refusals before the
 // claim answer 400; open-task.rb's own refusals 403 (namespace) / 400 / 500 with its
 // message; ids lost to other lanes too many times in a row 409.
-router.post('/new-task', async (req, res) => {
+router.post('/new-task', agentStart, async (req, res) => {
   try {
     const { task, attempts, launch } = await newTaskFlow.create(req.body);
     const body: NewTaskResponse = { task: await newTaskDetail(task), attempts, launch };
@@ -603,7 +617,7 @@ router.post('/new-task/:taskId/close', async (req, res) => {
   catch (err) { return newTaskError(res, err); }
 });
 
-router.post('/new-task/:taskId/redo', async (req, res) => {
+router.post('/new-task/:taskId/redo', agentStart, async (req, res) => {
   try {
     const { task, launch } = await newTaskFlow.redo(req.params.taskId, req.body?.note);
     return res.status(201).json({ task: await newTaskDetail(task), launch });

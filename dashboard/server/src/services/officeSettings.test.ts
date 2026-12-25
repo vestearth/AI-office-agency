@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, worktreePolicy } from './officeSettings';
+import { loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, startRefusal, worktreePolicy } from './officeSettings';
 import { REAL_OFFICE } from '../testing/officeFixture';
 
 const OFFICE = '/office';
@@ -205,4 +205,13 @@ test('a file that cannot be used is a rule problem that leads with the reason an
   assert.equal(only(loadOfficeSettings(dir)), `settings file must be a YAML mapping at the top level (${file})`);
   const missing = path.join(dir, 'elsewhere.yaml');
   assert.equal(only(loadOfficeSettings(dir, missing)), `settings file named by DASHBOARD_SETTINGS_FILE does not exist (${missing})`);
+});
+
+test('no agent may start while a declared rule may be missing; an office with no file or no rule problem may', () => {
+  assert.equal(startRefusal(loadOfficeSettings(tmpOffice())), null);
+  assert.equal(startRefusal(parse({ links: { label: 'Alpha' } })), null);
+  assert.equal(startRefusal(parse({ agent_rules: 42 })),
+    'Office settings need fixing before an agent can start: agent_rules: must be a list of strings (ignored)');
+  assert.equal(startRefusal(parse({ agent_rule: ['Rule one.'], projects: 'alpha', links: 7, agent_rules: 42 })),
+    'Office settings need fixing before an agent can start: unknown key "agent_rule" (ignored) (and 2 more)');
 });

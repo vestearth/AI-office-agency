@@ -18,6 +18,7 @@ import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
 import { officeSettings } from './office';
+import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
 import { globalWatcher } from './services/watcher';
 import { globalScanner } from './services/runScanner';
 import { globalReviewModel } from './services/reviewModel';
@@ -26,6 +27,13 @@ import { createAuthMiddleware } from './middleware/auth';
 
 // Settings problems are reported once at start (and in /api/health), not on every import.
 officeSettings.problems.forEach((problem) => console.warn(`[office settings] ${problem}`));
+if (officeSettings.source) {
+  console.log(`[office settings] settings file: ${officeSettings.source}`);
+} else if (officeSettings.problems.length === 0) {
+  console.log(`[office settings] no settings file (${path.join(config.aiOfficeRoot, SETTINGS_FILE_NAME)}): nothing is set up for this office`);
+}
+const refusal = startRefusal(officeSettings);
+if (refusal) console.warn(`[office settings] ${refusal}`);
 
 const app = express();
 
