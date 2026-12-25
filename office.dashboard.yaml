@@ -1,6 +1,9 @@
 # Settings the dashboard reads for this office (dashboard/server/src/services/officeSettings.ts).
 # Everything here is optional: a dashboard with no file shows runs under their task
 # prefix, has no Readiness or Knowledge page, no external links, and never calls AWS.
+# For agents, no file means no rules: no repository is read-only, every worktree starts from
+# the repository's default branch, and prompts carry no office rules. A mistake in this file
+# that may drop a rule (an unknown key counts) stops every agent start until it is fixed.
 # Read once when the dashboard server starts: restart it after an edit.
 # Relative paths start from this folder.
 projects:
