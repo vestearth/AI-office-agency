@@ -1,11 +1,10 @@
-import os from 'os';
-import path from 'path';
 import { Router } from 'express';
+import { config } from '../config';
 import { officeSettings } from '../office';
 import { createSignalsService } from '../services/prodSignals';
 
 const router = Router();
-const signals = createSignalsService(officeSettings.prodSignalsFile, path.join(os.tmpdir(), 'ai-dev-office-dashboard'));
+const signals = createSignalsService(officeSettings.prodSignalsFile, config.signalsCacheDir);
 
 // Command › Attention › Production signals. ?env=prod (default) | staging; ?refresh=1 bypasses the cache.
 router.get('/', async (req, res) => {
