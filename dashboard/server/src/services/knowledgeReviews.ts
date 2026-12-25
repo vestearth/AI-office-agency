@@ -354,7 +354,7 @@ export function buildRecheckBrief(open: KnowledgeOpenFinding[], totalOpen: numbe
 }
 
 /** Ruby anchors in knowledge-librarian-policy.yaml path_pattern → JS. */
-export function policyPathPatterns(policy: unknown, scope = 'games_labs'): RegExp[] {
+export function policyPathPatterns(policy: unknown, scope: string): RegExp[] {
   const targets = (policy as { scopes?: Record<string, { write_targets?: { path_pattern?: string }[] }> })?.scopes?.[scope]?.write_targets ?? [];
   return targets
     .map((t) => t.path_pattern)
@@ -377,6 +377,8 @@ export function autoScopeCoverage(items: KnowledgeOpenFinding[], scopePatterns: 
   };
 }
 
+export interface KnowledgeLocation { dir: string | null; scope: string | null }
+
 export class KnowledgeReviewService {
   private readonly validatorPath: string;
   private readonly schemaPath: string;
@@ -391,6 +393,7 @@ export class KnowledgeReviewService {
     private readonly reviewsDir: string,
     private readonly workspaceRoot?: string,
     validatorPath?: string,
+    private readonly knowledge: KnowledgeLocation = { dir: null, scope: null },
   ) {
     this.validatorPath = validatorPath ?? path.join(path.dirname(reviewsDir), 'scripts', 'validate-knowledge-librarian.rb');
     this.schemaPath = path.join(path.dirname(reviewsDir), 'schemas', 'knowledge-librarian-output.schema.json');
@@ -589,9 +592,11 @@ export class KnowledgeReviewService {
     };
   }
 
-  /** The auto-write policy's games_labs write targets; empty when the policy has none. */
+  /** The auto-write policy's write targets for the office's scope; empty when the policy has none. */
   private async scopePatterns(): Promise<RegExp[]> {
-    return policyPathPatterns(yaml.load(await fs.readFile(this.policyPath(), 'utf8')));
+    const { dir, scope } = this.knowledge;
+    if (dir === null || scope === null) return [];
+    return policyPathPatterns(yaml.load(await fs.readFile(this.policyPath(dir), 'utf8')), scope);
   }
 
   /** Records an operator answer for an open human-decision finding (input ledger only). */
@@ -605,10 +610,9 @@ export class KnowledgeReviewService {
     return { ok: true, decision };
   }
 
-  /** knowledge-base/knowledge-librarian-policy.yaml next to this office checkout. */
-  private policyPath(): string {
-    const root = this.workspaceRoot ?? path.resolve(path.dirname(this.validatorPath), '../..');
-    return path.join(root, 'knowledge-base', 'knowledge-librarian-policy.yaml');
+  /** knowledge-librarian-policy.yaml in the office's knowledge folder. */
+  private policyPath(dir: string): string {
+    return path.join(dir, 'knowledge-librarian-policy.yaml');
   }
 
   async recheckBrief(audience: KnowledgeBriefAudience, fingerprints?: string[]): Promise<KnowledgeRecheckBrief> {
@@ -616,8 +620,9 @@ export class KnowledgeReviewService {
     let scopePatterns: RegExp[] | undefined;
     if (audience === 'task') {
       // No policy → no auto-write scope → no task brief, by design.
+      if (this.knowledge.scope === null) throw new Error('No knowledge_scope is set in office.dashboard.yaml');
       scopePatterns = await this.scopePatterns();
-      if (scopePatterns.length === 0) throw new Error('knowledge-librarian-policy.yaml has no games_labs write targets');
+      if (scopePatterns.length === 0) throw new Error(`knowledge-librarian-policy.yaml has no ${this.knowledge.scope} write targets`);
     }
     return buildRecheckBrief(items, totals.open, { audience, fingerprints, scopePatterns });
   }

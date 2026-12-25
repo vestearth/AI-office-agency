@@ -19,7 +19,7 @@ import {
   type CleanupDeps, type WorktreeContext, type WorktreeTarget,
 } from '../services/worktrees';
 import type { OfficeLaunch, OpenTarget, RunQueueItem, TaskLaunchResponse, TaskOpenResponse, TaskWorkspaceResponse } from '../../../shared/types';
-import { knowledgeReviewService } from './knowledgeReviews';
+import { knowledgeEnabled, knowledgeOff, knowledgeReviewService } from './knowledgeReviews';
 import { officeSettings } from '../office';
 import { worktreePolicy } from '../services/officeSettings';
 import { KnowledgeChain } from '../services/knowledgeChain';
@@ -106,7 +106,11 @@ const KNOWLEDGE_DENY = ['Bash(git commit *)', 'Bash(git reset *)', 'Bash(git che
 
 /** One knowledge round (a queue item): the weekly re-check with a brief built now; null when nothing is in scope. */
 async function startKnowledgeRound(item: RunQueueItem): Promise<StartOutcome | null> {
-  const prompt = knowledgeRecheckPrompt(await knowledgeReviewService.recheckBrief('task'), workspaceRoot());
+  const { knowledgeDir, knowledgeScope } = officeSettings.menu;
+  if (!knowledgeEnabled || knowledgeDir === null) return null;
+  const brief = await knowledgeReviewService.recheckBrief('task');
+  if (knowledgeScope === null) return null; // recheckBrief throws first when the scope is unset
+  const prompt = knowledgeRecheckPrompt(brief, workspaceRoot(), { dir: knowledgeDir, scope: knowledgeScope, officeRoot: config.aiOfficeRoot });
   if (!prompt) return null;
   return { launch: await startStep({
     cli: 'claude', kind: 'knowledge', key: 'knowledge', label: 'Knowledge re-check', prompt, promptLabel: 'weekly re-check prompt + brief',
@@ -118,12 +122,12 @@ async function startKnowledgeRound(item: RunQueueItem): Promise<StartOutcome | n
 // A list: the raw log and the progress lines stay on the task's launch view.
 router.get('/active', (_req, res) => res.json({ launches: officeLauncher.active().map(({ log, progress, ...rest }) => rest) }));
 
-router.get('/knowledge', (_req, res) => {
+router.get('/knowledge', knowledgeOff, (_req, res) => {
   const queued = queue.pending('knowledge');
   return res.json({ launch: officeLauncher.latest('knowledge'), chain: knowledgeChain.view(), ...(queued ? { queued: queue.itemView(queued.id) } : {}) });
 });
 
-router.post('/knowledge', async (req, res) => {
+router.post('/knowledge', knowledgeOff, async (req, res) => {
   const rounds = Number(req.body?.rounds ?? 1);
   try {
     const { launch, chain, queued } = await knowledgeChain.start(rounds);
@@ -136,7 +140,7 @@ router.post('/knowledge', async (req, res) => {
   }
 });
 
-router.post('/knowledge/stop', (_req, res) => res.json({ launch: knowledgeChain.stop(), chain: knowledgeChain.view() }));
+router.post('/knowledge/stop', knowledgeOff, (_req, res) => res.json({ launch: knowledgeChain.stop(), chain: knowledgeChain.view() }));
 
 router.get('/task/:taskId', async (req, res) => {
   const dir = resolveRunDir(config.runsDir, req.params.taskId);
@@ -268,7 +272,7 @@ const chains: TaskChains = new TaskChains(config.chainsFile, {
 // (they queue their next step) and then the queue, also after a dashboard restart: all
 // three are on disk.
 queue.startTimer(5_000, async () => {
-  await knowledgeChain.tick().catch((err) => console.warn('knowledge chain tick failed:', err));
+  if (knowledgeEnabled) await knowledgeChain.tick().catch((err) => console.warn('knowledge chain tick failed:', err));
   await chains.tick().catch((err) => console.warn('role chain tick failed:', err));
 });
 queue.tick().catch((err) => console.warn('run queue tick failed:', err));

@@ -381,9 +381,11 @@ const brief = (over: Partial<KnowledgeRecheckBrief> = {}): KnowledgeRecheckBrief
   remainingNotes: 0, limits: { maxNotes: 5, maxFindings: 15 }, humanDecisionsExcluded: 0, recentlyRechecked: 0, answers: [], ...over,
 });
 
+const WHERE = { dir: '/ws/knowledge-base', scope: 'games_labs', officeRoot: '/ws/ai-dev-office' };
+
 test('re-check prompt inlines the brief and keeps the weekly steps; nothing in scope gives no prompt', () => {
-  assert.equal(knowledgeRecheckPrompt(brief(), '/ws'), null);
-  const prompt = knowledgeRecheckPrompt(brief({ notes: [{ notePath: 'a.md', remaining: 0, findings: [] }] }), '/ws')!;
+  assert.equal(knowledgeRecheckPrompt(brief(), '/ws', WHERE), null);
+  const prompt = knowledgeRecheckPrompt(brief({ notes: [{ notePath: 'a.md', remaining: 0, findings: [] }] }), '/ws', WHERE)!;
   assert.ok(prompt.endsWith('BRIEF TEXT'));
   assert.match(prompt, /knowledge-librarian/);
   assert.match(prompt, /approved_scope_auto_write/);
