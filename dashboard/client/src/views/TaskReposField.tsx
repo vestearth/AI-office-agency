@@ -90,7 +90,7 @@ export function TaskReposField({ taskId, workspace, targets, plans, disabled, on
         </div>
       )}
       {workspace.referenceOnly.length > 0 && (
-        <p className="handoff-help">Reference only, never a worktree: {workspace.referenceOnly.map((r) => r.repo).join(', ')} (read-only under AGENTS.md).</p>
+        <p className="handoff-help">Reference only, never a worktree: {workspace.referenceOnly.map((r) => r.repo).join(', ')} (read-only in office settings).</p>
       )}
       <div className="repo-add">
         <select className="form-input" aria-label="Repository to add" disabled={disabled || !addable.length} value={adding} onChange={(e) => setAdding(e.target.value)}>

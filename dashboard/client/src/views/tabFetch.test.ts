@@ -278,6 +278,9 @@ describe('Insights refresh on runs.changed', () => {
     window.history.replaceState(null, '', search);
     try {
       mount(createElement(App));
+      // The office answers with every menu switch on, so Readiness is offered.
+      callsTo('/api/office')[0].resolve({ projects: [], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
+      await flush();
       const initial = callsTo(endpoint)[0];
       expect(initial).toBeDefined();
 
