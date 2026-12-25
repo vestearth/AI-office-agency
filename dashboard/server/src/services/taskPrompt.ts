@@ -28,6 +28,10 @@ export interface TaskPromptInput {
   note?: string;
   /** run (default): the dashboard verifies and commits after the step. open: a session the operator drives (D15), which the dashboard does not verify. */
   mode?: 'run' | 'open';
+  /** Repositories the office keeps read-only (office.dashboard.yaml); named in the guardrail line. */
+  readOnlyRepos?: string[];
+  /** The office's own rules (office.dashboard.yaml agent_rules), appended to the guardrail line. */
+  agentRules?: string[];
 }
 
 /** status.yaml next_action, which lanes record as {agent, reason} or as plain text. */
@@ -39,6 +43,16 @@ export function recordedNextAction(status: unknown): TaskPromptInput['nextAction
     if (typeof reason === 'string' && reason.trim()) return { agent: typeof agent === 'string' ? agent : undefined, reason: reason.trim() };
   }
   return undefined;
+}
+
+/** The guardrail line: the fixed part, the read-only repositories, then the office's own rules; empty parts are left out. */
+function guardrailLine(fixed: string, input: { readOnlyRepos?: string[]; agentRules?: string[] }, one: string, many: string): string {
+  const repos = input.readOnlyRepos ?? [];
+  return [
+    fixed,
+    repos.length ? `${repos.join(', ')} ${repos.length === 1 ? one : many}` : '',
+    (input.agentRules ?? []).join(' '),
+  ].filter(Boolean).join(' ');
 }
 
 export function taskPrompt(input: TaskPromptInput): string {
@@ -67,7 +81,7 @@ export function taskPrompt(input: TaskPromptInput): string {
     open
       ? '- Do not edit status.yaml or any other file in the task artifacts by hand: only the office scripts write status.yaml.'
       : '- Do not run the office scripts (record-evidence.sh, validate-yaml.rb, enforce-output-contract.rb, sync-status-from-output.rb) and do not edit status.yaml or any other file in the task artifacts: the dashboard runs those scripts after the step, and only they write status.yaml.',
-    '- Never write a real secret into a tracked file. Games-Lab-Android is read-only. Do not scale *-prod ECS above 0 or start RDS without the operator\'s approval.',
+    guardrailLine('- Never write a real secret into a tracked file.', input, 'is read-only.', 'are read-only.'),
     'When you finish, or stop because you are blocked:',
     `3. Write ${office}/${output}, the only file you write in the task artifacts, to ${office}/schemas/${role}-output.schema.yaml (base: schemas/agent-output.schema.yaml): summary (its first line becomes the commit subject), artifacts, next_action.agent and next_action.reason, blockers, and claims for the checks you ran. Role fields take role names only: pm dev dev-2 reviewer debugger devops free-roam done. Cite evidence_refs only for ids already in runs/${taskId}/evidence.yaml: this step's checks have no evidence ids.`
       + (primary ? ' The file is outside your working directory: use your file-edit tool, and only if that tool refuses the path, write it with your shell (cat > the file <<\'EOF\' … EOF) and read it back.' : ''),
@@ -93,6 +107,10 @@ export interface NewTaskPmPromptInput {
   gates: string;
   /** Redo: what the operator wants changed in task.md. */
   note?: string;
+  /** Repositories the office keeps read-only (office.dashboard.yaml); named in the guardrail line. */
+  readOnlyRepos?: string[];
+  /** The office's own rules (office.dashboard.yaml agent_rules), appended to the guardrail line. */
+  agentRules?: string[];
 }
 
 /**
@@ -115,7 +133,7 @@ export function newTaskPmPrompt(input: NewTaskPmPromptInput): string {
     `2. Find what the request touches: read the repositories under ${workspaceRoot} (read only: never change, build in, check out or create anything outside ${runDir}/). Verify scope against the files on disk.`,
     'While you work:',
     '- Do not run the office scripts (record-evidence.sh, validate-yaml.rb, enforce-output-contract.rb, sync-status-from-output.rb) and do not edit status.yaml, meta.yaml or any task artifact other than task.md and pm-output.yaml: the dashboard runs those scripts after the step, and only they write status.yaml.',
-    '- Never write a real secret into a file. Games-Lab-Android is read-only: never a write target. Do not scale *-prod ECS above 0 or start RDS.',
+    guardrailLine('- Never write a real secret into a file.', input, 'is read-only: never a write target.', 'are read-only: never a write target.'),
     'When you finish, or stop because the request is too vague to plan:',
     `3. Rewrite ${runDir}/task.md: the first line \`# ${taskId}: <title>\` (keep or sharpen the title), then these sections:`,
     '   ## Problem: what is wrong or missing, and why it matters.',

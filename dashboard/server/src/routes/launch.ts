@@ -222,6 +222,7 @@ function roleAndNote(body: unknown): { role: string; note?: string } | { status:
 
 const buildPrompt = (taskId: string, files: TaskFiles, role: string, note: string | undefined, worktrees: PromptWorktree[], referenceOnly: string[], mode: 'run' | 'open' = 'run') => taskPrompt({
   taskId, title: files.title, role, workspaceRoot: workspaceRoot(), officeRoot: config.aiOfficeRoot, worktrees, referenceOnly, note, nextAction: files.nextAction, mode,
+  readOnlyRepos: policy.readOnlyRepos, agentRules: officeSettings.agentRules,
 });
 
 /** The step in flight on the task (running, or ended and still being verified), as a refusal; null when there is none. */
@@ -301,6 +302,7 @@ async function startQueuedStep(item: RunQueueItem): Promise<StartOutcome> {
       record = await governance.begin({ launchId: id, taskId, role: step.role, cli: step.cli, model });
       const prompt = newTaskPmPrompt({
         taskId, title: files.title, workspaceRoot: workspaceRoot(), officeRoot: config.aiOfficeRoot, request: opened.request, gates: gatesLine(opened.gates), note: step.note,
+        readOnlyRepos: policy.readOnlyRepos, agentRules: officeSettings.agentRules,
       });
       await governance.attachWorktrees(record, [], prompt);
       const launch = await startStep({
