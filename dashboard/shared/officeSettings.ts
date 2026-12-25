@@ -10,6 +10,8 @@ export interface OfficeSettings {
   prodSignalsFile: string | null;
   agentRules: string[];
   problems: string[];
+  /** The problems that may have dropped a rule this office declared; a subset of problems. */
+  ruleProblems: string[];
 }
 export interface OfficeSettingsView {
   projects: { name: string; prefixes: string[] }[];

@@ -8,37 +8,75 @@ import type { WorktreePolicy } from './worktrees';
 export const SETTINGS_FILE_NAME = 'office.dashboard.yaml';
 
 const KNOWN_KEYS = ['projects', 'menu', 'links', 'prod_signals', 'agent_rules'];
+const PROJECT_KEYS = ['name', 'prefixes', 'repos', 'read_only_repos'];
+const REPO_KEYS = ['match', 'start_branch', 'why'];
+const MENU_KEYS = ['release', 'knowledge_dir', 'knowledge_scope'];
+const LINK_KEYS = ['label', 'href', 'title'];
 const PREFIX = /^[A-Z][A-Z0-9]*$/;
 
 export function emptyOfficeSettings(): OfficeSettings {
   return {
     source: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
-    links: [], prodSignalsFile: null, agentRules: [], problems: [],
+    links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   };
 }
 
-const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const strings = (v: unknown): string[] => asList(v).filter((x): x is string => typeof x === 'string');
+/** Where the parser records what it drops: note for any problem, rule for one that may have dropped a declared rule. */
+interface Report { note(message: string): void; rule(message: string): void }
+const reportInto = (settings: OfficeSettings): Report => ({
+  note: (message) => { settings.problems.push(message); },
+  rule: (message) => { settings.problems.push(message); settings.ruleProblems.push(message); },
+});
 
-/** A list that carries a rule: never dropped silently. One string alone is a list of one; a wrong type or a bad entry is reported. */
-function ruleList(raw: unknown, key: string, problems: string[]): string[] {
-  if (raw === undefined || raw === null) return [];
-  if (typeof raw === 'string') return raw.trim() ? [raw] : [];
-  if (!Array.isArray(raw)) { problems.push(`${key}: must be a list of strings (ignored)`); return []; }
+const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date);
+/** A key with nothing after it (YAML null) reads as a key that is not there. */
+const absent = (v: unknown): v is undefined | null => v === undefined || v === null;
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string');
+
+function listAt(raw: unknown, key: string, problem: (message: string) => void): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (!absent(raw)) problem(`${key}: must be a list (ignored)`);
+  return [];
+}
+
+function textAt(raw: unknown, key: string, report: Report): string | null {
+  if (typeof raw === 'string' && raw.trim()) return raw;
+  if (!absent(raw)) report.note(`${key}: must be a non-empty string (ignored)`);
+  return null;
+}
+
+/** An unknown key is a rule problem wherever it is: it may be a misspelt or misplaced rule key. */
+function checkKeys(entry: Record<string, unknown>, known: string[], place: string, report: Report): void {
+  for (const key of Object.keys(entry)) {
+    if (!known.includes(key)) report.rule(`${place ? `${place}: ` : ''}unknown key "${key}" (ignored)`);
+  }
+}
+
+/** A list that carries a rule: never dropped silently. One string alone is a list of one; a blank, a wrong type or a bad entry is reported. */
+function ruleList(raw: unknown, key: string, report: Report): string[] {
+  if (absent(raw)) return [];
+  if (typeof raw === 'string') {
+    if (raw.trim()) return [raw];
+    report.rule(`${key}: must not be blank (ignored)`);
+    return [];
+  }
+  if (!Array.isArray(raw)) { report.rule(`${key}: must be a list of strings (ignored)`); return []; }
   const kept = raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
-  if (kept.length < raw.length) problems.push(`${key}: every entry must be a non-empty string (${raw.length - kept.length} ignored)`);
+  if (kept.length < raw.length) report.rule(`${key}: every entry must be a non-empty string (${raw.length - kept.length} ignored)`);
   return kept;
 }
 
-function parseRepos(raw: unknown, projectName: string, label: string, problems: string[]): RepoRule[] {
+function parseRepos(raw: unknown, projectName: string, label: string, report: Report): RepoRule[] {
   const repos: RepoRule[] = [];
-  asList(raw).forEach((r, j) => {
-    const rule = isMap(r) ? r : {};
+  listAt(raw, `${label}.repos`, report.rule).forEach((rule, j) => {
+    const place = `${label}.repos[${j}]`;
+    if (!isMap(rule)) { report.rule(`${place}: must be a mapping (ignored)`); return; }
+    checkKeys(rule, REPO_KEYS, place, report);
     const match = strings(rule.match);
-    const startBranch = rule.start_branch;
-    if (match.length === 0 || typeof startBranch !== 'string' || !safeRefName(startBranch)) {
-      problems.push(`${label}.repos[${j}]: needs a non-empty match list and a valid start_branch (ignored)`);
+    // Written with the remote (origin/staging) it means the same branch: worktrees.ts adds origin/ itself.
+    const startBranch = typeof rule.start_branch === 'string' ? rule.start_branch.replace(/^origin\//, '') : '';
+    if (match.length === 0 || !safeRefName(startBranch)) {
+      report.rule(`${place}: needs a non-empty match list and a valid start_branch (ignored)`);
       return;
     }
     const why = typeof rule.why === 'string' && rule.why
@@ -49,40 +87,48 @@ function parseRepos(raw: unknown, projectName: string, label: string, problems: 
   return repos;
 }
 
-function parseProjects(raw: unknown, problems: string[]): ProjectSettings[] {
+function parseProjects(raw: unknown, report: Report): ProjectSettings[] {
   const projects: ProjectSettings[] = [];
   const owner = new Map<string, string>();
-  asList(raw).forEach((p, i) => {
-    const entry = isMap(p) ? p : {};
+  const firstAt = new Map<string, number>();
+  listAt(raw, 'projects', report.rule).forEach((entry, i) => {
+    const place = `projects[${i}]`;
+    if (!isMap(entry)) { report.rule(`${place}: must be a mapping (ignored)`); return; }
+    checkKeys(entry, PROJECT_KEYS, place, report);
     const name = typeof entry.name === 'string' ? entry.name.trim() : '';
-    if (!name) { problems.push(`projects[${i}]: name is required`); return; }
+    if (!name) { report.rule(`${place}: name is required`); return; }
+    const first = firstAt.get(name);
+    if (first === undefined) firstAt.set(name, i);
+    else report.note(`projects[${first}] and ${place} have the same name "${name}"`);
     const prefixes: string[] = [];
-    for (const prefix of asList(entry.prefixes)) {
+    for (const prefix of listAt(entry.prefixes, `${place}.prefixes`, report.note)) {
       if (typeof prefix !== 'string' || !PREFIX.test(prefix)) {
-        problems.push(`projects[${i}]: prefix ${JSON.stringify(prefix)} is not an uppercase task prefix (ignored)`);
+        report.note(`${place}: prefix ${JSON.stringify(prefix)} is not an uppercase task prefix (ignored)`);
       } else if (owner.has(prefix)) {
-        problems.push(`prefix "${prefix}" is listed under both "${owner.get(prefix)}" and "${name}"; "${owner.get(prefix)}" keeps it`);
+        report.note(`prefix "${prefix}" is listed under both "${owner.get(prefix)}" and "${name}"; "${owner.get(prefix)}" keeps it`);
       } else if (!prefixes.includes(prefix)) {
         owner.set(prefix, name);
         prefixes.push(prefix);
       }
     }
-    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, `projects[${i}]`, problems), readOnlyRepos: ruleList(entry.read_only_repos, `projects[${i}].read_only_repos`, problems) });
+    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, place, report), readOnlyRepos: ruleList(entry.read_only_repos, `${place}.read_only_repos`, report) });
   });
   return projects;
 }
 
-function parseLinks(raw: unknown, problems: string[]): OfficeLink[] {
+function parseLinks(raw: unknown, report: Report): OfficeLink[] {
   const links: OfficeLink[] = [];
   const used = new Set<string>();
-  asList(raw).forEach((l, i) => {
-    const entry = isMap(l) ? l : {};
+  listAt(raw, 'links', report.note).forEach((entry, i) => {
+    const place = `links[${i}]`;
+    if (!isMap(entry)) { report.note(`${place}: must be a mapping (ignored)`); return; }
+    checkKeys(entry, LINK_KEYS, place, report);
     const label = typeof entry.label === 'string' ? entry.label.trim() : '';
-    if (!label) { problems.push(`links[${i}]: label is required`); return; }
+    if (!label) { report.note(`${place}: label is required`); return; }
     const href = entry.href;
     let https = false;
     try { https = typeof href === 'string' && new URL(href).protocol === 'https:'; } catch { https = false; }
-    if (!https) { problems.push(`links[${i}]: href must be an https URL`); return; }
+    if (!https) { report.note(`${place}: href must be an https URL`); return; }
     const base = label.toLowerCase().replace(/[^a-z0-9]/g, '-');
     let id = base;
     for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
@@ -94,11 +140,24 @@ function parseLinks(raw: unknown, problems: string[]): OfficeLink[] {
   return links;
 }
 
+function parseMenu(raw: unknown, officeRoot: string, exists: (p: string) => boolean, report: Report): OfficeSettings['menu'] {
+  const menu = isMap(raw) ? raw : {};
+  if (!isMap(raw) && !absent(raw)) report.note('menu: must be a mapping (ignored)');
+  checkKeys(menu, MENU_KEYS, 'menu', report);
+  if (!absent(menu.release) && typeof menu.release !== 'boolean') report.note('menu.release: must be true or false (ignored)');
+  return {
+    release: menu.release === true,
+    knowledgeDir: resolveExisting(menu.knowledge_dir, 'menu.knowledge_dir', officeRoot, exists, report),
+    knowledgeScope: textAt(menu.knowledge_scope, 'menu.knowledge_scope', report),
+  };
+}
+
 /** A path from the settings file, resolved against the office root; null (with a problem) when it is not there. */
-function resolveExisting(value: unknown, key: string, officeRoot: string, exists: (p: string) => boolean, problems: string[]): string | null {
-  if (typeof value !== 'string' || !value) return null;
+function resolveExisting(raw: unknown, key: string, officeRoot: string, exists: (p: string) => boolean, report: Report): string | null {
+  const value = textAt(raw, key, report);
+  if (value === null) return null;
   const full = path.resolve(officeRoot, value);
-  if (!exists(full)) { problems.push(`${key}: ${full} does not exist`); return null; }
+  if (!exists(full)) { report.note(`${key}: ${full} does not exist`); return null; }
   return full;
 }
 
@@ -106,40 +165,35 @@ export function parseOfficeSettings(raw: unknown, officeRoot: string, source: st
   const settings = emptyOfficeSettings();
   settings.source = source;
   const doc = isMap(raw) ? raw : {};
-  const problems = settings.problems;
-  for (const key of Object.keys(doc)) {
-    if (!KNOWN_KEYS.includes(key)) problems.push(`unknown key "${key}" (ignored)`);
-  }
-  settings.projects = parseProjects(doc.projects, problems);
-  const menu = isMap(doc.menu) ? doc.menu : {};
-  settings.menu = {
-    release: menu.release === true,
-    knowledgeDir: resolveExisting(menu.knowledge_dir, 'menu.knowledge_dir', officeRoot, exists, problems),
-    knowledgeScope: typeof menu.knowledge_scope === 'string' ? menu.knowledge_scope : null,
-  };
-  settings.links = parseLinks(doc.links, problems);
-  settings.prodSignalsFile = resolveExisting(doc.prod_signals, 'prod_signals', officeRoot, exists, problems);
-  settings.agentRules = ruleList(doc.agent_rules, 'agent_rules', problems).map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  const report = reportInto(settings);
+  checkKeys(doc, KNOWN_KEYS, '', report);
+  settings.projects = parseProjects(doc.projects, report);
+  settings.menu = parseMenu(doc.menu, officeRoot, exists, report);
+  settings.links = parseLinks(doc.links, report);
+  settings.prodSignalsFile = resolveExisting(doc.prod_signals, 'prod_signals', officeRoot, exists, report);
+  settings.agentRules = ruleList(doc.agent_rules, 'agent_rules', report).map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
   return settings;
 }
 
 /** file: an explicit path (DASHBOARD_SETTINGS_FILE); default <officeRoot>/office.dashboard.yaml. Never throws. */
 export function loadOfficeSettings(officeRoot: string, file?: string): OfficeSettings {
   const target = file ?? path.join(officeRoot, SETTINGS_FILE_NAME);
-  const failed = (message: string): OfficeSettings => ({ ...emptyOfficeSettings(), source: target, problems: [`${target}: ${message}`] });
+  const failed = (reason: string, source: string | null = target): OfficeSettings => {
+    const settings = { ...emptyOfficeSettings(), source };
+    reportInto(settings).rule(`${reason} (${target})`);
+    return settings;
+  };
   if (!fs.existsSync(target)) {
-    const none = emptyOfficeSettings();
-    if (file !== undefined) none.problems.push(`${target} does not exist`);
-    return none;
+    return file === undefined ? emptyOfficeSettings() : failed('settings file named by DASHBOARD_SETTINGS_FILE does not exist', null);
   }
   let raw: unknown;
   try {
     raw = yaml.load(fs.readFileSync(target, 'utf8'));
   } catch (err) {
-    return failed(`cannot be read: ${(err as Error).message.split('\n')[0]}`);
+    return failed(`settings file cannot be read: ${(err as Error).message.split('\n')[0]}`);
   }
   if (raw === undefined || raw === null) return { ...emptyOfficeSettings(), source: target };
-  if (!isMap(raw)) return failed('must be a YAML mapping at the top level');
+  if (!isMap(raw)) return failed('settings file must be a YAML mapping at the top level');
   return parseOfficeSettings(raw, officeRoot, target);
 }
 

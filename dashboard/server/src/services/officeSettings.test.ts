@@ -14,7 +14,7 @@ const tmpOffice = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-settings-'
 test('no file: the dashboard runs with nothing configured and reports no problem', () => {
   assert.deepEqual(loadOfficeSettings(tmpOffice()), {
     source: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
-    links: [], prodSignalsFile: null, agentRules: [], problems: [],
+    links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   });
 });
 
@@ -26,7 +26,7 @@ test('an empty file is an office with nothing configured; a settings path that w
   assert.deepEqual([empty.source, empty.projects, empty.problems], [file, [], []]);
   const asked = loadOfficeSettings(dir, path.join(dir, 'elsewhere.yaml'));
   assert.equal(asked.source, null);
-  assert.deepEqual(asked.problems, [`${path.join(dir, 'elsewhere.yaml')} does not exist`]);
+  assert.deepEqual(asked.problems, [`settings file named by DASHBOARD_SETTINGS_FILE does not exist (${path.join(dir, 'elsewhere.yaml')})`]);
 });
 
 test('a full file is read into settings, paths resolved against the office root', () => {
@@ -107,7 +107,9 @@ const REAL_FILE = path.join(REAL_OFFICE, 'office.dashboard.yaml');
 test("this office's own settings file, when it has one, reads without a problem",
   { skip: !fs.existsSync(REAL_FILE) && 'this office has no office.dashboard.yaml' }, () => {
     // CI and a git worktree hold the office alone: a sibling such as the knowledge folder is not there.
-    assert.deepEqual(loadOfficeSettings(REAL_OFFICE).problems.filter((p) => !/does not exist/.test(p)), []);
+    const real = loadOfficeSettings(REAL_OFFICE);
+    assert.deepEqual(real.problems.filter((p) => !/^menu\.knowledge_dir: .* does not exist$/.test(p)), []);
+    assert.deepEqual(real.ruleProblems, []);
   });
 
 test('worktreePolicy flattens the projects in file order', () => {
@@ -137,4 +139,70 @@ test('a list that carries a rule is never dropped silently: one name alone is a 
     /agent_rules: must be a list of strings \(ignored\)/]) {
     assert.ok(bad.problems.some((p) => text.test(p)), String(text));
   }
+});
+
+test('a mistake that loses a rule is one problem, and a rule problem', () => {
+  const cases: [string, unknown, string][] = [
+    ['projects as a mapping', { projects: { alpha: { prefixes: ['AL'] } } }, 'projects: must be a list (ignored)'],
+    ['a project that is not a mapping', { projects: ['alpha'] }, 'projects[0]: must be a mapping (ignored)'],
+    ['a project with no name', { projects: [{ prefixes: ['AL'] }] }, 'projects[0]: name is required'],
+    ['repos as a mapping', { projects: [{ name: 'Alpha', repos: { match: ['alpha-*'], start_branch: 'main' } }] }, 'projects[0].repos: must be a list (ignored)'],
+    ['a repos entry that is not a mapping', { projects: [{ name: 'Alpha', repos: ['alpha-*'] }] }, 'projects[0].repos[0]: must be a mapping (ignored)'],
+    ['a repos entry with no branch', { projects: [{ name: 'Alpha', repos: [{ match: ['alpha-*'] }] }] }, 'projects[0].repos[0]: needs a non-empty match list and a valid start_branch (ignored)'],
+    ['a misspelt project key', { projects: [{ name: 'Alpha', readonly_repos: ['demo-repo'] }] }, 'projects[0]: unknown key "readonly_repos" (ignored)'],
+    ['a misspelt repos key', { projects: [{ name: 'Alpha', repos: [{ match: ['alpha-*'], start_branch: 'main', reason: 'x' }] }] }, 'projects[0].repos[0]: unknown key "reason" (ignored)'],
+    ['agent_rules nested under menu', { menu: { agent_rules: ['Rule one.'] } }, 'menu: unknown key "agent_rules" (ignored)'],
+    ['an unknown key in a link', { links: [{ label: 'Alpha', href: 'https://alpha.example.test/', read_only_repos: ['demo-repo'] }] }, 'links[0]: unknown key "read_only_repos" (ignored)'],
+    ['an unknown key at the top', { agent_rule: ['Rule one.'] }, 'unknown key "agent_rule" (ignored)'],
+    ['a blank read-only list', { projects: [{ name: 'Alpha', read_only_repos: ' ' }] }, 'projects[0].read_only_repos: must not be blank (ignored)'],
+    ['a blank agent rule', { agent_rules: '' }, 'agent_rules: must not be blank (ignored)'],
+  ];
+  for (const [what, raw, problem] of cases) {
+    const s = parse(raw);
+    assert.deepEqual([s.problems, s.ruleProblems], [[problem], [problem]], what);
+  }
+});
+
+test('a mistake that loses no rule is a problem and not a rule problem', () => {
+  const cases: [string, unknown, string][] = [
+    ['a bad link', { links: [{ label: 'Alpha', href: 'http://alpha.example.test/' }] }, 'links[0]: href must be an https URL'],
+    ['a link that is not a mapping', { links: ['https://alpha.example.test/'] }, 'links[0]: must be a mapping (ignored)'],
+    ['links as a mapping', { links: { label: 'Alpha' } }, 'links: must be a list (ignored)'],
+    ['a bad prefix', { projects: [{ name: 'Alpha', prefixes: ['al'] }] }, 'projects[0]: prefix "al" is not an uppercase task prefix (ignored)'],
+    ['prefixes as one string', { projects: [{ name: 'Alpha', prefixes: 'AL' }] }, 'projects[0].prefixes: must be a list (ignored)'],
+    ['two projects with one name', { projects: [{ name: 'Alpha' }, { name: 'Beta' }, { name: 'Alpha' }] }, 'projects[0] and projects[2] have the same name "Alpha"'],
+    ['menu as a list', { menu: ['release'] }, 'menu: must be a mapping (ignored)'],
+    ['release as text', { menu: { release: 'yes' } }, 'menu.release: must be true or false (ignored)'],
+    ['a knowledge folder that is not text', { menu: { knowledge_dir: 7 } }, 'menu.knowledge_dir: must be a non-empty string (ignored)'],
+    ['a blank knowledge scope', { menu: { knowledge_scope: '' } }, 'menu.knowledge_scope: must be a non-empty string (ignored)'],
+    ['a signals file that is not text', { prod_signals: ['p.yaml'] }, 'prod_signals: must be a non-empty string (ignored)'],
+  ];
+  for (const [what, raw, problem] of cases) {
+    const s = parse(raw);
+    assert.deepEqual([s.problems, s.ruleProblems], [[problem], []], what);
+  }
+  assert.deepEqual(parse({ projects: [{ name: 'Alpha' }, { name: 'Alpha' }] }).projects.map((p) => p.name), ['Alpha', 'Alpha']);
+});
+
+test('a start_branch written with the remote keeps its rule, without the remote', () => {
+  const s = parse({ projects: [{ name: 'Alpha', repos: [{ match: ['alpha-*'], start_branch: 'origin/staging' }] }] });
+  assert.deepEqual([s.projects[0].repos[0].startBranch, s.problems], ['staging', []]);
+});
+
+test('a file that cannot be used is a rule problem that leads with the reason and ends with the path', () => {
+  const dir = tmpOffice();
+  const file = path.join(dir, 'office.dashboard.yaml');
+  const only = (s: ReturnType<typeof loadOfficeSettings>) => {
+    assert.equal(s.problems.length, 1);
+    assert.deepEqual(s.ruleProblems, s.problems);
+    return s.problems[0];
+  };
+  fs.writeFileSync(file, 'projects: [unclosed');
+  const unreadable = only(loadOfficeSettings(dir));
+  assert.match(unreadable, /^settings file cannot be read: [^\n]+ \([^\n]+\)$/);
+  assert.ok(unreadable.endsWith(` (${file})`));
+  fs.writeFileSync(file, '- just\n- a list\n');
+  assert.equal(only(loadOfficeSettings(dir)), `settings file must be a YAML mapping at the top level (${file})`);
+  const missing = path.join(dir, 'elsewhere.yaml');
+  assert.equal(only(loadOfficeSettings(dir, missing)), `settings file named by DASHBOARD_SETTINGS_FILE does not exist (${missing})`);
 });
