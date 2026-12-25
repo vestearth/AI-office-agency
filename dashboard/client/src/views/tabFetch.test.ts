@@ -310,6 +310,41 @@ describe('Insights refresh on runs.changed', () => {
   });
 });
 
+describe('Office settings that could not be loaded', () => {
+  it('keeps the link to a page, says so in the header, and asks again on Retry and on a run change', async () => {
+    const url = window.location.href;
+    const source = new EventTarget();
+    vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
+    window.history.replaceState(null, '', '?tab=knowledge');
+    const knowledgeOffice = { projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+    const issue = () => document.querySelector('.app-health-issue')?.textContent ?? '';
+    try {
+      mount(createElement(App));
+      callsTo('/api/office')[0].reject(new Error('office down'));
+      await flush();
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
+      expect(issue()).toContain('Office settings: could not be loaded');
+
+      act(() => { document.querySelector<HTMLButtonElement>('.app-health-retry')!.click(); });
+      expect(callsTo('/api/office')).toHaveLength(2);
+      callsTo('/api/office')[1].resolve(knowledgeOffice);
+      await flush();
+      expect(issue()).not.toContain('Office settings');
+      expect(document.querySelector('.app-health-retry')).toBeNull();
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
+      expect(document.querySelector('.app-nav [aria-current="page"]')?.textContent).toBe('Knowledge');
+
+      act(() => {
+        source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));
+      });
+      expect(callsTo('/api/office')).toHaveLength(3);
+    } finally {
+      unmount();
+      window.history.replaceState(null, '', url);
+    }
+  });
+});
+
 describe('Acceptance evidence on the dashboard', () => {
   const reason = 'Not run as a staging QA pass. The copy is already on production: the deployed image and served assets match.';
   const record = { actor: 'reviewer', reason, evidenceRefs: ['ev-003', 'ev-004'] };

@@ -33,6 +33,7 @@ import { Activity, Search, Clock, Loader2, ExternalLink } from 'lucide-react';
 import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
 import { useOfficeSettings } from './hooks/useOfficeSettings';
 import { allowedState, insightsOptions, visibleSections } from './officeMenu';
+import { healthIssues } from './healthIssues';
 
 const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
 
@@ -42,7 +43,7 @@ const App: React.FC = () => {
   const [activeSection, setActiveSection] = useState<DashboardSection>(initialUrl.tab ?? 'command');
   const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(initialUrl.tab ?? 'command'));
   // null until the office answers; the menu then shows only what this office has.
-  const office = useOfficeSettings();
+  const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
   const menu = office?.menu ?? null;
   const menuRef = useRef(menu);
   menuRef.current = menu;
@@ -274,6 +275,7 @@ const App: React.FC = () => {
       abortControllerRef.current = controller;
       const { signal } = controller;
 
+      reloadOffice();
       try {
         // Coordinated refresh
         await fetchInitialData(signal);
@@ -363,12 +365,7 @@ const App: React.FC = () => {
   const dependencyIssue = health?.socraticode && health.socraticode.status !== 'active'
     ? `SocratiCode ${health.socraticode.status}${socraticodeProbeRoute ? ` (probed ${socraticodeProbeRoute})` : ''}`
     : null;
-  const healthIssues = [
-    healthError ? `Health: ${healthError}` : null,
-    runsError ? `Runs: ${runsError}` : null,
-    dependencyIssue,
-    health?.settingsProblems?.length ? `Settings: ${health.settingsProblems[0]}` : null,
-  ].filter((issue): issue is string => Boolean(issue));
+  const issues = healthIssues({ healthError, runsError, officeFailed, settingsProblems: health?.settingsProblems, dependencyIssue });
 
   const formatUptime = (seconds?: number) => {
     if (seconds === undefined) return '';
@@ -418,13 +415,13 @@ const App: React.FC = () => {
             </a>
           ))}
         </nav>
-        <div className="app-health" role="status" aria-live="polite" title={healthIssues.join(' · ') || undefined}>
+        <div className="app-health" role="status" aria-live="polite" title={issues.join(' · ') || undefined}>
           <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', backgroundColor: healthAccent }} />
           <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Backend {healthLabel}</strong>
           {health && <span className="app-health-summary">· {health.totalRuns ?? 0} runs · up {formatUptime(health.uptime)}</span>}
-          {healthIssues.length > 0 && <span className="app-health-issue">· {healthIssues[0]}</span>}
-          {(healthError || runsError) && (
-            <button type="button" className="app-health-retry" onClick={() => fetchInitialData()}>Retry</button>
+          {issues.length > 0 && <span className="app-health-issue">· {issues[0]}</span>}
+          {(healthError || runsError || officeFailed) && (
+            <button type="button" className="app-health-retry" onClick={() => { fetchInitialData(); reloadOffice(); }}>Retry</button>
           )}
         </div>
       </header>
