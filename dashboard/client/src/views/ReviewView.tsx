@@ -12,6 +12,7 @@ import { PROD_SIGNALS_ANCHOR, ProdSignalsPanel } from './ProdSignalsPanel';
 import { CommandCopy, isShellCommand } from './CommandCopy';
 import { BookkeepingPanel } from './BookkeepingPanel';
 import { KnowledgeDecisionsLine } from './KnowledgeDecisionsLine';
+import type { OfficeMenu } from '../officeMenu';
 import { WAIT_KINDS, WAIT_KIND_LABEL, isOwnRunWait } from '../../../shared/waitKinds';
 import { ACTION_ORDER } from './actionOrder';
 import { loadReleaseIndex } from './ReleaseCard';
@@ -135,8 +136,8 @@ export function resetReviewViewCache(): void {
   reviewCache = null;
 }
 
-export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: string | null) => void }> = ({
-  kind = null, onKindChange = () => {},
+export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: string | null) => void; menu: OfficeMenu | null }> = ({
+  kind = null, onKindChange = () => {}, menu,
 }) => {
   const [data, setData] = useState<ReviewModelResponse | null>(() => reviewCache);
   const [error, setError] = useState<string | null>(null);
@@ -301,7 +302,7 @@ export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: 
         </section>
       )}
 
-      {prodCounts && prodCounts.unowned + prodCounts.recursAfter > 0 && (
+      {menu?.signals && prodCounts && prodCounts.unowned + prodCounts.recursAfter > 0 && (
         <p className="knowledge-decisions-line prod-signals-line">
           <Activity size={14} />
           <span>
@@ -315,7 +316,7 @@ export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: 
           </button>
         </p>
       )}
-      <KnowledgeDecisionsLine />
+      {menu?.knowledge && <KnowledgeDecisionsLine />}
 
       <div className="action-list-heading">
         <div>
@@ -420,7 +421,7 @@ export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: 
       {/* Bookkeeping is not attention: it sits under the inbox, above the signal details. */}
       <BookkeepingPanel reviews={data.reviews} />
 
-      <ProdSignalsPanel onProdCounts={setProdCounts} />
+      {menu?.signals && <ProdSignalsPanel onProdCounts={setProdCounts} />}
 
       {deciding && (
         <QuickDecisionPanel

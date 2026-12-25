@@ -12,7 +12,7 @@ read models; the narrow write surface is documented below.
 - `Action`: operator inbox for completion gates (unreadable, authorization required, completion held), awaiting review, pending decision reconciliation, workflow exceptions, artifact drift, and stale work (a block whose `blocked_on` tasks have all finished, or a task with no `status.yaml` change for more than 7 days in review / 14 days pending or in active work; tasks already listed for another reason show `stale >Nd` under Age instead). A "What unblocks work" box groups open actions by their structured `waits_on` (kind, and the unblocking task when a `ref` is recorded). It is the one list for acting: awaiting review and pending decisions open the quick decision panel in place (with the latest `history` transition reason), everything else opens the run in `Monitor`; only categories with work get a card, and the filter is shareable as `?tab=command&view=attention&kind=<kind>`. Task decisions are recorded from Attention, Command's queue, or `Monitor`
 - `Insights › Flow`: where open work is stuck right now (counts per Action Center reason that open Attention filtered, idle days, phase waits, flow health) and how fast work closes (opened/closed per day, cycle time, who moved work from `history`) `need you` is the same count as Attention, including runs already closed (shown as "(n closed)"). Free-text history agents that start with an operator name ("Claude (advisory lane…)", "claude-conductor") count as that operator. The kind chips cover the same runs as `need you`; `Where it waits` names phases with the shared vocabulary (`phaseLabel`); a history agent named `operator` (the human conducting) counts as an actor.
 - `Insights › Readiness`: the release ladder — per product, how far each task is proven by its completion gates (Verified → Staging deployed → Staging accepted → Prod deployed → Prod accepted), which tasks one production run would prove, and a collapsed group of runs that never recorded gates (readiness unknown, not assumed) Tasks waiting on a production gate are grouped by the run that would prove them: one group per release train, a group for tasks that need several trains (each must pass), and tasks with their own production gate. Trains are the run, so they are neither counted as waiting nor listed under "would also unblock". Release trains are counted apart from tasks ("19 gated tasks · 2 release trains") and stay out of the rung tally; a task a train carries is listed once, under what that train would prove, not again under "would also unblock". A task with no `staging_acceptance` gate but an `authenticated_staging` one has it read as the Staging accepted rung (tagged "as authenticated staging"), so an uncarried one shows in Bookkeeping.
-- `Reliability ↗` (header link, after `Knowledge`): opens DevOps' AWS Tracking reliability view (`https://aws.upslip.net/reliability`, repo `aws-tracking`) in a new tab — API latency, ECS task restarts and errors, worth checking when picking up infra work. It is an external link, not a section: it has no `?tab=` state, and the site needs the UpSlip admin login so it cannot be embedded. Links live in `EXTERNAL_LINKS` (`client/src/views/types.ts`).
+- `Reliability ↗` (header link, after `Knowledge`): opens DevOps' AWS Tracking reliability view (`https://aws.upslip.net/reliability`, repo `aws-tracking`) in a new tab — API latency, ECS task restarts and errors, worth checking when picking up infra work. It is an external link, not a section: it has no `?tab=` state, and the site needs the UpSlip admin login so it cannot be embedded. Header links live in `links` of `office.dashboard.yaml` (Environment, below).
 
 ## Structure
 
@@ -86,6 +86,7 @@ DASHBOARD_CHAIN_REVIEWER_CLI=codex   # optional; role chains: the reviewer's CLI
 DASHBOARD_CHAIN_STEP_CAP=6           # optional; role chains: steps per chain (1-20)
 DASHBOARD_CHAINS_FILE=               # optional; default <tmp>/ai-dev-office-dashboard/launches/chains-<root hash>.json
 DASHBOARD_NEW_TASKS_FILE=            # optional; default <tmp>/ai-dev-office-dashboard/launches/new-tasks-<root hash>.json
+DASHBOARD_SETTINGS_FILE=             # optional; absolute path; default <AI_OFFICE_ROOT>/office.dashboard.yaml
 ```
 
 Use `server/.env.example` as the starting point.
@@ -93,6 +94,46 @@ Use `server/.env.example` as the starting point.
 `DASHBOARD_AUTH_TOKEN` is optional for local development. When set, every
 `/api/*` endpoint except `/api/health` requires the shared bearer token. This is
 a deployment guardrail, not user-level authorization.
+
+`office.dashboard.yaml` is the one file that holds what differs between offices:
+the projects and their task prefixes, the repository rules (which repositories
+start from which branch, which are read-only), the knowledge folder, the
+production-signals config, external links, the optional Readiness menu, and the
+rules added to agent prompts. It lives at the office root, the folder that also
+holds `runs/`; `DASHBOARD_SETTINGS_FILE=/absolute/path/to/file.yaml` points the
+dashboard at another file. The file is read once when the server starts, so
+restart after editing it. Without the file the dashboard still opens, with no
+named projects, no Readiness or Knowledge view, no external links and no
+Production signals panel. For agents, no file means no rules: no repository is
+read-only, every worktree starts from the repository's default branch (unless
+`task.md` names a base), and prompts carry no office rules.
+
+The top-level keys, all optional:
+
+- `projects`: a list of `name` (required), `prefixes`, `repos` (a list of
+  `match` and `start_branch`, both required, and `why`) and `read_only_repos`.
+  `start_branch` is a branch on origin, written with or without `origin/`.
+- `menu`: `release`, `knowledge_dir`, `knowledge_scope`.
+- `links`: a list of `label`, `href` (https), `title`.
+- `prod_signals`: the path of the production-signals config.
+- `agent_rules`: a list of lines added to every task prompt.
+
+A bad entry or an unknown key is ignored and reported as a problem, at every
+level; so is a file that cannot be parsed, a file whose top level is not a
+mapping, and a `DASHBOARD_SETTINGS_FILE` path that does not exist. Problems are
+warnings, and the dashboard still opens: they are logged once at start as
+`[office settings] ...`, listed in `settingsProblems` of `/api/health` (which
+then reports `warning`), and the first one shows in the dashboard header as
+`Settings: ...` with the count of the others.
+
+A problem that may have dropped a rule also stops agent starts: a file that
+cannot be used, an unknown key anywhere (it may be a misspelt rule key), and
+anything wrong under `projects` (except a prefix or a repeated name) or in
+`agent_rules`. Run, a role chain, Open, New task, its Redo and the knowledge
+re-check then answer 409 with `Office settings need fixing before an agent can
+start: ...`, and a queued item that comes up fails with the same reason instead
+of starting. Fix the file, restart the server, and queue those items again.
+Reading, the prompt preview, stop, cancel and worktree cleanup still work.
 
 ## Expected AI Dev Office Path
 
@@ -189,7 +230,7 @@ fails instead of downgrading every audit to a malformed file.
     `task/<TASK>` or single `task/<TASK>-<slug>` branch (several: pick one);
     otherwise create `task/<TASK>` (no upstream) from a base ref named in task.md
     (`base: \`staging\``, only when it is a branch on origin), else the workspace
-    Git policy's branch (`BASE_POLICY`, from AGENTS.md: `Games-Labs-*` and
+    Git policy's branch (`repos` in `office.dashboard.yaml`, here `Games-Labs-*` and
     `api-gateway` from `origin/staging`; `shared-lib`, `Games-Labs-backoffice` and
     `slip-*` from `origin/main`), else origin's default branch. The base and the
     rule that chose it are shown and overridable; the server runs `git fetch` on
@@ -663,8 +704,9 @@ can also be answered in words or deferred.
 Below the Action Center, `Production signals` (`GET /api/signals?env=prod|staging[&refresh=1]`)
 answers "what is failing in a running service that no run owns yet?".
 
-- **Source:** the server runs the `aws` CLI with the profile in `config/prod-signals.yaml`
-  (default `vestearth`, override `PROD_SIGNALS_AWS_PROFILE`). Read-only calls only: ECS
+- **Source:** the server runs the `aws` CLI with the `aws_profile` and `region` of the
+  file that `prod_signals` in `office.dashboard.yaml` names (here `config/prod-signals.yaml`;
+  no built-in default, `PROD_SIGNALS_AWS_PROFILE` overrides the profile). Read-only calls only: ECS
   list/describe to find services with desired > 0 and their awslogs group, then
   `logs filter-log-events` over the last `window_hours` (24), every page, read newest
   first in doubling windows (1h, 2h, 4h, …) up to 50,000 matching lines per service and a
@@ -701,7 +743,7 @@ answers "what is failing in a running service that no run owns yet?".
 - **Action:** `Copy task brief` copies the signature, counts, coverage, redacted sample and a
   reproduce command for Claude to open a run. The dashboard never opens runs.
 - **Restart cache:** the last good result per env is kept in the OS temp dir
-  (`ai-dev-office-dashboard/prod-signals-<env>.json`) and reused within `cache_minutes`
+  (`ai-dev-office-dashboard/signals-<root hash>/prod-signals-<env>.json`, one dir per office root) and reused within `cache_minutes`
   after a server restart; a result with an unreadable cluster is not kept.
 
 ## Insights: Flow

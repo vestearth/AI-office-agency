@@ -28,8 +28,20 @@ export type { BaseOption, RepoProposal, WorktreeCleanup, WorktreePlan, WorktreeR
 // worktree has no uncommitted or untracked files; removal is `git worktree remove`
 // without --force, on the operator's confirmation only.
 
-/** AGENTS.md hard guardrail 4: reference only, never a worktree or a writable target. */
-export const READ_ONLY_REPOS = ['Games-Lab-Android'];
+/** The office's repository rules (office.dashboard.yaml), passed in; the first rule whose `match` fits a repository wins. */
+export interface BaseRule { match: string[]; branch: string; rule: string }
+export interface WorktreePolicy {
+  /** Reference only, never a worktree or a writable target. */
+  readOnlyRepos: string[];
+  baseRules: BaseRule[];
+}
+/** No office settings: nothing is read-only and every base is origin's default branch. */
+export const NO_POLICY: WorktreePolicy = { readOnlyRepos: [], baseRules: [] };
+
+/** `*` is any run of characters (also none); everything else is literal; the whole name must match; case-sensitive. */
+export function globMatches(pattern: string, name: string): boolean {
+  return new RegExp(`^${pattern.split('*').map(escapeRe).join('.*')}$`).test(name);
+}
 
 const GIT_TIMEOUT_MS = 30_000;
 const FETCH_TIMEOUT_MS = 90_000;
@@ -68,13 +80,13 @@ export interface RepoInfo { name: string; path: string; readOnly: boolean }
  * directory (a main checkout). A linked worktree placed there (.git is a file) is not
  * a repository of its own; dot-directories (.worktrees) are skipped.
  */
-export function listRepos(workspaceRoot: string): RepoInfo[] {
+export function listRepos(workspaceRoot: string, readOnlyRepos: string[] = []): RepoInfo[] {
   let names: string[];
   try { names = fs.readdirSync(workspaceRoot); } catch { return []; }
   return names.filter((n) => !n.startsWith('.')).sort((a, b) => a.localeCompare(b)).flatMap((name) => {
     const dir = path.join(workspaceRoot, name);
     try { if (!fs.statSync(path.join(dir, '.git')).isDirectory()) return []; } catch { return []; }
-    return [{ name, path: dir, readOnly: READ_ONLY_REPOS.includes(name) }];
+    return [{ name, path: dir, readOnly: readOnlyRepos.includes(name) }];
   });
 }
 
@@ -190,31 +202,18 @@ export const safeRefName = (s: string) => /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.
 const originBaseRef = (name: string) => `origin/${name.replace(/^origin\//, '')}`;
 
 /**
- * The default base branch per repository, from the workspace Git policy
- * (/Users/earth/Documents/GitHub/AGENTS.md, "### Git": the Games Labs PR target policy
- * and the VerifySlip `slip-*` branch flow). First match wins; a repository no rule
- * matches starts from origin's default branch.
- */
-export const BASE_POLICY: { repos: RegExp; branch: string; rule: string }[] = [
-  { repos: /^(shared-lib|Games-Labs-backoffice)$/, branch: 'main', rule: 'AGENTS.md Git policy: shared-lib and Games-Labs-backoffice target main' },
-  { repos: /^Games-Labs-/, branch: 'staging', rule: 'AGENTS.md Git policy: Games-Labs-* service repositories target staging, never main' },
-  { repos: /^api-gateway$/, branch: 'staging', rule: 'AGENTS.md Git policy: api-gateway targets staging, never main' },
-  { repos: /^slip-/, branch: 'main', rule: 'AGENTS.md Git policy: VerifySlip slip-* branches start from the latest main' },
-];
-
-/**
  * Base refs from evidence, best first: a branch task.md names (only when it is a branch
- * on origin), the workspace policy's branch for the repository (BASE_POLICY), origin's
+ * on origin), the office policy's branch for the repository (baseRules), origin's
  * default branch, else the main checkout's branch.
  */
-export async function baseOptions(repoPath: string, repoName: string, named?: { name: string; evidence: string }): Promise<BaseOption[]> {
+export async function baseOptions(repoPath: string, repoName: string, named?: { name: string; evidence: string }, baseRules: BaseRule[] = []): Promise<BaseOption[]> {
   const options: BaseOption[] = [];
   const add = (ref: string, why: string) => { if (!options.some((o) => o.ref === ref)) options.push({ ref, why }); };
   if (named && safeRefName(named.name)) {
     const ref = originBaseRef(named.name);
     if (await resolves(repoPath, ref)) add(ref, `named in ${named.evidence}`);
   }
-  const policy = BASE_POLICY.find((p) => p.repos.test(repoName));
+  const policy = baseRules.find((p) => p.match.some((m) => globMatches(m, repoName)));
   let missing = '';
   if (policy) {
     const ref = `origin/${policy.branch}`;
@@ -240,6 +239,8 @@ export interface WorktreeContext {
   registry: WorktreeRegistry;
   /** task.md, for the base branch it names. */
   taskMarkdown?: string;
+  /** The office's repository rules; absent means NO_POLICY. */
+  policy?: WorktreePolicy;
 }
 
 export const worktreePath = (ctx: WorktreeContext, repo: string) => path.join(ctx.worktreesRoot, `${repo}-${ctx.task}`);
@@ -259,10 +260,11 @@ async function dependencyWarnings(repoPath: string, where: { dir: string } | { r
 
 /** What a Run would do for one repository, from git's state now. Changes nothing. */
 export async function planWorktree(ctx: WorktreeContext, target: WorktreeTarget): Promise<WorktreePlan> {
-  const repos = listRepos(ctx.workspaceRoot);
+  const policy = ctx.policy ?? NO_POLICY;
+  const repos = listRepos(ctx.workspaceRoot, policy.readOnlyRepos);
   const repo = repos.find((r) => r.name === target.repo);
   const refuse = (reason: string, more: Partial<WorktreePlan> = {}): WorktreePlan => ({ repo: target.repo, action: 'refuse', reason, warnings: [], ...more });
-  if (READ_ONLY_REPOS.includes(target.repo)) return refuse(`${target.repo} is read-only (AGENTS.md): reference only, never a worktree or a writable target.`);
+  if (policy.readOnlyRepos.includes(target.repo)) return refuse(`${target.repo} is read-only (office settings): reference only, never a worktree or a writable target.`);
   if (!repo) return refuse(`${target.repo} is not a git repository under ${ctx.workspaceRoot}.`);
   if (target.branch !== undefined && !(safeRefName(target.branch) && isTaskBranch(target.branch, ctx.task))) {
     return refuse(`Branch ${target.branch} must be task/${ctx.task} or task/${ctx.task}-<name>.`);
@@ -310,7 +312,7 @@ export async function planWorktree(ctx: WorktreeContext, target: WorktreeTarget)
   }
 
   const named = target.base ? undefined : ctx.taskMarkdown ? proposeRepos(ctx.taskMarkdown, [repo]).proposed[0]?.base : undefined;
-  const options = await baseOptions(repo.path, repo.name, named);
+  const options = await baseOptions(repo.path, repo.name, named, policy.baseRules);
   if (branches.length && !(target.branch && !branches.includes(target.branch))) {
     const chosen = target.branch ?? (branches.includes(`task/${ctx.task}`) ? `task/${ctx.task}` : branches.length === 1 ? branches[0] : undefined);
     if (!chosen) return refuse(`Several task branches exist in ${repo.name} (${branches.join(', ')}): choose one.`, { branches });

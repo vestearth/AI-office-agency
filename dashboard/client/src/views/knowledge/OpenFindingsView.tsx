@@ -64,7 +64,7 @@ export function OpenFindingsView({ data, onOpenAudit }: {
   const running = recheck.active || Boolean(recheck.data && chainRunning(recheck.data));
   const runRecheck = async () => {
     const what = rounds === 1 ? 'the weekly knowledge re-check now' : `${rounds} knowledge re-check rounds back to back`;
-    if (!window.confirm(`Start ${what}?\n\nClaude Code (claude-opus-5-5) re-checks the same scope as the Friday run (up to ${data.coverage?.limits.maxNotes ?? 5} notes / ${data.coverage?.limits.maxFindings ?? 15} findings a round, about 20 minutes each), may apply proposed patches inside the approved Games Labs scope, and writes a new audit per round. Each round starts only after the previous one succeeded, with a fresh brief. It never commits or pushes.`)) return;
+    if (!window.confirm(`Start ${what}?\n\nClaude Code (claude-opus-5-5) re-checks the same scope as the Friday run (up to ${data.coverage?.limits.maxNotes ?? 5} notes / ${data.coverage?.limits.maxFindings ?? 15} findings a round, about 20 minutes each), may apply proposed patches inside the approved auto-write scope, and writes a new audit per round. Each round starts only after the previous one succeeded, with a fresh brief. It never commits or pushes.`)) return;
     const res = await recheck.submit({ rounds });
     if (res?.launch) toast.show(rounds === 1 ? 'Knowledge re-check started' : `Knowledge re-check started: round 1 of ${rounds}`);
     else if (res) toast.show('Knowledge re-check queued: it starts when a Run slot is free');

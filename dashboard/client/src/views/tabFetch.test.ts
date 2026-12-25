@@ -278,6 +278,9 @@ describe('Insights refresh on runs.changed', () => {
     window.history.replaceState(null, '', search);
     try {
       mount(createElement(App));
+      // The office answers with every menu switch on, so Readiness is offered.
+      callsTo('/api/office')[0].resolve({ projects: [], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
+      await flush();
       const initial = callsTo(endpoint)[0];
       expect(initial).toBeDefined();
 
@@ -307,6 +310,41 @@ describe('Insights refresh on runs.changed', () => {
   });
 });
 
+describe('Office settings that could not be loaded', () => {
+  it('keeps the link to a page, says so in the header, and asks again on Retry and on a run change', async () => {
+    const url = window.location.href;
+    const source = new EventTarget();
+    vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
+    window.history.replaceState(null, '', '?tab=knowledge');
+    const knowledgeOffice = { projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+    const issue = () => document.querySelector('.app-health-issue')?.textContent ?? '';
+    try {
+      mount(createElement(App));
+      callsTo('/api/office')[0].reject(new Error('office down'));
+      await flush();
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
+      expect(issue()).toContain('Office settings: could not be loaded');
+
+      act(() => { document.querySelector<HTMLButtonElement>('.app-health-retry')!.click(); });
+      expect(callsTo('/api/office')).toHaveLength(2);
+      callsTo('/api/office')[1].resolve(knowledgeOffice);
+      await flush();
+      expect(issue()).not.toContain('Office settings');
+      expect(document.querySelector('.app-health-retry')).toBeNull();
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
+      expect(document.querySelector('.app-nav [aria-current="page"]')?.textContent).toBe('Knowledge');
+
+      act(() => {
+        source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));
+      });
+      expect(callsTo('/api/office')).toHaveLength(3);
+    } finally {
+      unmount();
+      window.history.replaceState(null, '', url);
+    }
+  });
+});
+
 describe('Acceptance evidence on the dashboard', () => {
   const reason = 'Not run as a staging QA pass. The copy is already on production: the deployed image and served assets match.';
   const record = { actor: 'reviewer', reason, evidenceRefs: ['ev-003', 'ev-004'] };
@@ -329,7 +367,7 @@ describe('Acceptance evidence on the dashboard', () => {
       generatedAt: '2026-12-01T00:00:00Z',
       ladder: RELEASE_LADDER.map((rung) => ({ rung, label: RUNG_LABEL[rung] })),
       products: [{
-        id: 'vs', name: 'VerifySlip', taskPrefix: 'VS',
+        id: 'vs', name: 'VerifySlip', taskPrefix: 'VS', taskPrefixes: ['VS'],
         counts: {
           byHighest: { none: 0, implementation_verification: 0, deploy_staging: 0, staging_acceptance: 1, deploy_production: 0, production_acceptance: 0 },
           waitingOnProd: 0, noProdGates: 1, unreadable: 0, noGates: 0, trains: 0, aborted: 0,

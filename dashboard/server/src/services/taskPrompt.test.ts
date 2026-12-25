@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordedNextAction, taskPrompt } from './taskPrompt';
+import { newTaskPmPrompt, recordedNextAction, taskPrompt } from './taskPrompt';
+import { loadOfficeSettings, worktreePolicy } from './officeSettings';
+import { REAL_OFFICE } from '../testing/officeFixture';
 
 // Slice 3 (spec D6) changed this test on purpose: the dashboard is now the runtime
 // adapter and runs validate -> enforce -> sync itself after the step, so the prompt no
@@ -89,4 +91,34 @@ test('an Open prompt (D15) is the Run prompt with the hand-off lines changed: th
   assert.equal(open.split('\n').filter((line) => !runLines.includes(line)).length, 4, 'only the first line, the status.yaml line, steps 4 and 5 differ');
   assert.ok(open.includes('Your working directory is the task worktree of api-gateway'));
   assert.ok(open.includes('Write /ws/ai-dev-office/runs/TASK-EAR-9/dev-output.yaml, the only file you write in the task artifacts'));
+});
+
+const lineWith = (prompt: string, start: string) => prompt.split('\n').find((l) => l.startsWith(start));
+
+test('the guardrail line carries the office rules, and nothing of an office when it has none', () => {
+  const base = { taskId: 'TASK-T-1', title: 'T', role: 'dev', workspaceRoot: '/ws' };
+  assert.equal(lineWith(taskPrompt(base), '- Never write a real secret'), '- Never write a real secret into a tracked file.');
+  assert.equal(
+    lineWith(taskPrompt({ ...base, readOnlyRepos: ['ref-app'], agentRules: ['Rule one.', 'Rule two.'] }), '- Never write a real secret'),
+    '- Never write a real secret into a tracked file. ref-app is read-only. Rule one. Rule two.',
+  );
+  assert.match(taskPrompt({ ...base, readOnlyRepos: ['a', 'b'] }), /a, b are read-only\./);
+});
+
+test('the new-task pm prompt carries the same office rules', () => {
+  const base = { taskId: 'TASK-T-1', title: 'T', workspaceRoot: '/ws', officeRoot: '/ws/office', request: 'r', gates: 'g' };
+  assert.equal(lineWith(newTaskPmPrompt(base), '- Never write a real secret'), '- Never write a real secret into a file.');
+  assert.equal(
+    lineWith(newTaskPmPrompt({ ...base, readOnlyRepos: ['ref-app'], agentRules: ['Rule one.'] }), '- Never write a real secret'),
+    '- Never write a real secret into a file. ref-app is read-only: never a write target. Rule one.',
+  );
+});
+
+test("this office's settings file gives the guardrail line the code used to carry", () => {
+  const settings = loadOfficeSettings(REAL_OFFICE);
+  const line = lineWith(
+    taskPrompt({ taskId: 'TASK-T-1', title: 'T', role: 'dev', workspaceRoot: '/ws', readOnlyRepos: worktreePolicy(settings).readOnlyRepos, agentRules: settings.agentRules }),
+    '- Never write a real secret',
+  );
+  assert.equal(line, "- Never write a real secret into a tracked file. Games-Lab-Android is read-only. Do not scale *-prod ECS above 0 or start RDS without the operator's approval.");
 });

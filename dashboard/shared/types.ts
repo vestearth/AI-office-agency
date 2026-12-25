@@ -522,6 +522,8 @@ export interface ReleaseLadderProduct {
   id: string;
   name: string;
   taskPrefix: string;
+  /** Every task prefix the product covers (a project may own several). */
+  taskPrefixes: string[];
   counts: {
     byHighest: Record<ReleaseRung | "none", number>;
     waitingOnProd: number;
@@ -741,6 +743,8 @@ export interface HealthStatus {
   runsDirExists: boolean;
   logsDirExists: boolean;
   watcherActive: boolean;
+  /** Why office.dashboard.yaml could not be used as written; empty when it is fine or absent. */
+  settingsProblems: string[];
   paths: {
     runsDir: string;
     logsDir: string;

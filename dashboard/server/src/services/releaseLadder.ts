@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import yaml from 'js-yaml';
+import type { ProjectSettings } from '@shared/officeSettings';
 import type {
   GateView, ReleaseLadderProduct, ReleaseLadderResponse, ReleaseLadderTask, ReleaseRung, ReleaseRungCell, RunSummary,
 } from '@shared/types';
@@ -11,15 +12,16 @@ export { RUNG_ALIASES };
 import { isOwnRunWait } from '../../../shared/waitKinds';
 import { config } from '../config';
 import { RunScanner, globalScanner, asObject } from './runScanner';
+import { projectForPrefix } from './officeSettings';
 import { GateViewService, globalGateViews, hasCompletionGates, type ReadGateView } from './gateView';
 
 // Insights › Readiness: which rung of the release ladder each task has proven,
 // per product, straight from completion gates. "done" is not a rung: 14 of the
 // first 19 gated done runs never passed production_acceptance (2026-10-15).
 
-// Task prefixes are project codes here (office.team.yaml, Option A); the
-// product names are the dashboard's, not a contract.
-const PRODUCTS: Record<string, string> = { EAR: 'Games Labs', VS: 'VerifySlip', KAS: 'Casper', GW: 'Event gateway', TASK: 'Legacy runs (no prefix)' };
+// Task prefixes are project codes here (office.team.yaml, Option A); a project
+// in the office settings groups its prefixes under one product, and a prefix no
+// project lists stands alone under its own code.
 const LOAD_CONCURRENCY = 4;
 
 export function taskPrefix(id: string): string {
@@ -98,7 +100,7 @@ export function ladderTask(run: RunSummary, gates: GateView | null, trains: { id
   };
 }
 
-export function buildReleaseLadder(entries: LadderEntry[], now = new Date()): ReleaseLadderResponse {
+export function buildReleaseLadder(entries: LadderEntry[], now = new Date(), projects: ProjectSettings[] = []): ReleaseLadderResponse {
   // Readable trains by carried task id, newest train first.
   const trainsFor = new Map<string, { id: string; gates: GateView }[]>();
   for (const { run, gates, carries } of [...entries].sort((a, b) => (b.run.updatedAt ?? '').localeCompare(a.run.updatedAt ?? ''))) {
@@ -110,14 +112,18 @@ export function buildReleaseLadder(entries: LadderEntry[], now = new Date()): Re
   const products = new Map<string, ReleaseLadderProduct>();
   const productFor = (id: string) => {
     const prefix = taskPrefix(id);
-    let product = products.get(prefix);
+    const project = prefix === 'TASK' ? undefined : projectForPrefix(projects, prefix);
+    const key = project?.name ?? prefix;
+    let product = products.get(key);
     if (!product) {
+      const first = project?.prefixes[0] ?? prefix;
       product = {
-        id: prefix.toLowerCase(), name: PRODUCTS[prefix] ?? prefix, taskPrefix: prefix,
+        id: first.toLowerCase(), name: project?.name ?? (prefix === 'TASK' ? 'Legacy runs (no prefix)' : prefix), taskPrefix: first,
+        taskPrefixes: project ? [...project.prefixes] : [prefix],
         counts: { byHighest: Object.fromEntries([...RELEASE_LADDER, 'none'].map((r) => [r, 0])) as Record<ReleaseRung | 'none', number>, waitingOnProd: 0, noProdGates: 0, unreadable: 0, noGates: 0, trains: 0, aborted: 0 },
         tasks: [], noGates: [], unblockedByProdRun: [],
       };
-      products.set(prefix, product);
+      products.set(key, product);
     }
     return product;
   };
@@ -170,6 +176,7 @@ export class ReleaseLadderService {
     private readonly scanner: RunScanner = globalScanner,
     private readonly gateViews: GateViewService = globalGateViews,
     private readonly runsDir: string = config.runsDir,
+    private readonly projects: ProjectSettings[] = [],
   ) {}
 
   async get(readGate: ReadGateView = (taskDir) => this.gateViews.load(taskDir)): Promise<ReleaseLadderResponse> {
@@ -193,6 +200,6 @@ export class ReleaseLadderService {
       }
     };
     await Promise.all(Array.from({ length: Math.min(LOAD_CONCURRENCY, runs.length) }, worker));
-    return buildReleaseLadder(entries);
+    return buildReleaseLadder(entries, new Date(), this.projects);
   }
 }

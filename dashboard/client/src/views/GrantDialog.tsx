@@ -120,7 +120,7 @@ export const GrantDialog: React.FC<GrantDialogProps> = ({ taskId, onCancel, onDo
               </select>
               <label className="dialog-label" htmlFor="grant-scope">Scope <span className="dialog-required">(required)</span></label>
               <input id="grant-scope" ref={scopeRef} className="form-input" maxLength={200} value={scope} disabled={submitting}
-                onChange={(e) => setScope(e.target.value)} placeholder="What it covers, e.g. slip-api #79 staging → prod" />
+                onChange={(e) => setScope(e.target.value)} placeholder="What it covers, e.g. which change, from where to where" />
               <label className="dialog-label" htmlFor="grant-reason">Reason <span className="dialog-required">(required)</span></label>
               <input id="grant-reason" className="form-input" maxLength={500} value={reason} disabled={submitting}
                 onChange={(e) => setReason(e.target.value)} placeholder="Why it is approved"

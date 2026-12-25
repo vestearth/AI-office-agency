@@ -338,3 +338,13 @@ test('list projection aggregates finding priorities without a second read', asyn
   assert.deepEqual(result.reviews[0].priorityCounts, { critical: 1, high: 2, low: 1 });
   assert.deepEqual(result.reviews[1].priorityCounts, {});
 });
+
+test('the task brief reads the policy from the office knowledge folder, and names what is missing', async () => {
+  const reviewsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'knowledge-reviews-'));
+  const knowledgeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'knowledge-'));
+  await fs.writeFile(path.join(knowledgeDir, 'knowledge-librarian-policy.yaml'), 'scopes:\n  beta:\n    write_targets:\n      - path_pattern: "\\\\ABeta/.+\\\\.md\\\\z"\n');
+  const make = (scope: string | null) => new KnowledgeReviewService(reviewsDir, undefined, VALIDATOR_PATH, { dir: knowledgeDir, scope });
+  await assert.rejects(make(null).recheckBrief('task'), /No knowledge_scope is set in office\.dashboard\.yaml/);
+  await assert.rejects(make('alpha').recheckBrief('task'), /has no alpha write targets/);
+  assert.deepEqual((await make('beta').recheckBrief('task')).notes, []);
+});

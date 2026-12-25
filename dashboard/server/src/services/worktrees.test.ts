@@ -5,12 +5,17 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { prepareWorkspace } from './cliAdapter';
+import { loadOfficeSettings, worktreePolicy } from './officeSettings';
+import { REAL_OFFICE } from '../testing/officeFixture';
 import {
-  cleanupView, defaultTargets, ensureWorktree, ensureWorktrees, listRepos, listWorktrees, planWorktree, proposeRepos, removeWorktree, WorktreeRegistry, type CleanupDeps, type WorktreeContext,
+  cleanupView, defaultTargets, ensureWorktree, ensureWorktrees, listRepos, listWorktrees, planWorktree, proposeRepos, removeWorktree, WorktreeRegistry, globMatches, type CleanupDeps, type WorktreeContext, type WorktreePolicy,
 } from './worktrees';
 
 // Every repository here is a throwaway under the OS temp dir: no test touches a real
 // checkout under the workspace root.
+
+/** The office's own repository rules, read from the real office.dashboard.yaml. */
+const officePolicy = worktreePolicy(loadOfficeSettings(REAL_OFFICE));
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'worktrees-')));
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -45,7 +50,7 @@ test('repositories are the directories whose .git is a directory; read-only ones
   fs.mkdirSync(path.join(ws, 'linked'));
   fs.writeFileSync(path.join(ws, 'linked', '.git'), 'gitdir: /elsewhere\n');
   fs.mkdirSync(path.join(ws, '.worktrees'));
-  assert.deepEqual(listRepos(ws).map((r) => [r.name, r.readOnly]), [['Games-Lab-Android', true], ['svc', false]]);
+  assert.deepEqual(listRepos(ws, officePolicy.readOnlyRepos).map((r) => [r.name, r.readOnly]), [['Games-Lab-Android', true], ['svc', false]]);
 });
 
 test('task.md proposals: explicit lines first, words and path segments, no partial names, read-only apart, base branch evidence', () => {
@@ -230,7 +235,8 @@ test('the default base follows the workspace Git policy (AGENTS.md): Games Labs 
     ['casperacc', 'origin/main', /origin's default branch/],
   ];
   for (const [repo, base, why] of cases) {
-    const { ctx } = workspace(repo);
+    const { ctx: plain } = workspace(repo);
+    const ctx = { ...plain, policy: officePolicy };
     const plan = await planWorktree(ctx, { repo });
     assert.equal(plan.action, 'create', repo);
     assert.equal(plan.base, base, repo);
@@ -242,6 +248,7 @@ test('the default base follows the workspace Git policy (AGENTS.md): Games Labs 
 
 test('a base task.md names wins over the policy only when it is a real remote branch', async () => {
   const { ctx, repoPath } = workspace('Games-Labs-Order');
+  ctx.policy = officePolicy;
   ctx.taskMarkdown = '- Repo: `Games-Labs-Order` (base: `main`)';
   assert.equal((await planWorktree(ctx, { repo: 'Games-Labs-Order' })).base, 'origin/main', 'named and on origin: it wins');
   git(repoPath, 'branch', 'local-only');
@@ -344,7 +351,7 @@ test('refusals: read-only, not a repository, a path that is not a worktree', asy
   const { ws, ctx } = workspace();
   fs.mkdirSync(path.join(ws, 'Games-Lab-Android'));
   git(path.join(ws, 'Games-Lab-Android'), 'init', '-q');
-  const android = await planWorktree(ctx, { repo: 'Games-Lab-Android' });
+  const android = await planWorktree({ ...ctx, policy: officePolicy }, { repo: 'Games-Lab-Android' });
   assert.equal(android.action, 'refuse');
   assert.match(android.reason, /read-only/);
   assert.equal((await planWorktree(ctx, { repo: '../etc' })).action, 'refuse');
@@ -449,4 +456,40 @@ test('cleanup: a worktree removed outside the dashboard is only forgotten', asyn
   assert.deepEqual([result.removed, result.forgot], [false, true]);
   assert.equal(ctx.registry.list().length, 0);
   assert.deepEqual((await listWorktrees(repoPath)).length, 1);
+});
+
+test('globMatches: * stands for any run of characters, everything else is literal, the whole name must match', () => {
+  assert.ok(globMatches('svc-*', 'svc-api'));
+  assert.ok(globMatches('svc-*', 'svc-'));
+  assert.ok(!globMatches('svc-*', 'my-svc-api'));
+  assert.ok(globMatches('api.gateway', 'api.gateway'));
+  assert.ok(!globMatches('api.gateway', 'apiXgateway'));
+  assert.ok(!globMatches('svc', 'svc-api'));
+});
+
+test("with no office policy nothing is read-only and the base is origin's default branch", async () => {
+  const { ws, ctx } = workspace('svc-api');
+  assert.deepEqual(listRepos(ws).map((r) => r.readOnly), [false]);
+  const plan = await planWorktree(ctx, { repo: 'svc-api' });
+  assert.equal(plan.base, 'origin/main');
+  assert.match(plan.baseOptions![0].why, /origin's default branch/);
+});
+
+test('the office policy picks the base: the first rule that matches wins, and a read-only repository is refused', async () => {
+  const policy: WorktreePolicy = { readOnlyRepos: ['ref-app'], baseRules: [
+    { match: ['svc-web'], branch: 'main', rule: 'web ships from main' },
+    { match: ['svc-*'], branch: 'staging', rule: 'services start from staging' },
+  ] };
+  const cases: [string, string, RegExp][] = [['svc-api', 'origin/staging', /services start from staging/], ['svc-web', 'origin/main', /web ships from main/]];
+  for (const [repo, base, why] of cases) {
+    const { ctx } = workspace(repo);
+    const plan = await planWorktree({ ...ctx, policy }, { repo });
+    assert.equal(plan.base, base, repo);
+    assert.match(plan.reason, why, repo);
+  }
+  const { ws, ctx } = workspace('ref-app');
+  assert.deepEqual(listRepos(ws, policy.readOnlyRepos).map((r) => [r.name, r.readOnly]), [['ref-app', true]]);
+  const refused = await planWorktree({ ...ctx, policy }, { repo: 'ref-app' });
+  assert.equal(refused.action, 'refuse');
+  assert.match(refused.reason, /ref-app is read-only \(office settings\)/);
 });

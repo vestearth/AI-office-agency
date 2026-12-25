@@ -1,5 +1,4 @@
 import fs from 'fs/promises';
-import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import yaml from 'js-yaml';
@@ -19,7 +18,6 @@ import { RunScanner, globalScanner } from './runScanner';
 // Two differences: lines sharing a request/correlation id count as ONE failure
 // (aws-tracking counts lines), and every FilterLogEvents page is read.
 
-const CONFIG_PATH = path.resolve(__dirname, '../../../config/prod-signals.yaml');
 // 3000 cut the 2026-10-15 KBank outage at 3,809 of 8,189 failures (TASK-VS-028 investigation).
 export const MAX_EVENTS_PER_SOURCE = 50_000;
 const SOURCE_CONCURRENCY = 2;
@@ -47,7 +45,8 @@ export interface SignalsConfig {
   clusters: ClusterConfig[];
 }
 
-export async function loadSignalsConfig(file = CONFIG_PATH): Promise<SignalsConfig> {
+/** Throws Error('prod signals config needs aws_profile and region: <file>') when either is missing. PROD_SIGNALS_AWS_PROFILE still overrides the profile. */
+export async function loadSignalsConfig(file: string): Promise<SignalsConfig> {
   const raw = (yaml.load(await fs.readFile(file, 'utf8')) ?? {}) as Record<string, any>;
   const clusters: ClusterConfig[] = (Array.isArray(raw.clusters) ? raw.clusters : []).map((c: Record<string, any>): ClusterConfig => ({
     cluster: String(c.cluster ?? ''),
@@ -55,9 +54,12 @@ export async function loadSignalsConfig(file = CONFIG_PATH): Promise<SignalsConf
     product: String(c.product ?? c.cluster ?? ''),
     taskPrefix: String(c.task_prefix ?? ''),
   })).filter((c: ClusterConfig) => Boolean(c.cluster));
+  const awsProfile = process.env.PROD_SIGNALS_AWS_PROFILE?.trim() || String(raw.aws_profile ?? '').trim();
+  const region = String(raw.region ?? '').trim();
+  if (!awsProfile || !region) throw new Error(`prod signals config needs aws_profile and region: ${file}`);
   return {
-    awsProfile: process.env.PROD_SIGNALS_AWS_PROFILE?.trim() || String(raw.aws_profile ?? 'vestearth'),
-    region: String(raw.region ?? 'ap-southeast-1'),
+    awsProfile,
+    region,
     windowHours: Number(raw.window_hours) > 0 ? Number(raw.window_hours) : 24,
     closedWindowDays: Number(raw.closed_window_days) > 0 ? Number(raw.closed_window_days) : 14,
     cacheMinutes: Number(raw.cache_minutes) > 0 ? Number(raw.cache_minutes) : 15,
@@ -502,7 +504,7 @@ export class ProdSignalsService {
 
   constructor(
     private readonly scanner: RunScanner = globalScanner,
-    private readonly loadConfig: () => Promise<SignalsConfig> = loadSignalsConfig,
+    private readonly loadConfig: () => Promise<SignalsConfig>,
     private readonly makeAws: (profile: string, region: string) => AwsCall = cliAws,
     private readonly now: () => Date = () => new Date(),
     // RunSummary.runPath is relative to the office root ("runs/<id>"), so read from runsDir.
@@ -651,7 +653,8 @@ export class ProdSignalsService {
   }
 }
 
-export const globalProdSignals = new ProdSignalsService(
-  globalScanner, loadSignalsConfig, cliAws, () => new Date(), config.runsDir,
-  path.join(os.tmpdir(), 'ai-dev-office-dashboard'),
-);
+/** null when the office has no prod_signals file: there is then nothing that can call AWS. */
+export function createSignalsService(file: string | null, cacheDir?: string): ProdSignalsService | null {
+  if (!file) return null;
+  return new ProdSignalsService(globalScanner, () => loadSignalsConfig(file), cliAws, () => new Date(), config.runsDir, cacheDir);
+}

@@ -10,8 +10,6 @@ import type {
   OfficeLaunch,
 } from '../../shared/types';
 import {
-  DASHBOARD_SECTIONS,
-  EXTERNAL_LINKS,
   type DashboardPanel,
   type DashboardSection,
 } from './views/types';
@@ -33,6 +31,9 @@ import { runStatusClass, runStatusLabel } from '../../shared/statusLabels';
 import { agentGlyph } from './views/agentDisplay';
 import { Activity, Search, Clock, Loader2, ExternalLink } from 'lucide-react';
 import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
+import { useOfficeSettings } from './hooks/useOfficeSettings';
+import { allowedState, insightsOptions, visibleSections } from './officeMenu';
+import { healthIssues } from './healthIssues';
 
 const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
 
@@ -41,6 +42,11 @@ const App: React.FC = () => {
   const initialUrl = readUrlState();
   const [activeSection, setActiveSection] = useState<DashboardSection>(initialUrl.tab ?? 'command');
   const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(initialUrl.tab ?? 'command'));
+  // null until the office answers; the menu then shows only what this office has.
+  const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
+  const menu = office?.menu ?? null;
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
   const [runs, setRuns] = useState<RunSummary[]>([]);
   // Review read model per task: verdict/risk/decision and the server's idle rule.
   const [reviews, setReviews] = useState<Map<string, ReviewSummary>>(new Map());
@@ -99,14 +105,27 @@ const App: React.FC = () => {
     const onNav = (e: Event) => {
       const detail = (e as CustomEvent<NavDetail>).detail;
       if (!detail) return;
-      setActiveSection(detail.tab);
-      setSelectedRunId(detail.run);
-      setActivePanel(detail.panel);
+      const allowed = allowedState({ tab: detail.tab, run: detail.run, panel: detail.panel }, menuRef.current);
+      setActiveSection(allowed.tab ?? 'command');
+      setSelectedRunId(allowed.run);
+      setActivePanel(allowed.tab === null ? defaultPanel('command') : allowed.panel);
       setAttentionKind(detail.kind ?? null);
     };
     window.addEventListener(NAV_EVENT, onNav);
     return () => window.removeEventListener(NAV_EVENT, onNav);
   }, []);
+
+  // Once the office has answered, a link to a page it does not have opens the default page.
+  useEffect(() => {
+    if (!office) return;
+    const allowed = allowedState({ tab: activeSection, run: selectedRunId, panel: activePanel }, office.menu);
+    if (allowed.tab === null) {
+      setActiveSection('command');
+      setActivePanel(defaultPanel('command'));
+    } else if (allowed.panel !== activePanel) {
+      setActivePanel(allowed.panel);
+    }
+  }, [office]);
 
   useEffect(() => {
     if (selectedRunId) {
@@ -256,6 +275,7 @@ const App: React.FC = () => {
       abortControllerRef.current = controller;
       const { signal } = controller;
 
+      reloadOffice();
       try {
         // Coordinated refresh
         await fetchInitialData(signal);
@@ -310,8 +330,8 @@ const App: React.FC = () => {
     ? [{ key: 'active', label: null as string | null, runs: filteredRuns }]
     : groupByMonth(filteredRuns);
 
-  const primarySections = DASHBOARD_SECTIONS.filter((section) => section.placement === 'primary');
-  const secondarySections = DASHBOARD_SECTIONS.filter((section) => section.placement === 'secondary');
+  const primarySections = visibleSections(menu).filter((section) => section.placement === 'primary');
+  const secondarySections = visibleSections(menu).filter((section) => section.placement === 'secondary');
   const selectSection = (section: DashboardSection) => {
     setActiveSection(section);
     setActivePanel(defaultPanel(section));
@@ -345,11 +365,7 @@ const App: React.FC = () => {
   const dependencyIssue = health?.socraticode && health.socraticode.status !== 'active'
     ? `SocratiCode ${health.socraticode.status}${socraticodeProbeRoute ? ` (probed ${socraticodeProbeRoute})` : ''}`
     : null;
-  const healthIssues = [
-    healthError ? `Health: ${healthError}` : null,
-    runsError ? `Runs: ${runsError}` : null,
-    dependencyIssue,
-  ].filter((issue): issue is string => Boolean(issue));
+  const issues = healthIssues({ healthError, runsError, officeFailed, settingsProblems: health?.settingsProblems, dependencyIssue });
 
   const formatUptime = (seconds?: number) => {
     if (seconds === undefined) return '';
@@ -387,10 +403,10 @@ const App: React.FC = () => {
               {section.label}
             </button>
           ))}
-          {EXTERNAL_LINKS.length > 0 && (
+          {(office?.links ?? []).length > 0 && (
             <span className="app-nav-divider" aria-hidden="true" />
           )}
-          {EXTERNAL_LINKS.map((link) => (
+          {(office?.links ?? []).map((link) => (
             <a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer"
               title={link.title} aria-label={`${link.label} (opens in a new tab)`}
               className="section-tab external-link">
@@ -399,13 +415,13 @@ const App: React.FC = () => {
             </a>
           ))}
         </nav>
-        <div className="app-health" role="status" aria-live="polite" title={healthIssues.join(' · ') || undefined}>
+        <div className="app-health" role="status" aria-live="polite" title={issues.join(' · ') || undefined}>
           <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', backgroundColor: healthAccent }} />
           <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Backend {healthLabel}</strong>
           {health && <span className="app-health-summary">· {health.totalRuns ?? 0} runs · up {formatUptime(health.uptime)}</span>}
-          {healthIssues.length > 0 && <span className="app-health-issue">· {healthIssues[0]}</span>}
-          {(healthError || runsError) && (
-            <button type="button" className="app-health-retry" onClick={() => fetchInitialData()}>Retry</button>
+          {issues.length > 0 && <span className="app-health-issue">· {issues[0]}</span>}
+          {(healthError || runsError || officeFailed) && (
+            <button type="button" className="app-health-retry" onClick={() => { fetchInitialData(); reloadOffice(); }}>Retry</button>
           )}
         </div>
       </header>
@@ -558,7 +574,7 @@ const App: React.FC = () => {
                       </React.Suspense>
                     </OfficeChunkBoundary>
                   )
-                  : <ReviewView kind={attentionKind} onKindChange={setAttentionKind} />}
+                  : <ReviewView kind={attentionKind} onKindChange={setAttentionKind} menu={menu} />}
             </div>
           </div>
         )}
@@ -594,18 +610,15 @@ const App: React.FC = () => {
           <div className="insights-workspace">
             <WorkspaceTabs
               label="Insights views"
-              options={[
-                { id: null, label: 'Flow' },
-                { id: 'readiness', label: 'Readiness' },
-              ]}
+              options={insightsOptions(menu)}
               active={activePanel === 'readiness' ? 'readiness' : null}
               onSelect={setActivePanel}
             />
-            {activePanel === 'readiness' ? <ReleaseLadderView /> : <FlowView />}
+            {activePanel === 'readiness' ? (menu?.release ? <ReleaseLadderView /> : null) : <FlowView />}
           </div>
         )}
 
-        {activeSection === 'knowledge' && (
+        {activeSection === 'knowledge' && menu?.knowledge && (
           <KnowledgeReviewsView panel={activePanel} onPanelChange={setActivePanel} />
         )}
       </div>

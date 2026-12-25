@@ -1,11 +1,24 @@
-import { Router, type Response } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import path from 'node:path';
 import { config } from '../config';
+import { officeSettings } from '../office';
 import { KnowledgeReviewService, KNOWLEDGE_REVIEW_ID_PATTERN } from '../services/knowledgeReviews';
 import { vaultChanges } from '../services/vaultChanges';
 
 const router = Router();
-export const knowledgeReviewService = new KnowledgeReviewService(config.knowledgeReviewsDir, path.dirname(config.aiOfficeRoot));
+export const knowledgeReviewService = new KnowledgeReviewService(config.knowledgeReviewsDir, path.dirname(config.aiOfficeRoot), undefined, {
+  dir: officeSettings.menu.knowledgeDir,
+  scope: officeSettings.menu.knowledgeScope,
+});
+
+/** Knowledge is on only when the office settings name a knowledge folder. */
+export const knowledgeEnabled = officeSettings.menu.knowledgeDir !== null;
+export const knowledgeOff: RequestHandler = (_req, res, next) => {
+  if (knowledgeEnabled) return next();
+  res.status(404).json({ error: 'Knowledge is not set up for this office.' });
+};
+
+router.use(knowledgeOff);
 
 router.get('/', async (_req, res) => {
   try {
@@ -61,7 +74,7 @@ router.post('/findings/decisions', async (req, res) => {
 // Before '/:reviewId'. Uncommitted vault notes matched to the audits that applied them.
 router.get('/vault-changes', async (_req, res) => {
   try {
-    res.json(await vaultChanges(path.join(path.dirname(config.aiOfficeRoot), 'knowledge-base'), config.knowledgeReviewsDir));
+    res.json(await vaultChanges(officeSettings.menu.knowledgeDir!, config.knowledgeReviewsDir));
   } catch (error) {
     res.status(503).json({ error: `Could not read the vault: ${error instanceof Error ? error.message : String(error)}` });
   }

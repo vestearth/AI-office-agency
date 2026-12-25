@@ -89,14 +89,14 @@ test('open findings carry needsHumanDecision', () => {
 const PATTERNS = policyPathPatterns({ scopes: { games_labs: { write_targets: [
   { path_pattern: '\\AKnowledge Base/10 Projects/Games Labs [^/]+/.+\\.md\\z' },
   { path_pattern: '\\AKnowledge Base/Review Queue\\.md\\z' },
-] } } });
+] } } }, 'games_labs');
 
 test('policyPathPatterns converts Ruby anchors and matches the Games Labs scope only', () => {
   assert.equal(PATTERNS.length, 2);
   assert.ok(PATTERNS[0].test('Knowledge Base/10 Projects/Games Labs Order/Redemption.md'));
   assert.ok(!PATTERNS[0].test('Knowledge Base/10 Projects/VerifySlip/Admin.md'));
   assert.ok(PATTERNS[1].test('Knowledge Base/Review Queue.md'));
-  assert.deepEqual(policyPathPatterns({}), []);
+  assert.deepEqual(policyPathPatterns({}, 'games_labs'), []);
 });
 
 const NOW = new Date('2026-10-15T09:00:00Z');
@@ -176,4 +176,13 @@ test('task brief skips findings an audit looked at in the last 24 hours, and say
   // A human brief keeps them: the operator asked for this filter on purpose.
   const human = buildRecheckBrief([openItem('fresh-critical', 'Knowledge Base/10 Projects/Games Labs Order/A.md', { lastReportedAt: '2026-10-15T08:30:00Z' })], 1, { audience: 'human', now: NOW });
   assert.equal(human.notes.length, 1);
+});
+
+test('policyPathPatterns reads only the scope it is asked for', () => {
+  const policy = { scopes: { alpha: { write_targets: [{ path_pattern: '\\AAlpha/.+\\.md\\z' }] }, beta: { write_targets: [{ path_pattern: '\\ABeta/.+\\.md\\z' }] } } };
+  const alpha = policyPathPatterns(policy, 'alpha');
+  assert.equal(alpha.length, 1);
+  assert.ok(alpha[0].test('Alpha/x.md'));
+  assert.ok(!alpha[0].test('Beta/x.md'));
+  assert.deepEqual(policyPathPatterns(policy, 'gamma'), []);
 });

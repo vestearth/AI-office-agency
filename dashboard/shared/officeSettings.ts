@@ -1,0 +1,21 @@
+export interface RepoRule { match: string[]; startBranch: string; why: string }
+export interface ProjectSettings { name: string; prefixes: string[]; repos: RepoRule[]; readOnlyRepos: string[] }
+export interface OfficeLink { id: string; label: string; href: string; title?: string }
+export interface OfficeSettings {
+  /** Absolute path of the settings file that was found; null when there is none. */
+  source: string | null;
+  projects: ProjectSettings[];
+  menu: { release: boolean; knowledgeDir: string | null; knowledgeScope: string | null };
+  links: OfficeLink[];
+  prodSignalsFile: string | null;
+  agentRules: string[];
+  problems: string[];
+  /** The problems that may have dropped a rule this office declared; a subset of problems. */
+  ruleProblems: string[];
+}
+export interface OfficeSettingsView {
+  projects: { name: string; prefixes: string[] }[];
+  menu: { release: boolean; knowledge: boolean; signals: boolean };
+  links: OfficeLink[];
+  problems: string[];
+}
