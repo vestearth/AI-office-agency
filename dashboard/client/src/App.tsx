@@ -349,6 +349,7 @@ const App: React.FC = () => {
     healthError ? `Health: ${healthError}` : null,
     runsError ? `Runs: ${runsError}` : null,
     dependencyIssue,
+    health?.settingsProblems?.length ? `Settings: ${health.settingsProblems[0]}` : null,
   ].filter((issue): issue is string => Boolean(issue));
 
   const formatUptime = (seconds?: number) => {

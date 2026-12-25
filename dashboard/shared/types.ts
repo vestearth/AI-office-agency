@@ -741,6 +741,8 @@ export interface HealthStatus {
   runsDirExists: boolean;
   logsDirExists: boolean;
   watcherActive: boolean;
+  /** Why office.dashboard.yaml could not be used as written; empty when it is fine or absent. */
+  settingsProblems: string[];
   paths: {
     runsDir: string;
     logsDir: string;

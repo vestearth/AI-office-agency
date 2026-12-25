@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { config } from '../config';
 import { globalWatcher } from '../services/watcher';
 import { TASK_ID_PATTERN } from '../pathSecurity';
+import { officeSettings } from '../office';
 import { buildSocraticodeStatus } from '../services/socraticodeStatus';
 import type { HealthStatus, SocraticodeStatus } from '@shared/types';
 import fs from 'fs/promises';
@@ -22,6 +23,7 @@ export interface HealthStatusInput {
   watcherDebounceMs?: number;
   totalRuns?: number;
   socraticode?: SocraticodeStatus;
+  settingsProblems?: string[];
   error?: string;
 }
 
@@ -32,6 +34,9 @@ function resolveHealthSeverity(input: HealthStatusInput): HealthStatus['status']
   // A missing top-level logs/ dir is normal here — logs live per-task under
   // runs/<id>/*.log. Only the watcher being down is an actual warning.
   if (!input.watcherActive) {
+    return 'warning';
+  }
+  if (input.settingsProblems?.length) {
     return 'warning';
   }
   return 'ok';
@@ -49,6 +54,7 @@ export function buildHealthStatus(input: HealthStatusInput): HealthStatus {
     runsDirExists: input.runsDirExists,
     logsDirExists: input.logsDirExists,
     watcherActive: input.watcherActive,
+    settingsProblems: input.settingsProblems ?? [],
     paths: {
       runsDir: input.runsDir,
       logsDir: input.logsDir,
@@ -110,6 +116,7 @@ router.get('/', async (req, res) => {
     watcherDebounceMs: globalWatcher.getDebounceMs(),
     totalRuns,
     socraticode,
+    settingsProblems: officeSettings.problems,
   });
 
   res.json(status);

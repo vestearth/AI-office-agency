@@ -16,11 +16,16 @@ import knowledgeReviewRoutes from './routes/knowledgeReviews';
 import launchRoutes from './routes/launch';
 import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
+import officeRoutes from './routes/office';
+import { officeSettings } from './office';
 import { globalWatcher } from './services/watcher';
 import { globalScanner } from './services/runScanner';
 import { globalReviewModel } from './services/reviewModel';
 import { globalGateViews } from './services/gateView';
 import { createAuthMiddleware } from './middleware/auth';
+
+// Settings problems are reported once at start (and in /api/health), not on every import.
+officeSettings.problems.forEach((problem) => console.warn(`[office settings] ${problem}`));
 
 const app = express();
 
@@ -44,6 +49,7 @@ app.use('/api/knowledge-reviews', knowledgeReviewRoutes);
 app.use('/api/launch', launchRoutes);
 app.use('/api/signals', signalRoutes);
 app.use('/api/authorizations', authorizationRoutes);
+app.use('/api/office', officeRoutes);
 
 // Serve the built client same-origin when a build exists. Guarded on the dist
 // dir: in dev it hasn't been built, so this is a no-op and the Vite dev server
