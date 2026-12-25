@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix } from './officeSettings';
+import { loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, worktreePolicy } from './officeSettings';
 import { REAL_OFFICE } from '../testing/officeFixture';
 
 const OFFICE = '/office';
@@ -109,3 +109,13 @@ test("this office's own settings file, when it has one, reads without a problem"
     // CI and a git worktree hold the office alone: a sibling such as the knowledge folder is not there.
     assert.deepEqual(loadOfficeSettings(REAL_OFFICE).problems.filter((p) => !/does not exist/.test(p)), []);
   });
+
+test('worktreePolicy flattens the projects in file order', () => {
+  const policy = worktreePolicy(parse({ projects: [
+    { name: 'A', prefixes: ['AA'], read_only_repos: ['a-ref'], repos: [{ match: ['a-web'], start_branch: 'main', why: 'web' }, { match: ['a-*'], start_branch: 'staging', why: 'services' }] },
+    { name: 'B', prefixes: ['BB'], read_only_repos: ['b-ref'], repos: [{ match: ['b-*'], start_branch: 'main', why: 'b' }] },
+  ] }));
+  assert.deepEqual(policy, { readOnlyRepos: ['a-ref', 'b-ref'], baseRules: [
+    { match: ['a-web'], branch: 'main', rule: 'web' }, { match: ['a-*'], branch: 'staging', rule: 'services' }, { match: ['b-*'], branch: 'main', rule: 'b' },
+  ] });
+});

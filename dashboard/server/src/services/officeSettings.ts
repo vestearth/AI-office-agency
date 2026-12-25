@@ -3,6 +3,7 @@ import path from 'path';
 import yaml from 'js-yaml';
 import type { OfficeLink, OfficeSettings, OfficeSettingsView, ProjectSettings, RepoRule } from '@shared/officeSettings';
 import { safeRefName } from './worktrees';
+import type { WorktreePolicy } from './worktrees';
 
 export const SETTINGS_FILE_NAME = 'office.dashboard.yaml';
 
@@ -142,5 +143,13 @@ export function officeSettingsView(settings: OfficeSettings): OfficeSettingsView
     menu: { release: settings.menu.release, knowledge: settings.menu.knowledgeDir !== null, signals: settings.prodSignalsFile !== null },
     links: settings.links,
     problems: settings.problems,
+  };
+}
+
+/** The repository rules of every project, flattened in file order, for the worktree service. */
+export function worktreePolicy(settings: OfficeSettings): WorktreePolicy {
+  return {
+    readOnlyRepos: settings.projects.flatMap((p) => p.readOnlyRepos),
+    baseRules: settings.projects.flatMap((p) => p.repos.map((r) => ({ match: r.match, branch: r.startBranch, rule: r.why }))),
   };
 }

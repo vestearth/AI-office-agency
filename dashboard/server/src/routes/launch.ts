@@ -20,6 +20,8 @@ import {
 } from '../services/worktrees';
 import type { OfficeLaunch, OpenTarget, RunQueueItem, TaskLaunchResponse, TaskOpenResponse, TaskWorkspaceResponse } from '../../../shared/types';
 import { knowledgeReviewService } from './knowledgeReviews';
+import { officeSettings } from '../office';
+import { worktreePolicy } from '../services/officeSettings';
 import { KnowledgeChain } from '../services/knowledgeChain';
 import { HandoffStore, macOpener, OPEN_TARGETS, openAvailability, openRefusal, openStep } from '../services/openHandoff';
 import { OPEN_PROMPT_CAP } from '../../../shared/openHandoff';
@@ -174,13 +176,15 @@ async function taskFiles(taskId: string): Promise<TaskFiles | { status: number; 
   return { runDir: dir.runDir, title: detail.title, taskMarkdown: detail.taskMarkdown, nextAction: recordedNextAction(detail.statusRaw) };
 }
 
+const policy = worktreePolicy(officeSettings);
+
 const worktreeContext = (taskId: string, taskMarkdown: string): WorktreeContext => ({
-  workspaceRoot: workspaceRoot(), worktreesRoot: config.worktreesDir, task: taskId, registry, taskMarkdown,
+  workspaceRoot: workspaceRoot(), worktreesRoot: config.worktreesDir, task: taskId, registry, taskMarkdown, policy,
 });
 
 /** Repositories task.md names, matched against the real ones, and a plan per target (the preselected ones when none are given). */
 async function workspaceView(taskId: string, files: TaskFiles, targets?: WorktreeTarget[]): Promise<TaskWorkspaceResponse> {
-  const repos = listRepos(workspaceRoot());
+  const repos = listRepos(workspaceRoot(), policy.readOnlyRepos);
   const { proposed, referenceOnly } = proposeRepos(files.taskMarkdown, repos);
   const ctx = worktreeContext(taskId, files.taskMarkdown);
   const plans = await Promise.all((targets ?? defaultTargets(proposed)).map((t) => planWorktree(ctx, t)));
@@ -312,7 +316,7 @@ async function startQueuedStep(item: RunQueueItem): Promise<StartOutcome> {
     const ctx = worktreeContext(taskId, files.taskMarkdown);
     const ensured = await ensureWorktrees(ctx, step.repos);
     const records = ensured.map((e) => e.record);
-    const { referenceOnly } = proposeRepos(files.taskMarkdown, listRepos(workspaceRoot()));
+    const { referenceOnly } = proposeRepos(files.taskMarkdown, listRepos(workspaceRoot(), policy.readOnlyRepos));
     const prompt = buildPrompt(taskId, files, step.role, step.note, records, referenceOnly.map((r) => r.repo));
     await governance.attachWorktrees(record, records.map((r) => ({ repo: r.repo, path: r.path, branch: r.branch })), prompt);
     const launch = await startStep({
@@ -536,7 +540,7 @@ async function newTaskDetail(view: NewTaskView): Promise<NewTaskView> {
   if (!['review', 'confirmed'].includes(view.state)) return view;
   const files = await taskFiles(view.taskId);
   if ('error' in files) return view;
-  const { proposed, referenceOnly } = proposeRepos(files.taskMarkdown, listRepos(workspaceRoot()));
+  const { proposed, referenceOnly } = proposeRepos(files.taskMarkdown, listRepos(workspaceRoot(), policy.readOnlyRepos));
   // The sync moves current_agent, not next_action: the pm output's next_action says what comes next.
   let nextAction = files.nextAction;
   if (!nextAction) {
