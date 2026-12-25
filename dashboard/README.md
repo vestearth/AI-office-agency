@@ -94,6 +94,23 @@ Use `server/.env.example` as the starting point.
 `/api/*` endpoint except `/api/health` requires the shared bearer token. This is
 a deployment guardrail, not user-level authorization.
 
+`office.dashboard.yaml` is the one file that holds what differs between offices:
+the projects and their task prefixes, the repository rules (which repositories
+start from which branch, which are read-only), the knowledge folder, the
+production-signals config, external links, the optional Readiness menu, and the
+rules added to agent prompts. It lives at the office root, the folder that also
+holds `runs/`; `DASHBOARD_SETTINGS_FILE=/absolute/path/to/file.yaml` points the
+dashboard at another file. The file is read once when the server starts, so
+restart after editing it. Without the file the dashboard still opens, with no
+named projects, no Readiness or Knowledge view, no external links and no
+Production signals panel (a `DASHBOARD_SETTINGS_FILE` path that does not exist
+is reported as a problem). A file that cannot be parsed, or whose top level is
+not a mapping, is treated the same way and reported; an unknown key or a bad
+entry is ignored and reported. Problems are logged once at start as
+`[office settings] ...`, listed in `settingsProblems` of `/api/health` (which
+then reports `warning`), and the first one shows in the dashboard header as
+`Settings: ...`.
+
 ## Expected AI Dev Office Path
 
 `AI_OFFICE_ROOT` must point to the `ai-dev-office` repo root. The dashboard expects:
