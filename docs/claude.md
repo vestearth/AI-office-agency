@@ -70,7 +70,7 @@ says to close it. Run these from the ai-dev-office root.
    those gates, never `phase` itself.
 7. Other fields have their own writers, each printing usage when run with no
    arguments: `update-waits-on.rb`, `update-check-after.rb`,
-   `mark-evidence-stale.rb`, `update-task-branch.rb`, `revise-task-plan.rb`.
+   `update-hold.rb`, `mark-evidence-stale.rb`, `update-task-branch.rb`, `revise-task-plan.rb`.
    Edit by hand only a field no writer owns, such as `next_action` text; a
    hand-written `history` row carries a role enum and `operator: claude`.
 8. `ruby validate-yaml.rb <TASK>` passes. Commit only when the operator asks.

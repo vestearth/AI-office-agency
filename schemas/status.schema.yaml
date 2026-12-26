@@ -155,6 +155,24 @@ properties:
       what:
         type: string
         minLength: 1
+  hold:
+    type: object
+    description: >
+      The task is parked on purpose (waiting for a person or a decision). Written
+      only by scripts/update-hold.rb; it changes no phase and closes no gate.
+    additionalProperties: false
+    required: [reason, by, at]
+    properties:
+      reason:
+        type: string
+        minLength: 1
+      by:
+        type: string
+        minLength: 1
+      at:
+        type: string
+        description: UTC timestamp stamped by the script.
+        pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
   carries:
     type: array
     description: >

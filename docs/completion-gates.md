@@ -454,6 +454,24 @@ Once `at` has passed, the dashboard's Attention lists the open task under
 has stays, with the check added to its reason. A scheduled check authorizes
 nothing and resolves no gate.
 
+## Holds (`hold`)
+
+A task that is parked on purpose (waiting for a customer, a decision, a person)
+records it in `status.yaml` `hold` instead of leaving it in `next_action` prose:
+
+```
+ruby scripts/update-hold.rb TASK-VS-054 set --reason "waiting for the customer's answer" --actor pm [--by NAME]
+ruby scripts/update-hold.rb TASK-VS-054 clear --actor pm --reason "customer answered"
+```
+
+A hold is `{reason, by, at}`: `by` defaults to `--actor`, `at` is stamped by the
+script in UTC, `--reason` is one line of at most 500 characters. A task holds one
+hold: `set` replaces it. A hold changes no `phase` and closes no gate; to be
+reminded on a date use `update-check-after.rb`. The writer takes the task lock
+and ownership fence, works only on a non-terminal task, does not touch
+`updated_at`, and appends a history row (`hold: on` or `hold: off`, not a phase
+transition) and a `hold_updated` meta event. `validate-yaml.rb` checks the shape.
+
 ## Compatibility
 
 A task with no `completion_gates` key behaves exactly as before.
