@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UsageDaysResponse, UsageSummaryResponse } from '../../../shared/usage';
 import { apiFetch } from '../api';
 
 export type UsageStatus = 'loading' | 'ready' | 'hidden' | 'failed';
 export interface UsageState<T> { status: UsageStatus; data: T | null }
+/** What the hooks return: `reload` asks again now. */
+export type UsageLoad<T> = UsageState<T> & { reload: () => void };
 
 const SUMMARY_REFRESH_MS = 60_000;
 const HIDDEN: UsageState<never> = { status: 'hidden', data: null };
+const LOADING: UsageState<never> = { status: 'loading', data: null };
 
 /** Fetches JSON and throws an error carrying the HTTP `status` when the answer is not ok. */
 export async function fetchUsage<T>(path: string): Promise<T> {
@@ -46,35 +49,54 @@ export function usageLoader<T>(request: () => Promise<T>, publish: (state: Usage
   };
 }
 
-/** Loads on mount, every 60 seconds while the tab is visible, and once when it becomes visible again. Makes no request when not enabled. */
-export function useUsageSummary(enabled: boolean): UsageState<UsageSummaryResponse> {
-  const [state, setState] = useState<UsageState<UsageSummaryResponse>>({ status: 'loading', data: null });
+/**
+ * Loads on mount, every 60 seconds while the tab is visible, and once when it becomes visible again.
+ * A hidden answer ends the polling: it does not change until the page is loaded again. Makes no
+ * request when not enabled, and starts again from loading when it is enabled later.
+ */
+export function useUsageSummary(enabled: boolean): UsageLoad<UsageSummaryResponse> {
+  const [state, setState] = useState<UsageState<UsageSummaryResponse>>(LOADING);
+  const loaderRef = useRef<ReturnType<typeof usageLoader> | null>(null);
   useEffect(() => {
-    if (!enabled) return undefined;
-    const loader = usageLoader(() => fetchUsage<UsageSummaryResponse>('/api/usage/summary'), setState);
+    if (!enabled) {
+      setState(LOADING);
+      return undefined;
+    }
     const visible = () => document.visibilityState === 'visible';
     const onVisibility = () => { if (visible()) loader.load(); };
-    loader.load();
     const timer = setInterval(() => { if (visible()) loader.load(); }, SUMMARY_REFRESH_MS);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      loader.stop();
+    const stopPolling = () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
+    const loader = usageLoader(() => fetchUsage<UsageSummaryResponse>('/api/usage/summary'), (next) => {
+      setState(next);
+      if (next.status === 'hidden') stopPolling();
+    });
+    loaderRef.current = loader;
+    document.addEventListener('visibilitychange', onVisibility);
+    loader.load();
+    return () => {
+      loader.stop();
+      stopPolling();
+    };
   }, [enabled]);
-  return enabled ? state : HIDDEN;
+  const reload = useCallback(() => loaderRef.current?.load(), []);
+  return { ...(enabled ? state : HIDDEN), reload };
 }
 
 /** Loads when `days` changes; the previous data stays until the new answer arrives. Makes no request when not enabled. */
-export function useUsageDays(days: 7 | 30 | 90, enabled: boolean): UsageState<UsageDaysResponse> {
-  const [state, setState] = useState<UsageState<UsageDaysResponse>>({ status: 'loading', data: null });
+export function useUsageDays(days: 7 | 30 | 90, enabled: boolean): UsageLoad<UsageDaysResponse> {
+  const [state, setState] = useState<UsageState<UsageDaysResponse>>(LOADING);
+  const loaderRef = useRef<ReturnType<typeof usageLoader> | null>(null);
   useEffect(() => {
     if (!enabled) return undefined;
     setState((previous) => (previous.status === 'loading' ? previous : { status: 'loading', data: previous.data }));
     const loader = usageLoader(() => fetchUsage<UsageDaysResponse>(`/api/usage?days=${days}`), setState);
+    loaderRef.current = loader;
     loader.load();
     return () => loader.stop();
   }, [days, enabled]);
-  return enabled ? state : HIDDEN;
+  const reload = useCallback(() => loaderRef.current?.load(), []);
+  return { ...(enabled ? state : HIDDEN), reload };
 }

@@ -14,6 +14,10 @@ describe('office menu', () => {
     expect(visibleSections(null).map((s) => s.id)).toEqual(['command', 'monitor', 'analytics']);
   });
 
+  it('shows the usage section only when the office turned it on', () => {
+    expect(visibleSections({ ...off, usage: true }).map((s) => s.id)).toEqual(['command', 'monitor', 'analytics', 'usage']);
+  });
+
   it('offers Readiness under Insights only when the office has a release page', () => {
     expect(insightsOptions(on)).toEqual([{ id: null, label: 'Flow' }, { id: 'readiness', label: 'Readiness' }]);
     expect(insightsOptions(off)).toEqual([{ id: null, label: 'Flow' }]);
@@ -51,6 +55,13 @@ describe('frame menu', () => {
     expect(more(office({ knowledge: false }))).toEqual(['all-tasks', 'attention', 'operations', 'office3d']);
   });
 
+  it('more lists usage only when the office turned it on', () => {
+    const more = (v: OfficeSettingsView) => frameMenu(v).find((e) => e.id === 'more')!.children;
+    expect(more(office({ usage: true, knowledge: true })).map((e) => e.id)).toEqual(['all-tasks', 'attention', 'operations', 'usage', 'knowledge', 'office3d']);
+    expect(more(office({ usage: true })).find((e) => e.id === 'usage')!.target).toEqual({ tab: 'usage', run: null, panel: null });
+    expect(more(office({ usage: false })).map((e) => e.id)).not.toContain('usage');
+  });
+
   it('external links come last and open by href', () => {
     const links = [
       { id: 'a', label: 'A', href: 'https://example.test/a' },
@@ -77,7 +88,7 @@ describe('frame menu', () => {
   });
 
   it('every id the menu can return except links has a label', () => {
-    const ids = flat(frameMenu(office({ release: true, knowledge: true }, [{ id: 'a', label: 'A', href: 'https://example.test' }])))
+    const ids = flat(frameMenu(office({ release: true, knowledge: true, usage: true }, [{ id: 'a', label: 'A', href: 'https://example.test' }])))
       .map((e) => e.id).filter((id) => !id.startsWith('link:'));
     for (const id of ids) expect(Object.keys(MENU_LABEL)).toContain(id);
   });
@@ -91,6 +102,17 @@ describe('frame menu', () => {
     expect(activeMenuId(parseUrlState('?tab=command&view=operations'))).toEqual({ top: 'more', child: 'operations' });
     expect(activeMenuId(parseUrlState('?tab=command&view=office'))).toEqual({ top: 'more', child: 'office3d' });
     expect(activeMenuId(parseUrlState('?tab=knowledge'))).toEqual({ top: 'more', child: 'knowledge' });
+  });
+
+  it('the active entry for the usage page is more > usage', () => {
+    expect(activeMenuId(parseUrlState('?tab=usage'))).toEqual({ top: 'more', child: 'usage' });
+  });
+
+  it('the usage page falls back to home when it is off', () => {
+    const state = parseUrlState('?tab=usage');
+    expect(allowedState(state, off)).toEqual({ tab: 'home', run: null, panel: null });
+    expect(allowedState(state, { ...off, usage: true })).toEqual({ tab: 'usage', run: null, panel: null });
+    expect(allowedState(state, null)).toEqual({ tab: 'usage', run: null, panel: null });
   });
 
   it('a section the office turned off falls back to home', () => {

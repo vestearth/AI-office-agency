@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { ReactNode } from 'react'
 import './home.css'
 import type { HomeAgentMove, HomeResponse } from '../../../shared/home'
+import type { UsageSummaryResponse } from '../../../shared/usage'
 import { navigateTo } from '../navigation'
 import type { FrameCount, FrameHome } from './frameContract'
 import { useHome } from './useHome'
@@ -51,9 +52,9 @@ function Notice({ stale, reachProblem, attention, onRetry }: {
 /**
  * The home page's areas and notice, for the frame. The answer and hold buttons and their dialogs
  * write through the home routes; the screen changes only when the page reloads. Call it once, unconditionally; `active` is true while the home
- * section is open (the data loads only then).
+ * section is open (the data loads only then). `usage` is the AI usage summary for the strip, null when there is none to show.
  */
-export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNode } {
+export function useHomePage(active: boolean, usage: UsageSummaryResponse | null): { home: FrameHome; notice: ReactNode } {
   const { load, reload } = useHome(active)
   const ready = load.status === 'ready' ? load.home : null
   const stale = load.status === 'ready' && load.stale
@@ -150,7 +151,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
         </div>
       ),
       days: <DaysGrid days={home.days} today={todayIn(tz, new Date())} timeZone={tz} />,
-      agents: <AgentStrip agents={home.agents} timeZone={tz} onOpen={openMove} />,
+      agents: <AgentStrip agents={home.agents} tools={usage?.tools ?? null} timeZone={tz} usageTimeZone={usage?.timezone ?? tz} onOpen={openMove} />,
       foot: home.agents.length > 0 ? agentFoot(home.coverage.tasksWithOperator, home.coverage.tasksTotal) : null,
     },
   }

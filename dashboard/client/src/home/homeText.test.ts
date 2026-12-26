@@ -382,7 +382,7 @@ describe('copy pinned whole', () => {
     expect(FRAME_LABEL).toEqual({ menu: 'เมนูหลัก', counts: 'สรุปงานเปิด', newTab: 'เปิดในแท็บใหม่' })
     expect(MENU_LABEL).toEqual({
       home: 'หน้าแรก', overview: 'ภาพรวม', release: 'ขึ้น prod', more: 'เพิ่มเติม', 'all-tasks': 'งานทั้งหมด',
-      attention: 'เรื่องที่ต้องดู', operations: 'สั่งงาน', knowledge: 'ความรู้', office3d: '3D Office',
+      attention: 'เรื่องที่ต้องดู', operations: 'สั่งงาน', usage: 'การใช้ AI', knowledge: 'ความรู้', office3d: '3D Office',
     })
     expect(BUTTON).toEqual({
       grant: 'ให้สิทธิ์', review: 'ตัดสินผลรีวิว', yes: 'ใช่', notYet: 'ยังก่อน', continue: 'ทำต่อ', later: 'เลื่อน',

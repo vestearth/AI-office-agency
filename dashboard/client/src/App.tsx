@@ -33,6 +33,9 @@ import { agentGlyph } from './views/agentDisplay';
 import { Search, Clock, Loader2 } from 'lucide-react';
 import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
 import { useOfficeSettings } from './hooks/useOfficeSettings';
+import { useUsageSummary } from './usage/useUsage';
+import { withUsageMenu } from './usage/usageState';
+import UsagePage from './usage/UsagePage';
 import { activeMenuId, allowedState, frameMenu, insightsOptions, NO_OFFICE, type MenuEntry } from './officeMenu';
 import Frame from './frame/Frame';
 import type { FrameMenuItem } from './home/frameContract';
@@ -49,7 +52,11 @@ const App: React.FC = () => {
   const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(initialUrl.tab));
   // null until the office answers; the menu then shows only what this office has.
   const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
-  const menu = office?.menu ?? null;
+  // The one poll of the AI usage summary; the home strip and the usage page both draw from it.
+  const usage = useUsageSummary(office?.menu.usage === true);
+  // What the menu may offer: the office's settings, less usage when this machine is refused.
+  const officeView = withUsageMenu(office ?? NO_OFFICE, usage.status);
+  const menu = office ? officeView.menu : null;
   const menuRef = useRef(menu);
   menuRef.current = menu;
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -121,16 +128,17 @@ const App: React.FC = () => {
   }, []);
 
   // Once the office has answered, a link to a page it does not have opens the default page.
+  // The usage answer can take the usage page away later.
   useEffect(() => {
-    if (!office) return;
-    const allowed = allowedState({ tab: activeSection, run: selectedRunId, panel: activePanel }, office.menu);
+    if (!menu) return;
+    const allowed = allowedState({ tab: activeSection, run: selectedRunId, panel: activePanel }, menu);
     if (allowed.tab !== activeSection) {
       setActiveSection(allowed.tab);
       setActivePanel(allowed.panel);
     } else if (allowed.panel !== activePanel) {
       setActivePanel(allowed.panel);
     }
-  }, [office]);
+  }, [office, usage.status]);
 
   useEffect(() => {
     if (selectedRunId) {
@@ -343,7 +351,7 @@ const App: React.FC = () => {
   }, [office]);
 
   const frameMenuItems = toFrameMenu(
-    frameMenu(office ?? NO_OFFICE),
+    frameMenu(officeView),
     activeMenuId({ tab: activeSection, run: selectedRunId, panel: activePanel }),
     office,
     // Like the old section tabs: the open run stays selected.
@@ -393,7 +401,7 @@ const App: React.FC = () => {
     return `${s}s`;
   };
 
-  const { home, notice } = useHomePage(activeSection === 'home');
+  const { home, notice } = useHomePage(activeSection === 'home', usage.data);
 
   return (
     <ToastProvider>
@@ -414,7 +422,7 @@ const App: React.FC = () => {
         </div>
       }
       home={activeSection === 'home' ? home : null}
-      page={activeSection === 'home' ? null : (
+      page={activeSection === 'home' ? null : activeSection === 'usage' ? <UsagePage summary={usage} /> : (
       <div className="app-container" style={{ flex: 1, minHeight: 0, height: 'auto' }}>
         {activeSection === 'monitor' && (
         <div className="sidebar">

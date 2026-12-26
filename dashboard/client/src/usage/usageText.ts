@@ -27,12 +27,19 @@ function zoned(date: Date, timeZone: string) {
   return { year: part('year'), month: Number(part('month')), day: Number(part('day')), time: `${part('hour')}:${part('minute')}` };
 }
 
-/** The time only on the same calendar day (in the office zone) as now, otherwise the date and time. */
+/**
+ * The time only on the same calendar day (in the office zone) as now, otherwise the date and time.
+ * Empty when the time or the zone cannot be read: a throw while drawing would blank the card.
+ */
 export function resetText(iso: string, now: Date, timeZone: string): string {
-  const at = zoned(new Date(iso), timeZone);
-  const today = zoned(now, timeZone);
-  if (at.year === today.year && at.month === today.month && at.day === today.day) return `รีเซ็ต ${at.time}`;
-  return `รีเซ็ต ${at.day} ${MONTH[at.month - 1]} ${at.time}`;
+  try {
+    const at = zoned(new Date(iso), timeZone);
+    const today = zoned(now, timeZone);
+    if (at.year === today.year && at.month === today.month && at.day === today.day) return `รีเซ็ต ${at.time}`;
+    return `รีเซ็ต ${at.day} ${MONTH[at.month - 1]} ${at.time}`;
+  } catch {
+    return '';
+  }
 }
 
 export function readAgo(iso: string, now: Date): string {
@@ -54,4 +61,8 @@ export const RANGE_LABEL: Record<7 | 30 | 90, string> = { 7: '7 วัน', 30: 
 export const CACHE_TOGGLE = 'แสดงส่วนที่อ่านจาก cache';
 export const COLUMN = { model: 'รุ่น', input: 'input', cacheRead: 'อ่าน cache', cacheWrite: 'เขียน cache', output: 'output', cost: 'ค่าประมาณ' } as const;
 export const LOAD_FAILED = 'โหลดการใช้ AI ไม่ได้';
+export const RETRY = 'ลองใหม่';
+export const RANGE_GROUP = 'ช่วงเวลา';
 export const HOW_TO_ENABLE = 'วิธีเปิด';
+export const ENABLE_WHERE = 'dashboard/README.md หัวข้อ "Turn on Claude quota collection"';
+export const ENABLE_HINT = `${HOW_TO_ENABLE}: ${ENABLE_WHERE}`;

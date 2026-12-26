@@ -3,10 +3,11 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// The seam between the frame (src/frame/) and the base (src/home/ and the rest of src/).
+// The seam between the frame (src/frame/) and the base (src/home/, src/usage/ and the rest of src/).
 const SRC = fileURLToPath(new URL('..', import.meta.url))
 const FRAME = join(SRC, 'frame')
 const HOME = join(SRC, 'home')
+const USAGE = join(SRC, 'usage')
 const SELF = fileURLToPath(import.meta.url)
 
 const walk = (dir: string): string[] =>
@@ -87,8 +88,15 @@ describe('seam between the frame and the base', () => {
     expect(bad).toEqual([])
   })
 
+  it('the frame imports nothing from the usage folder', () => {
+    const bad = all.filter((p) => isSource(p) && inside(p, FRAME))
+      .flatMap((f) => importsOf(f).filter((t) => inside(t, USAGE)).map((t) => `${rel(f)} -> ${rel(t)}`))
+    expect(bad).toEqual([])
+  })
+
   it('base styles carry no colour of their own', () => {
-    const sheets = all.filter((p) => inside(p, HOME) && (p.endsWith('.css') || (p.endsWith('.tsx') && !p.endsWith('.test.tsx'))))
+    const sheets = all.filter((p) => (inside(p, HOME) || inside(p, USAGE)) && (p.endsWith('.css') || (p.endsWith('.tsx') && !p.endsWith('.test.tsx'))))
+    expect(sheets.map(rel)).toEqual(expect.arrayContaining(['home/home.css', 'usage/usage.css', 'usage/UsageCard.tsx', 'usage/UsagePage.tsx']))
     const bad = sheets.flatMap((f) => colourLiterals(readFileSync(f, 'utf8')).map((c) => `${rel(f)}: ${c}`))
     expect(bad).toEqual([])
   })
@@ -103,8 +111,9 @@ describe('seam between the frame and the base', () => {
     expect(colourLiterals('/* #fff */ a{color:var(--text-1);margin:#x}')).toEqual([])
   })
 
-  it('no Thai text is written inside a home component', () => {
-    const files = all.filter((p) => (inside(p, HOME) || inside(p, FRAME)) && p.endsWith('.tsx') && !p.endsWith('.test.tsx'))
+  it('no Thai text is written inside a home or usage component', () => {
+    const files = all.filter((p) => (inside(p, HOME) || inside(p, USAGE) || inside(p, FRAME)) && p.endsWith('.tsx') && !p.endsWith('.test.tsx'))
+    expect(files.map(rel)).toEqual(expect.arrayContaining(['usage/UsageCard.tsx', 'usage/UsagePage.tsx']))
     const bad = files.filter((f) => THAI.test(readFileSync(f, 'utf8'))).map(rel)
     expect(bad).toEqual([])
     expect(THAI.test('ก')).toBe(true)

@@ -20,6 +20,12 @@ describe('usage text', () => {
     expect(resetText('2026-12-26T18:30:00Z', new Date('2026-12-26T20:00:00Z'), TZ)).toBe('รีเซ็ต 01:30');
   });
 
+  it('a time or a zone that cannot be read gives an empty text instead of throwing', () => {
+    const now = new Date('2026-12-26T01:00:00Z');
+    expect(resetText('not a time', now, TZ)).toBe('');
+    expect(resetText('2026-12-26T18:30:00Z', now, 'No/Such_Zone')).toBe('');
+  });
+
   it('read-ago switches to hours after 59 minutes', () => {
     const now = new Date('2026-12-26T12:00:00Z');
     expect(readAgo('2026-12-26T11:59:30Z', now)).toBe('อ่านเมื่อครู่');

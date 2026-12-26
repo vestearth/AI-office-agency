@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { usageLoader, type UsageState } from './useUsage';
+// @vitest-environment happy-dom
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { usageLoader, useUsageDays, useUsageSummary, type UsageState } from './useUsage';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Req = { resolve(v: string): void; reject(e: Error): void };
 function setup() {
@@ -67,5 +72,80 @@ describe('usage loader', () => {
     requests[2].resolve('after stop');
     await settle();
     expect(published).toHaveLength(1);
+  });
+});
+
+describe('usage hooks', () => {
+  let root: Root;
+  let urls: string[];
+  let status: number;
+  let seen: (UsageState<unknown> & { reload: () => void })[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    urls = [];
+    status = 200;
+    seen = [];
+    localStorage.setItem('dashboard_token', '');
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return Promise.resolve(new Response(JSON.stringify({ n: urls.length }), { status }));
+    });
+    root = createRoot(document.createElement('div'));
+  });
+  afterEach(() => {
+    act(() => { root.unmount(); });
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const Summary = ({ enabled }: { enabled: boolean }) => { seen.push(useUsageSummary(enabled)); return null; };
+  const Days = ({ days }: { days: 7 | 30 | 90 }) => { seen.push(useUsageDays(days, true)); return null; };
+  const show = (enabled: boolean) => act(async () => { root.render(createElement(Summary, { enabled })); });
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const last = () => seen[seen.length - 1];
+
+  it('the summary is asked for again every minute, until the answer is hidden', async () => {
+    await show(true);
+    expect(last()).toMatchObject({ status: 'ready', data: { n: 1 } });
+    status = 403;
+    await pass(60_000);
+    expect(urls).toHaveLength(2);
+    expect(last()).toMatchObject({ status: 'hidden', data: null });
+    await pass(600_000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(urls).toHaveLength(2);
+  });
+
+  it('turning the summary on again starts from loading, not from the old state', async () => {
+    status = 403;
+    await show(true);
+    expect(last().status).toBe('hidden');
+    await show(false);
+    status = 200;
+    seen = [];
+    await show(true);
+    expect(seen[0]).toMatchObject({ status: 'loading', data: null });
+    expect(last().status).toBe('ready');
+  });
+
+  it('reload asks again after a failure', async () => {
+    status = 500;
+    await show(true);
+    expect(last().status).toBe('failed');
+    status = 200;
+    await act(async () => { last().reload(); });
+    expect(last()).toMatchObject({ status: 'ready', data: { n: 2 } });
+  });
+
+  it('reload of the days asks for the range on screen', async () => {
+    status = 500;
+    await act(async () => { root.render(createElement(Days, { days: 7 })); });
+    expect(last().status).toBe('failed');
+    status = 200;
+    await act(async () => { last().reload(); });
+    expect(last().status).toBe('ready');
+    expect(urls.every((u) => u.endsWith('/api/usage?days=7'))).toBe(true);
+    expect(urls).toHaveLength(2);
   });
 });

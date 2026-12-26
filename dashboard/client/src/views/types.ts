@@ -4,6 +4,7 @@ export const DASHBOARD_SECTIONS = [
   { id: 'monitor', label: 'Monitor', placement: 'primary' },
   { id: 'analytics', label: 'Insights', placement: 'primary' },
   { id: 'knowledge', label: 'Knowledge', placement: 'secondary' },
+  { id: 'usage', label: 'AI usage', placement: 'secondary' },
 ] as const;
 
 export type DashboardSection = typeof DASHBOARD_SECTIONS[number]['id'];
