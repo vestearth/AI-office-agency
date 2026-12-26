@@ -4,9 +4,8 @@ import type { ProjectSettings } from '@shared/officeSettings';
 import { HOME_GROUPS } from '../../../shared/home';
 import type { ReadGateView } from './gateView';
 import { buildAgents, buildDays } from './homeActivity';
-import { classifyOpenTasks, factsFromScan, isOpen } from './homeGroups';
+import { classifyOpenTasks, factsFromScan, isOpen, projectOwning } from './homeGroups';
 import { buildQuestions } from './homeQuestions';
-import { projectForPrefix } from './officeSettings';
 import { officeTimeZone } from './officeTime';
 import { taskPrefix } from './releaseLadder';
 import type { ReviewModelService, ReviewScanRow } from './reviewModel';
@@ -28,7 +27,7 @@ function countGroups(tasks: HomeTask[]): HomeResponse['counts'] {
 function listProjects(rows: ReviewScanRow[], tasks: HomeTask[], projects: ProjectSettings[]): HomeResponse['projects'] {
   const open = (name: string) => tasks.filter((task) => task.project === name).length;
   const unowned = [...new Set(rows.map((row) => taskPrefix(row.summary.taskId)))]
-    .filter((prefix) => prefix === 'TASK' || !projectForPrefix(projects, prefix))
+    .filter((prefix) => !projectOwning(projects, prefix))
     .sort(byId.compare);
   return [
     ...projects.map(({ name, prefixes }) => ({ name, prefixes, open: open(name) })),
@@ -76,7 +75,7 @@ export class HomeService {
   private async lookUpReach(open: ReviewScanRow[]): Promise<Map<string, TaskReach>> {
     try {
       return await this.reach(open.map(({ summary: { taskId }, status }) => ({
-        taskId, status, project: projectForPrefix(this.projects, taskPrefix(taskId)),
+        taskId, status, project: projectOwning(this.projects, taskPrefix(taskId)),
       })));
     } catch (error) {
       console.error('Failed to look up which tasks reached their destination:', error);

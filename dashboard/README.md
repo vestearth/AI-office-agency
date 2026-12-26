@@ -788,14 +788,14 @@ answers "what is failing in a running service that no run owns yet?".
 - Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
   1. `hold`: the task is set aside (`hold`) and its `check_after` has not come due
   2. `you`: it waits on a production run that is not granted yet, or on the operator's decision or approval, or its `check_after` is due
-  3. `close`: its code is on the project's destination branch, so it can be closed
+  3. `close`: everything the destination-branch check found for the task is on the project's destination branch
   4. `other`: it waits on someone or something else: `waits_on` of another kind, an open task in `blocked_on`, a review with no reviewer output, a production run that is already granted, or a recorded answer that is not applied yet
   5. `you`: the review has a reviewer output to read, or a gate waits for a grant
-  6. `work`: `history` has a row from the last three office days
+  6. `work`: its `idleDays` (below) is three or less
   7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
 - Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
 - Where each part comes from:
-  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row, and `oldestDays` is the longest of its group
+  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:` or `waits_on:`), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
   - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
   - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
   - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
@@ -818,8 +818,14 @@ For each open task of a project that sets `release_branches`, `server/src/servic
 
 What the check does not know:
 
+- `reached` covers only what the check found, so `close` is a list to check before closing, not proof. A task that is not finished is still `reached` when:
+  - its `status.yaml` only mentions another task's merged pull request
+  - a later part of its work is committed on a local branch that is not pushed
+  - another task's released commit message names this task
 - A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
 - A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
 - Commits in a repository that no `match` of the project covers are not looked at
 - A shorter id in `ran.ref` that no clone has is skipped, because it may be a request id, a date or an image tag; `detail` counts these
 - Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
+- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in `status.yaml`)
+- The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1

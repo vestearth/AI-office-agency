@@ -135,6 +135,37 @@ test('idle days use the latest history row by time and never throw on a missing 
   assert.deepEqual(idle({ history: 'none', updated_at: 'soon', created_at: '2026-12-16' }), ['2026-12-15T17:00:00.000Z', 10]);
   assert.deepEqual(idle({}), [null, null]);
 });
+const REAL_ROW = { phase: 'pending -> assigned', agent: 'dev', at: daysAgo(86) };
+/** The task as the rules place it when its status.yaml says this. */
+const placed = (status: Record<string, any>): HomeTask =>
+  classifyOpenTasks([factsFromScan(scanRow({ phase: 'assigned', ...status }), APPENDIX_PROJECTS)], new Map(), APPENDIX_NOW)[0];
+test('setting a task aside and taking it back leaves its idle days as they were', () => {
+  const on = { phase: 'hold: on', agent: 'pm', at: daysAgo(0) };
+  const back = placed({ history: [REAL_ROW, on, { ...on, phase: 'hold: off' }] });
+  assert.deepEqual([back.group, back.rule, back.idleDays], ['quiet', 7, 86]);
+  const held = placed({ history: [REAL_ROW, on], hold: { reason: 'set aside', by: 'operator', at: on.at } });
+  assert.deepEqual([held.group, held.rule], ['hold', 1]);
+});
+test('a history row that only records a hold, a question, a check or a wait is not activity', () => {
+  const idle = (phase: unknown) => placed({ history: [REAL_ROW, { phase, agent: 'pm', at: daysAgo(0) }] }).idleDays;
+  for (const phase of [
+    'hold: on', 'hold: off', 'question: set', 'question: cleared', 'check_after: 2099-01-01', 'check_after: cleared',
+    'waits_on: +external', 'waits_on: -external', 'waits_on: +prod_run (TASK-AL-2)',
+  ]) assert.equal(idle(phase), 86, phase);
+  // Anything else counts, one of the words further in included.
+  for (const phase of [
+    'pending -> hold: review', 'gate independent_review: pending -> pass', 'gate question: pending -> pass', 'on hold', 'holding: on', undefined, 7,
+  ]) assert.equal(idle(phase), 0, String(phase));
+});
+test('a task with bookkeeping rows only falls back to updated_at, then created_at', () => {
+  const history = [{ phase: 'question: set', at: daysAgo(0) }, { phase: 'waits_on: +qa', at: daysAgo(1) }];
+  assert.equal(placed({ history, updated_at: '2026-12-16', created_at: '2026-12-01' }).idleDays, 10);
+  assert.equal(placed({ history, created_at: '2026-12-01' }).idleDays, 25);
+  assert.equal(placed({ history }).idleDays, null);
+});
+test('a history row stamped on a later office day counts as today', () => {
+  assert.deepEqual([one({ lastHistoryAt: daysAgo(-1) }).idleDays, one({ lastHistoryAt: daysAgo(-1) }).group], [0, 'work']);
+});
 test('an unreadable status.yaml is an open, quiet task', () => {
   const problem = 'status.yaml cannot be parsed: duplicated mapping key';
   const base = scanRow({}, { statusProblem: problem, hasReviewerOutput: true });

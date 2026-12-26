@@ -34,10 +34,15 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+/** The project that owns a prefix; none for 'TASK', which stands for the ids without one, even when a project declares it. */
+export function projectOwning(projects: ProjectSettings[], prefix: string): ProjectSettings | undefined {
+  return prefix === 'TASK' ? undefined : projectForPrefix(projects, prefix);
+}
+
 /** The project that owns the task's prefix, else the prefix itself; 'TASK' for an id without one. */
 export function projectNameFor(taskId: string, projects: ProjectSettings[]): string {
   const prefix = taskPrefix(taskId);
-  return (prefix === 'TASK' ? undefined : projectForPrefix(projects, prefix))?.name ?? prefix;
+  return projectOwning(projects, prefix)?.name ?? prefix;
 }
 
 export function isOpen(row: ReviewScanRow): boolean {
@@ -69,10 +74,14 @@ function prodGrantOf(gateView: GateView | null): HomeFacts['prodGrant'] {
   return gates.every((gate) => gate.resolved || gate.grant === 'available') ? 'granted' : 'missing';
 }
 
-/** The latest history time wherever its row sits in the file, else updated_at, else created_at. */
+/** Rows the office's scripts (update-hold, update-question, update-check-after, update-waits-on) add when a field is set or cleared. */
+const BOOKKEEPING = /^(hold|question|check_after|waits_on):/;
+const isActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && BOOKKEEPING.test(row.phase));
+
+/** The latest time of a history row that is not bookkeeping, wherever it sits in the file, else updated_at, else created_at. */
 function lastHistoryAt(status: Record<string, any>): string | null {
   const rows: unknown[] = Array.isArray(status.history) ? status.history : [];
-  const times = rows.map((row) => timestamp(asObject(row).at)).filter(Number.isFinite);
+  const times = rows.map(asObject).filter(isActivity).map((row) => timestamp(row.at)).filter(Number.isFinite);
   const latest = times.length > 0
     ? times.reduce((a, b) => Math.max(a, b))
     : [status.updated_at, status.created_at]
@@ -174,7 +183,8 @@ export function classifyOpenTasks(facts: HomeFacts[], reach: ReadonlyMap<string,
   const openIds = new Set(facts.map((f) => f.taskId));
   const granted = grantedRounds(facts, now);
   return facts.map((f): HomeTask => {
-    const idleDays = f.lastHistoryAt === null ? null : daysBetween(Date.parse(f.lastHistoryAt), now.getTime());
+    // A row can be stamped ahead of `now`: that is no idle day, not minus one.
+    const idleDays = f.lastHistoryAt === null ? null : Math.max(0, daysBetween(Date.parse(f.lastHistoryAt), now.getTime()));
     const taskReach = reach.get(f.taskId);
     return {
       taskId: f.taskId,

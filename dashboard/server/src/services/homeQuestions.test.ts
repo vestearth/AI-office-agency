@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APPENDIX_NOW, appendixFacts, appendixReach } from '../testing/homeAppendix';
-import { classifyOpenTasks, type HomeFacts } from './homeGroups';
+import { APPENDIX_NOW, APPENDIX_PROJECTS, appendixFacts, appendixReach, appendixScanRows } from '../testing/homeAppendix';
+import { classifyOpenTasks, factsFromScan, type HomeFacts } from './homeGroups';
 import { buildQuestions } from './homeQuestions';
 
 const NOW_ISO = APPENDIX_NOW.toISOString();
@@ -148,4 +148,17 @@ test('waitingDays is null when no member records a time, and such questions come
     alpha(2, { waits: [{ kind: 'operator_decision' }], lastHistoryAt: '2026-12-20T00:00:00Z' }),
   ]);
   assert.deepEqual(questions.map((q) => [q.id, q.waitingDays]), [['TASK-AL-2', 6], ['TASK-AL-1', null]]);
+});
+
+test('writing the question down does not restart the days it has waited', () => {
+  const row = appendixScanRows().find((r) => r.summary.taskId === 'TASK-AL-111')!;
+  const [question] = questionsFor([factsFromScan({ ...row, status: {
+    ...row.status,
+    question: { text: 'Ship it?', at: NOW_ISO },
+    history: [
+      { agent: 'dev', phase: 'created -> pending', at: '2026-10-01T05:00:00Z' },
+      { agent: 'pm', phase: 'question: set', at: NOW_ISO },
+    ],
+  } }, APPENDIX_PROJECTS)]);
+  assert.deepEqual([question.id, question.text, question.waitingDays], ['TASK-AL-111', 'Ship it?', 86]);
 });

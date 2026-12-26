@@ -45,6 +45,13 @@ test('a group whose tasks record no time has no oldest day', () => {
   assert.deepEqual(home.counts.quiet, { tasks: 1, oldestDays: null });
 });
 
+test('a history row stamped on a later office day gives zero days, never a negative number', () => {
+  const row = rowLike('TASK-AL-1');
+  const home = build([{ ...row, status: { phase: 'assigned', history: [{ phase: 'pending -> assigned', at: '2026-12-27T05:00:00Z' }] } }]);
+  assert.equal(home.tasks[0].idleDays, 0);
+  assert.deepEqual(home.counts.work, { tasks: 1, oldestDays: 0 });
+});
+
 test('a prefix no project owns is listed under its own name, after the settings projects', () => {
   const home = build([rowLike('TASK-ZZ-1'), rowLike('TASK-MM-1', 'done'), rowLike('TASK-7'), rowLike('TASK-AL-1')]);
   assert.deepEqual(home.projects, [
@@ -132,6 +139,21 @@ test('HomeService reads the runs once for everything it returns', async (t) => {
   assert.deepEqual(home.closedIds, ['TASK-BE-2']);
   assert.equal(home.generatedAt, APPENDIX_NOW.toISOString());
   assert.equal(home.timezone, officeTimeZone());
+});
+
+test('an id without a prefix has no project for the reach lookup either, even when a project declares TASK', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  office.task('TASK-123');
+  office.task('TASK-AL-1');
+  const projects: ProjectSettings[] = [{ ...APPENDIX_PROJECTS[0], prefixes: ['AL', 'TASK'] }];
+  const asked = new Map<string, string | undefined>();
+  const home = await new HomeService(new ReviewModelService(office.runs, undefined, clock), projects, async (open) => {
+    for (const task of open) asked.set(task.taskId, task.project?.name);
+    return new Map();
+  }, clock).get();
+  assert.deepEqual(home.tasks.map((task) => [task.taskId, task.project]).sort(), [['TASK-123', 'TASK'], ['TASK-AL-1', 'Alpha']]);
+  assert.deepEqual([...asked].sort(), [['TASK-123', undefined], ['TASK-AL-1', 'Alpha']]);
 });
 
 test('a failing reach lookup is logged and the view is built without it', async (t) => {
