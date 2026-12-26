@@ -25,7 +25,6 @@ const MAX_LISTED = 5;
 /** An id of this length in ran.ref is taken for a commit; a shorter one may be a request id, a date or an image tag. */
 const FULL_ID = 40;
 const CHECKS_AT_ONCE = 4;
-const SOURCE_ORDER: (keyof ReachSources)[] = ['recorded', 'pulls', 'named'];
 
 /** Commit ids in completion_gates.*.ran.ref and pull-request URLs in any text under completion_gates.<gate>. Pure. */
 export function reachEvidence(status: Record<string, any>): ReachEvidence {
@@ -90,7 +89,8 @@ export class ReachService {
   }
 
   lookup: ReachLookup = (open) => {
-    const key = JSON.stringify(open.map(({ taskId, status, project }) => [taskId, status, project]));
+    // Only what the check reads: a whole status.yaml can contain a cycle, which JSON cannot write.
+    const key = JSON.stringify(open.map(({ taskId, status, project }) => [taskId, reachEvidence(status), project]));
     const known = this.running.get(key);
     if (known) return known;
     const started = this.lookupAll(open).finally(() => this.running.delete(key));
@@ -162,16 +162,23 @@ export class ReachService {
   }
 
   private async examine(taskId: string, { shas, prs }: ReachEvidence, watched: RepoInfo[], project: ProjectSettings, seen: Seen): Promise<[ReachState, string]> {
-    const commits = new Map<string, { repo: RepoInfo; sha: string; source: keyof ReachSources }>();
-    const add = (repo: RepoInfo, sha: string, source: keyof ReachSources) => {
+    const commits = new Map<string, { repo: RepoInfo; sha: string }>();
+    const recorded = new Set<string>();
+    const named = new Set<string>();
+    /** The commits each pull request brought, by repository and number. */
+    const pulled = new Map<string, Set<string>>();
+    // recorded: found from ran.ref. pulls: pull requests with a commit not recorded. named: not recorded and not from a pull request.
+    const recount = () => {
+      const fromPulls = new Set([...pulled.values()].flatMap((keys) => [...keys]));
+      seen.sources.recorded = recorded.size;
+      seen.sources.pulls = [...pulled.values()].filter((keys) => [...keys].some((key) => !recorded.has(key))).length;
+      seen.sources.named = [...named].filter((key) => !recorded.has(key) && !fromPulls.has(key)).length;
+    };
+    const add = (repo: RepoInfo, sha: string) => {
       seen.repos.add(repo.name);
       const key = `${repo.name} ${sha}`;
-      const known = commits.get(key);
-      // A commit found from several places counts once, at the first of SOURCE_ORDER.
-      if (known && SOURCE_ORDER.indexOf(known.source) <= SOURCE_ORDER.indexOf(source)) return;
-      if (known) seen.sources[known.source]--;
-      commits.set(key, { repo, sha, source });
-      seen.sources[source]++;
+      commits.set(key, { repo, sha });
+      return key;
     };
 
     const notFound = new Set(shas);
@@ -180,10 +187,12 @@ export class ReachService {
         const sha = await this.ask(repo, ['rev-parse', '--verify', '--quiet', `${id}^{commit}`]);
         if (sha === null) continue;
         notFound.delete(id);
-        add(repo, sha.trim(), 'recorded');
+        recorded.add(add(repo, sha.trim()));
+        recount();
       }
-      const named = await this.read(repo, ['log', '--remotes', '--no-merges', '--format=%H', '-E', `--grep=${escapeRe(taskId)}([^0-9]|$)`]);
-      for (const sha of commitIds(named)) add(repo, sha, 'named');
+      const found = await this.read(repo, ['log', '--remotes', '--no-merges', '--format=%H', '-E', `--grep=${escapeRe(taskId)}([^0-9]|$)`]);
+      for (const sha of commitIds(found)) named.add(add(repo, sha));
+      recount();
     }
 
     const absent = [...notFound].filter((id) => id.length === FULL_ID);
@@ -197,7 +206,8 @@ export class ReachService {
       if (!repo) { uncloned.add(name); continue; }
       const merged = await this.pullCommits(repo, number);
       if (merged.length === 0) missing.push({ label: `${name} PR #${number}`, repo: name });
-      for (const sha of merged) add(repo, sha, 'pulls');
+      if (merged.length > 0) pulled.set(`${name}#${number}`, new Set(merged.map((sha) => add(repo, sha))));
+      recount();
     }
 
     if (uncloned.size > 0) return ['unknown', `not cloned here: ${[...uncloned].sort().join(', ')}`];

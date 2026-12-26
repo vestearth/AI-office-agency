@@ -4,6 +4,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import type { TaskReach } from '@shared/home';
 import type { ProjectSettings } from '@shared/officeSettings';
 import { reachEvidence, ReachService } from './reach';
 import { git, GitError } from './worktrees';
@@ -714,4 +715,37 @@ test('two lookups for the same tasks at the same time run git once', async (t) =
   assert.equal((await service.lookup(open)).get(TASK)?.state, 'reached');
   assert.deepEqual(commands(), ['for-each-ref']);
   assert.ok(once > 1);
+});
+
+test('lookup answers a normal task next to one whose status refers to itself, and does not throw', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const sha = repo('svc-api').git('rev-parse', 'origin/prod');
+  const circular: Record<string, any> = { ...ranRef(sha) };
+  circular.loop = circular;
+  const open = [
+    { taskId: 'TASK-BE-1', status: circular, project: BETA },
+    { taskId: 'TASK-BE-2', status: ranRef(sha), project: BETA },
+  ];
+  const service = new ReachService(reposDir);
+
+  let promise!: Promise<Map<string, TaskReach>>;
+  assert.doesNotThrow(() => { promise = service.lookup(open); });
+  const found = await promise;
+  assert.deepEqual([...found].map(([id, reach]) => [id, reach.state]).sort(), [['TASK-BE-1', 'reached'], ['TASK-BE-2', 'reached']]);
+});
+
+test('sources counts a pull request once however many commits it brought', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const squash = api.commit('feat: change (#12)');
+  api.push('main');
+  const copy = api.onProd(() => { api.git('cherry-pick', squash); api.git('commit', '-q', '--amend', '-m', 'feat: change (#12)'); return api.git('rev-parse', 'HEAD'); });
+  assert.notEqual(copy, squash);
+
+  const reach = await new ReachService(reposDir).check(TASK, gatePulls(pull('svc-api', 12)), BETA);
+  assert.equal(reach?.detail, '2 of 2 commits on origin/prod');
+  assert.deepEqual(reach?.sources, { recorded: 0, pulls: 1, named: 0 });
+  // The same pull request with its commit already recorded adds nothing under pulls.
+  const both = await new ReachService(reposDir).check(TASK, together(ranRef(`${squash} ${copy}`), gatePulls(pull('svc-api', 12))), BETA);
+  assert.deepEqual(both?.sources, { recorded: 2, pulls: 0, named: 0 });
 });

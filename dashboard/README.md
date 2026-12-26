@@ -818,7 +818,7 @@ For each open task of a project that sets `release_branches` (on the project, or
 - A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
 - `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence that has no destination (`destinationFor` gives none) or whose clone lacks that branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
 - When everything is on the destination, its history is searched for `This reverts commit <id>`. An evidence commit named there gives `unknown`, to be checked by hand
-- `sources` counts the commits found in the clones by where the evidence came from: `recorded` (ids in `ran.ref`), `pulls` (pull requests in gates), `named` (commits whose message names the task id). A commit found in several ways counts once, at the first of these
+- `sources` counts the commits found in the clones by where the evidence came from: `recorded` (ids in `ran.ref`), `pulls` (pull requests in gates that brought at least one commit not already in `recorded`; counted as pull requests, not commits), `named` (commits whose message names the task id and are not already in `recorded` or brought by a counted pull request). A commit counts once
 - When more than one destination is involved, a missing item in `detail` ends with its branch, for example `svc-api 1a2b3c4 (origin/prod)`
 - Two lookups for the same tasks that overlap share one run of git. The home view waits at most `REACH_TIME_LIMIT_MS` (8 s) for the check: past that it answers without `reach` on any task and sets `reachProblem: 'timeout'` (`'failed'` when the check threw); the check is not cancelled and its result is cached for the next request
 - A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
@@ -831,6 +831,7 @@ What the check does not know:
   - a gate field only mentions another task's merged pull request
   - a later part of its work is committed on a local branch that is not pushed
   - another task's released commit message names this task
+  - an unmerged pull request is recorded only in `history` or `notes`, because pull-request links are read from gate fields only
 - A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
 - A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
 - Commits in a repository that no `match` of the project covers are not looked at

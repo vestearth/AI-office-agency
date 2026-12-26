@@ -11,7 +11,7 @@ export type HomeReasonCode =
 /** waitKind with operator and wait; ref with blocked_on (the open task) and operator (the task the wait names); gate with grant. */
 export interface HomeReason { code: HomeReasonCode; waitKind?: WaitKind; ref?: string; gate?: string }
 export type ReachState = 'reached' | 'not_reached' | 'unknown';
-/** How many commits were found in the clones, by where the evidence came from; one commit counts once, at the first of these. */
+/** What was found in the clones, by where it came from: recorded = commits from gates; pulls = gate pull requests that brought a commit not already recorded (pull requests, not commits); named = commits naming the task not already counted above. */
 export interface ReachSources { recorded: number; pulls: number; named: number }
 /** `destination` lists the distinct destination branches of the repositories with evidence, sorted and joined with ", ". */
 export interface TaskReach { state: ReachState; destination: string; repos: string[]; detail: string; fetchedAt: string | null; sources: ReachSources }
