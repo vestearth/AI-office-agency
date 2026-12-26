@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { TOKEN_NAMES, contrastRatio, over, parseColor } from './tokens'
@@ -128,3 +129,91 @@ describe('frame tokens', () => {
     for (const [name, value] of legacy) expect(value, name).toMatch(/^var\(--[a-z0-9-]+\)$/)
   })
 })
+
+const FILL_VARS = [
+  '--status-success',
+  '--status-error',
+  '--status-warning',
+  '--status-running',
+  '--status-queued',
+  '--accent-color',
+  '--accent-cyan',
+]
+const FILL_RE = new RegExp(`^var\\((${FILL_VARS.join('|')}|--tone-[a-z]+|--g-[a-z]+)\\)$`)
+
+// Resolve a legacy variable (globals.css :root) through the token chain to a colour.
+const resolveLegacy = (name: string): string => {
+  const ref = legacy.get(name)?.match(/^var\((--[a-z0-9-]+)\)$/)
+  if (!ref) throw new Error(`legacy ${name} is not a token reference`)
+  return resolve(ref[1])
+}
+
+// Fills that carry no text: dots, bars and chart columns.
+const NO_TEXT_FILLS = [
+  '.timeline-dot', // 10px dot on the timeline
+  '.flow-bar-fill', // progress bar fill
+  '.flow-day-closed', // chart column
+  '.flow-day-aborted', // chart column
+]
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f)
+    return statSync(p).isDirectory() ? walk(p) : [p]
+  })
+
+describe('text on status and accent fills', () => {
+  it('dark text reads on every status and accent fill', () => {
+    const bg = parseColor(resolve('--bg'))
+    const fills = [
+      ...FILL_VARS.filter((n) => legacy.has(n)).map((n) => [n, resolveLegacy(n)] as const),
+      ...[...tokens.keys()].filter((n) => /^--(tone-|g-)/.test(n)).map((n) => [n, resolve(n)] as const),
+    ]
+    expect(fills.length).toBe(7 + 4 + 6)
+    const low = fills
+      .map(([n, c]) => [n, contrastRatio(bg, parseColor(c))] as const)
+      .filter(([, r]) => r < 4.5)
+      .map(([n, r]) => `--bg on ${n} = ${r.toFixed(2)}`)
+    expect(low).toEqual([])
+  })
+
+  it('no style rule puts light text on a status or accent fill', () => {
+    const css = read('../styles/globals.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const bad: string[] = []
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = m[1].trim()
+      const body = m[2]
+      const fill = body.match(/(?:^|;|\s)background(?:-color)?\s*:\s*([^;]+?)\s*(?:;|$)/)
+      if (!fill || !FILL_RE.test(fill[1])) continue
+      if (NO_TEXT_FILLS.some((s) => selector.endsWith(s))) continue
+      const color = body.match(/(?:^|;|\s)color\s*:\s*([^;]+?)\s*(?:;|$)/)
+      if (!color || color[1] !== 'var(--bg)') bad.push(`${selector}: ${color ? color[1] : 'no color'}`)
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('a colour-mix fill that is not covered by the rule above still reads', () => {
+    // .status-waiting_review: 70% --accent-cyan mixed with black, text var(--bg)
+    const cyan = parseColor(resolveLegacy('--accent-cyan'))
+    const mixed = { r: Math.round(cyan.r * 0.7), g: Math.round(cyan.g * 0.7), b: Math.round(cyan.b * 0.7), a: 1 }
+    expect(contrastRatio(parseColor(resolve('--bg')), mixed)).toBeGreaterThanOrEqual(4.5)
+    const css = read('../styles/globals.css')
+    expect(css).toMatch(/\.status-waiting_review \{[^}]*color: var\(--bg\);/)
+  })
+
+  it('no inline style puts white text next to a status or accent fill', () => {
+    const src = fileURLToPath(new URL('..', import.meta.url))
+    const bad: string[] = []
+    for (const f of walk(src).filter((p) => p.endsWith('.tsx'))) {
+      const text = readFileSync(f, 'utf8')
+      for (const m of text.matchAll(/\{[^{}]*\}/g)) {
+        const obj = m[0]
+        const hasFill = new RegExp(`background(Color)?\\s*:\\s*['"]?var\\((${FILL_VARS.join('|')})\\)`).test(obj)
+        const white = /\bcolor\s*:\s*['"`]?(white|#fff|#ffffff)\b/i.test(obj)
+        if (hasFill && white) bad.push(f)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+})
+
