@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type {
   AgentAction,
@@ -69,6 +71,11 @@ function question(over: Partial<HomeQuestion> = {}): HomeQuestion {
 }
 
 const SYSTEM_WORDS = /[a-z]+_[a-z]+/
+const TZ = 'Asia/Bangkok'
+const rt = (t: HomeTask): string => reasonText(t, TZ)
+const dl = (due: { at: string; what: string }): string => dueLine(due, TZ)
+const ct = (kind: Parameters<typeof confirmText>[0], ids: string[], extra: { until?: string; hadDate?: string }): string =>
+  confirmText(kind, ids, { ...extra, timeZone: TZ })
 const shortOf = (id: string): string => id.replace('TASK-', '')
 
 describe('fixed labels', () => {
@@ -107,7 +114,7 @@ describe('reasonText', () => {
         ? WAIT_KINDS.map((waitKind) => ({ code, waitKind }))
         : [{ code, ref: 'TASK-AL-001', gate: 'stg', waitKind: undefined }]
       for (const reason of reasons) {
-        const text = reasonText(task({ reason }))
+        const text = rt(task({ reason }))
         expect(text, code).not.toBe('')
         expect(text, code).not.toMatch(SYSTEM_WORDS)
         expect(text.toLowerCase(), code).not.toContain('gate')
@@ -116,20 +123,20 @@ describe('reasonText', () => {
   })
 
   it('fills the sentences from the task', () => {
-    expect(reasonText(task({ reason: { code: 'hold' } }))).toBe('คุณสั่งพักไว้: waiting for budget (ดูอีกครั้ง 28 ธ.ค.)')
-    expect(reasonText(task({ reason: { code: 'hold' }, checkAfter: undefined }))).toBe('คุณสั่งพักไว้: waiting for budget')
-    expect(reasonText(task({ reason: { code: 'check_due' } }))).toBe('ถึงวันที่นัดไว้แล้ว: look at the rollout')
-    expect(reasonText(task({ reason: { code: 'reached' } }))).toBe('โค้ดถึง main แล้ว รอปิดงาน')
-    expect(reasonText(task({ reason: { code: 'blocked_on', ref: 'TASK-AL-001' } }))).toBe('รอ AL-001 เสร็จก่อน')
-    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'qa' } }))).toBe('รอ QA ตรวจ')
-    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'aws_permission' } }))).toBe('รอสิทธิ์ AWS')
-    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'external' } }))).toBe('รอคนนอกทีม')
-    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'prod_run' } }))).toBe('รอรอบ prod')
-    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'operator_decision' } }))).toBe('รอคนอื่น')
-    expect(reasonText(task({ reason: { code: 'answered' } }))).toBe('คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ')
-    expect(reasonText(task({ reason: { code: 'active' }, idleDays: 0 }))).toBe('เคลื่อนไหวล่าสุด วันนี้')
-    expect(reasonText(task({ reason: { code: 'active' }, idleDays: 2 }))).toBe('เคลื่อนไหวล่าสุด 2 วัน')
-    expect(reasonText(task({ reason: { code: 'quiet' }, idleDays: 21 }))).toBe('ไม่มีความเคลื่อนไหว 21 วัน')
+    expect(rt(task({ reason: { code: 'hold' } }))).toBe('คุณสั่งพักไว้: waiting for budget (ดูอีกครั้ง 28 ธ.ค.)')
+    expect(rt(task({ reason: { code: 'hold' }, checkAfter: undefined }))).toBe('คุณสั่งพักไว้: waiting for budget')
+    expect(rt(task({ reason: { code: 'check_due' } }))).toBe('ถึงวันที่นัดไว้แล้ว: look at the rollout')
+    expect(rt(task({ reason: { code: 'reached' } }))).toBe('โค้ดถึง main แล้ว รอปิดงาน')
+    expect(rt(task({ reason: { code: 'blocked_on', ref: 'TASK-AL-001' } }))).toBe('รอ AL-001 เสร็จก่อน')
+    expect(rt(task({ reason: { code: 'wait', waitKind: 'qa' } }))).toBe('รอ QA ตรวจ')
+    expect(rt(task({ reason: { code: 'wait', waitKind: 'aws_permission' } }))).toBe('รอสิทธิ์ AWS')
+    expect(rt(task({ reason: { code: 'wait', waitKind: 'external' } }))).toBe('รอคนนอกทีม')
+    expect(rt(task({ reason: { code: 'wait', waitKind: 'prod_run' } }))).toBe('รอรอบ prod')
+    expect(rt(task({ reason: { code: 'wait', waitKind: 'operator_decision' } }))).toBe('รอคนอื่น')
+    expect(rt(task({ reason: { code: 'answered' } }))).toBe('คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ')
+    expect(rt(task({ reason: { code: 'active' }, idleDays: 0 }))).toBe('เคลื่อนไหวล่าสุด วันนี้')
+    expect(rt(task({ reason: { code: 'active' }, idleDays: 2 }))).toBe('เคลื่อนไหวล่าสุด 2 วัน')
+    expect(rt(task({ reason: { code: 'quiet' }, idleDays: 21 }))).toBe('ไม่มีความเคลื่อนไหว 21 วัน')
   })
 
   it('writes dates in the timezone it is given', () => {
@@ -138,9 +145,20 @@ describe('reasonText', () => {
     expect(reasonText(t, 'UTC')).toBe('คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ')
   })
 
+  it('the same instant near midnight is a different date in different zones', () => {
+    const t = task({ reason: { code: 'answered' }, answered: { answer: 'yes', by: 'Dana', at: '2026-12-20T20:00:00Z' } })
+    expect(reasonText(t, 'Asia/Bangkok')).toContain('(21 ธ.ค.)')
+    expect(reasonText(t, 'America/Los_Angeles')).toContain('(20 ธ.ค.)')
+  })
+
+  it('the source holds no time zone name', () => {
+    const source = readFileSync(fileURLToPath(new URL('./homeText.ts', import.meta.url)), 'utf8')
+    expect(source).not.toMatch(/[A-Z][a-z]+\/[A-Z][A-Za-z_]+/)
+  })
+
   it('an unreadable task says so whatever its reason code', () => {
     for (const code of REASON_CODES) {
-      expect(reasonText(task({ unreadable: true, reason: { code } }))).toBe('อ่านไฟล์งานไม่ได้ เปิดงานเต็มเพื่อดู')
+      expect(rt(task({ unreadable: true, reason: { code } }))).toBe('อ่านไฟล์งานไม่ได้ เปิดงานเต็มเพื่อดู')
     }
   })
 })
@@ -191,7 +209,7 @@ describe('questions', () => {
   it('writes the meta line and the due line', () => {
     expect(questionMeta(question(), one)).toBe('Alpha · AL-012 · รอ 4 วัน')
     expect(questionMeta(question({ taskIds: ['a', 'b'], waitingDays: 0 }), three)).toBe('Alpha · 2 งาน · รอ วันนี้')
-    expect(dueLine({ at: '2026-12-25', what: 'look again' })).toBe('ถึงวันที่นัดไว้แล้ว (25 ธ.ค.): look again')
+    expect(dl({ at: '2026-12-25', what: 'look again' })).toBe('ถึงวันที่นัดไว้แล้ว (25 ธ.ค.): look again')
   })
 })
 
@@ -237,6 +255,14 @@ describe('agent moves', () => {
     'wait_added', 'wait_removed', 'held', 'released', 'question_set', 'question_cleared', 'updated',
   ]
 
+  it('uses the agreed strip copy', () => {
+    const move = (action: AgentAction) => agentMoveText({ at: '', taskId: 'TASK-AL-012', title: 'x', open: true, action })
+    expect(move('sent_to_review')).toBe('ส่งเข้ารีวิว')
+    expect(move('check_scheduled')).toBe('นัดวันดูอีกครั้ง')
+    expect(move('wait_removed')).toBe('เลิกรอ')
+    expect(move('updated')).toBe('อัปเดตงาน')
+  })
+
   it('every agent action has a sentence', () => {
     const seen = new Set<string>()
     for (const action of ACTIONS) {
@@ -244,6 +270,7 @@ describe('agent moves', () => {
       expect(text, action).not.toBe('')
       expect(text, action).not.toMatch(SYSTEM_WORDS)
       expect(text.toLowerCase(), action).not.toContain('gate')
+      expect(text, action).not.toContain('AI')
       seen.add(text)
     }
     expect(seen.size).toBe(ACTIONS.length)
@@ -257,26 +284,26 @@ describe('confirm and result sentences', () => {
     const ids = ['AL-001', 'AL-002', 'AL-003']
     const kinds = ['yes', 'not_yet', 'continue', 'later', 'hold', 'release'] as const
     for (const kind of kinds) {
-      const text = confirmText(kind, ids, { until: '2026-12-30', hadDate: '2026-12-28' })
+      const text = ct(kind, ids, { until: '2026-12-30', hadDate: '2026-12-28' })
       expect(text, kind).toMatch(new RegExp(`${END}$`))
       for (const id of kind === 'hold' || kind === 'release' ? [ids[0]] : ids) expect(text, kind).toContain(id)
     }
-    const yes = confirmText('yes', ids, {})
+    const yes = ct('yes', ids, {})
     expect(yes).toContain('3 งาน')
     expect(yes).toBe(`จะบันทึกว่าคุณตอบ "ใช่" และเลิกรอคำตอบของคุณใน 3 งาน: AL-001, AL-002, AL-003 ${END}`)
   })
 
   it('adds the reminder date only when there is one', () => {
-    expect(confirmText('not_yet', ['AL-001'], { until: '2026-12-30' })).toContain('แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
-    expect(confirmText('not_yet', ['AL-001'], {})).not.toContain('เตือน')
-    expect(confirmText('hold', ['AL-001'], { until: '2026-12-30' })).toContain('จะพัก AL-001 แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
-    expect(confirmText('later', ['AL-001'], { until: '2026-12-30' })).toContain('จะเลื่อนวันที่นัดของ AL-001 เป็น 30 ธ.ค.')
-    expect(confirmText('continue', ['AL-001'], {})).toContain('จะเลิกพักและล้างวันที่นัดของ AL-001')
+    expect(ct('not_yet', ['AL-001'], { until: '2026-12-30' })).toContain('แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
+    expect(ct('not_yet', ['AL-001'], {})).not.toContain('เตือน')
+    expect(ct('hold', ['AL-001'], { until: '2026-12-30' })).toContain('จะพัก AL-001 แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
+    expect(ct('later', ['AL-001'], { until: '2026-12-30' })).toContain('จะเลื่อนวันที่นัดของ AL-001 เป็น 30 ธ.ค.')
+    expect(ct('continue', ['AL-001'], {})).toContain('จะเลิกพักและล้างวันที่นัดของ AL-001')
   })
 
   it('release says it also clears the date when there is one', () => {
-    expect(confirmText('release', ['AL-001'], { hadDate: '2026-12-28' })).toContain('จะเลิกพัก AL-001 และล้างวันที่นัด 28 ธ.ค.')
-    expect(confirmText('release', ['AL-001'], {})).not.toContain('ล้างวันที่นัด')
+    expect(ct('release', ['AL-001'], { hadDate: '2026-12-28' })).toContain('จะเลิกพัก AL-001 และล้างวันที่นัด 28 ธ.ค.')
+    expect(ct('release', ['AL-001'], {})).not.toContain('ล้างวันที่นัด')
   })
 
   it('a mixed result names what failed and why', () => {

@@ -15,7 +15,6 @@ import type {
 export type Tone = 'ok' | 'partial' | 'problem'
 
 const NO_RUN = 'ไม่มีการสั่ง AI และไม่ deploy'
-const DEFAULT_TIME_ZONE = 'Asia/Bangkok'
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
 export const GROUP_LABEL: Record<HomeGroup, string> = {
@@ -128,7 +127,7 @@ const WAIT_TEXT: Record<string, string> = {
   prod_run: 'รอรอบ prod',
 }
 
-export function reasonText(task: HomeTask, timeZone: string = DEFAULT_TIME_ZONE): string {
+export function reasonText(task: HomeTask, timeZone: string): string {
   if (task.unreadable) return 'อ่านไฟล์งานไม่ได้ เปิดงานเต็มเพื่อดู'
   const { reason } = task
   switch (reason.code) {
@@ -184,7 +183,7 @@ export function questionMeta(q: HomeQuestion, tasks: HomeTask[]): string {
   return parts.join(' · ')
 }
 
-export function dueLine(due: { at: string; what: string }, timeZone: string = DEFAULT_TIME_ZONE): string {
+export function dueLine(due: { at: string; what: string }, timeZone: string): string {
   return `ถึงวันที่นัดไว้แล้ว (${formatDate(due.at, timeZone)}): ${due.what}`
 }
 
@@ -224,25 +223,25 @@ export const agentFoot = (withOperator: number, total: number): string =>
   `แถบ AI มาจากบันทึกในงาน ไม่ใช่จอสด และมีชื่อ AI ที่ทำอยู่ใน ${withOperator} จาก ${total} งาน`
 
 const AGENT_TEXT: Record<AgentAction, string> = {
-  opened: 'AI เปิดงาน',
-  closed: 'AI ปิดงาน',
-  aborted: 'AI ยกเลิกงาน',
-  sent_to_review: 'AI ส่งงานเข้ารีวิว',
-  moved: 'AI ย้ายงานไปขั้นถัดไป',
-  review_recorded: 'AI บันทึกผลรีวิว',
-  knowledge_recorded: 'AI บันทึกความรู้จากงาน',
-  gate_passed: 'AI บันทึกว่าด่านหนึ่งผ่านแล้ว',
-  gate_added: 'AI เพิ่มด่านให้งาน',
-  gate_updated: 'AI แก้ข้อมูลด่านของงาน',
-  check_scheduled: 'AI ตั้งวันนัดดูงาน',
-  check_cleared: 'AI ล้างวันนัดดูงาน',
-  wait_added: 'AI บันทึกว่างานนี้กำลังรออะไรอยู่',
-  wait_removed: 'AI ลบเรื่องที่งานนี้รออยู่',
-  held: 'AI พักงาน',
-  released: 'AI เลิกพักงาน',
-  question_set: 'AI ตั้งคำถามถึงคุณ',
-  question_cleared: 'AI ล้างคำถามที่ค้างอยู่',
-  updated: 'AI แก้บันทึกของงาน',
+  opened: 'เปิดงาน',
+  closed: 'ปิดงาน',
+  aborted: 'ยกเลิกงาน',
+  sent_to_review: 'ส่งเข้ารีวิว',
+  moved: 'ย้ายไปขั้นถัดไป',
+  review_recorded: 'บันทึกผลรีวิว',
+  knowledge_recorded: 'จดความรู้',
+  gate_passed: 'ผ่านด่าน',
+  gate_added: 'เพิ่มด่าน',
+  gate_updated: 'แก้ข้อมูลด่าน',
+  check_scheduled: 'นัดวันดูอีกครั้ง',
+  check_cleared: 'ล้างวันที่นัด',
+  wait_added: 'บันทึกว่ารออะไร',
+  wait_removed: 'เลิกรอ',
+  held: 'พักงาน',
+  released: 'เลิกพัก',
+  question_set: 'ตั้งคำถามถึงคุณ',
+  question_cleared: 'ล้างคำถาม',
+  updated: 'อัปเดตงาน',
 }
 
 export const agentMoveText = (move: HomeAgentMove): string => AGENT_TEXT[move.action]
@@ -254,9 +253,9 @@ export const dayCellText = (date: string, opened: number, closed: number): strin
 export function confirmText(
   kind: 'yes' | 'not_yet' | 'continue' | 'later' | 'hold' | 'release',
   shortIds: string[],
-  extra: { until?: string; hadDate?: string; timeZone?: string },
+  extra: { until?: string; hadDate?: string; timeZone: string },
 ): string {
-  const tz = extra.timeZone ?? DEFAULT_TIME_ZONE
+  const tz = extra.timeZone
   const list = shortIds.join(', ')
   const n = shortIds.length
   let body: string
