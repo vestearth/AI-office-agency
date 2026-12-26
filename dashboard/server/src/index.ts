@@ -17,8 +17,10 @@ import launchRoutes from './routes/launch';
 import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
+import homeRoutes from './routes/home';
 import { officeSettings } from './office';
 import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
+import { setOfficeTimeZone } from './services/officeTime';
 import { globalWatcher } from './services/watcher';
 import { globalScanner } from './services/runScanner';
 import { globalReviewModel } from './services/reviewModel';
@@ -32,6 +34,8 @@ if (officeSettings.source) {
 } else if (officeSettings.problems.length === 0) {
   console.log(`[office settings] no settings file (${path.join(config.aiOfficeRoot, SETTINGS_FILE_NAME)}): nothing is set up for this office`);
 }
+const zone = setOfficeTimeZone(officeSettings.timezone);
+console.log(`[office settings] time zone: ${zone}`);
 const refusal = startRefusal(officeSettings);
 if (refusal) console.warn(`[office settings] ${refusal}`);
 
@@ -58,6 +62,7 @@ app.use('/api/launch', launchRoutes);
 app.use('/api/signals', signalRoutes);
 app.use('/api/authorizations', authorizationRoutes);
 app.use('/api/office', officeRoutes);
+app.use('/api/home', homeRoutes);
 
 // Serve the built client same-origin when a build exists. Guarded on the dist
 // dir: in dev it hasn't been built, so this is a no-op and the Vite dev server

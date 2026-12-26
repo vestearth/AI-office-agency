@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, startRefusal, worktreePolicy } from './officeSettings';
+import { destinationBranch, emptyOfficeSettings, loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, startRefusal, worktreePolicy } from './officeSettings';
 import { REAL_OFFICE } from '../testing/officeFixture';
 
 const OFFICE = '/office';
@@ -13,7 +13,7 @@ const tmpOffice = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-settings-'
 
 test('no file: the dashboard runs with nothing configured and reports no problem', () => {
   assert.deepEqual(loadOfficeSettings(tmpOffice()), {
-    source: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
+    source: null, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
     links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   });
 });
@@ -42,7 +42,7 @@ test('a full file is read into settings, paths resolved against the office root'
   });
   assert.deepEqual(s.problems, []);
   assert.deepEqual(s.projects, [{
-    name: 'Alpha', prefixes: ['AL', 'AX'], readOnlyRepos: ['alpha-ref'],
+    name: 'Alpha', prefixes: ['AL', 'AX'], readOnlyRepos: ['alpha-ref'], releaseBranches: [],
     repos: [
       { match: ['alpha-*'], startBranch: 'staging', why: 'office.dashboard.yaml: Alpha repositories matching alpha-* start from staging' },
       { match: ['alpha-web'], startBranch: 'main', why: 'web ships from main' },
@@ -214,4 +214,27 @@ test('no agent may start while a declared rule may be missing; an office with no
     'Office settings need fixing before an agent can start: agent_rules: must be a list of strings (ignored)');
   assert.equal(startRefusal(parse({ agent_rule: ['Rule one.'], projects: 'alpha', links: 7, agent_rules: 42 })),
     'Office settings need fixing before an agent can start: unknown key "agent_rule" (ignored) (and 2 more)');
+});
+
+test('office.timezone and projects[].release_branches are read', () => {
+  const s = parseOfficeSettings({ office: { timezone: 'Asia/Tokyo' }, projects: [{ name: 'Beta', prefixes: ['BE'], release_branches: ['main', 'origin/staging', 'prod'] }] }, '/o', '/o/f', () => true);
+  assert.equal(s.timezone, 'Asia/Tokyo');
+  assert.deepEqual(s.projects[0].releaseBranches, ['main', 'staging', 'prod']);
+  assert.equal(destinationBranch(s.projects[0]), 'prod');
+  assert.deepEqual(s.problems, []);
+});
+test('a bad timezone or branch name is reported and ignored, and stops no agent', () => {
+  const s = parseOfficeSettings({ office: { timezone: 'Mars/Olympus' }, projects: [{ name: 'Beta', release_branches: ['main', 'bad..name'] }] }, '/o', '/o/f', () => true);
+  assert.equal(s.timezone, null);
+  assert.deepEqual(s.projects[0].releaseBranches, []);
+  assert.deepEqual(s.problems, ['office.timezone: "Mars/Olympus" is not a time zone this machine knows (ignored)', 'projects[0].release_branches: every entry must be a branch name (ignored)']);
+  assert.deepEqual(s.ruleProblems, []);
+});
+test('no settings: no timezone, no destination', () => {
+  assert.equal(emptyOfficeSettings().timezone, null);
+  assert.equal(destinationBranch(undefined), null);
+});
+test('an unknown key under office is a rule problem, like any unknown key', () => {
+  const s = parseOfficeSettings({ office: { tz: 'x' } }, '/o', '/o/f', () => true);
+  assert.deepEqual(s.ruleProblems, ['office: unknown key "tz" (ignored)']);
 });

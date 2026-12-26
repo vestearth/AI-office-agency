@@ -159,6 +159,7 @@ Completion gates are checkpoints the task must meet before it can be `done` (see
 - Plan the gates in `completion_gates` (see the Output Contract) for checkpoints the task must meet before `done`: publication, merge, deploy, staging smoke, backfill, runtime acceptance.
 - Use `after` for a real ordering, `requires_authorization` for an action that needs operator approval (`deploy_staging`, `deploy_production`, `production_data_mutation`, `production_backfill`, `live_load`, `external_side_effect`), and `requires_record: true` where what ran (commit, run, PR) must be recorded.
 - The sync declares them for you, add-only. A plan that would change or remove a stored gate is refused: `sync-status-from-output.rb` exits 6, names the conflict and writes nothing until the plan is corrected; to retire a gate, it is marked `na` with a reason instead.
+- When the task starts waiting on the operator, record the question (AGENTS.md, Working rules: scripts/update-question.rb).
 
 ## Exit Criteria
 

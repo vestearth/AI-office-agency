@@ -84,6 +84,7 @@ Keep `context_sources` concise. Do not paste large search results.
 5. If the same blocker appears for the 3rd iteration, escalate to `free-roam`.
 6. If you apply a complete fix yourself, route to `reviewer`; if more implementation is still needed, route to `dev`.
 7. Document your reasoning chain in `summary` so the next agent understands the fix.
+- When the task starts waiting on the operator, record the question (AGENTS.md, Working rules: scripts/update-question.rb).
 
 ## Exit Criteria
 

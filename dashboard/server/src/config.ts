@@ -27,6 +27,8 @@ export interface DashboardConfig {
   knowledgeTimeLimitMinutes: number;
   /** Where task worktrees live (<workspace>/.worktrees, the office lanes' convention) and the dashboard's registry of them. */
   worktreesDir: string;
+  /** The folder of local clones read (never written or fetched) to see whether a task's commits reached the release branch. */
+  reposDir: string;
   /** The Run queue's global concurrency cap (D13): launches running at once on this machine. */
   runConcurrency: number;
   /** The Run queue file (one per office root, beside the launches). */
@@ -102,6 +104,7 @@ export const config: DashboardConfig = {
   knowledgeTimeLimitMinutes: Math.max(1, parseInt(process.env.DASHBOARD_KNOWLEDGE_TIME_LIMIT_MINUTES || '60', 10) || 60),
   // A Run's worktrees: <workspace root>/.worktrees/<repo>-<TASK> (docs/start-task-redesign-spec.md, D3).
   worktreesDir: process.env.DASHBOARD_WORKTREES_DIR || path.join(path.dirname(AI_OFFICE_ROOT), '.worktrees'),
+  reposDir: process.env.DASHBOARD_REPOS_DIR || path.dirname(AI_OFFICE_ROOT),
   runConcurrency: Math.max(1, parseInt(process.env.DASHBOARD_RUN_CONCURRENCY || '2', 10) || 2),
   queueFile: process.env.DASHBOARD_QUEUE_FILE || path.join(STATE_DIR, `queue-${ROOT_TAG}.json`),
   knowledgeChainFile: process.env.DASHBOARD_KNOWLEDGE_CHAIN_FILE || path.join(STATE_DIR, `knowledge-chain-${ROOT_TAG}.json`),

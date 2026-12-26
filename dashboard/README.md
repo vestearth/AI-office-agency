@@ -87,6 +87,7 @@ DASHBOARD_CHAIN_STEP_CAP=6           # optional; role chains: steps per chain (1
 DASHBOARD_CHAINS_FILE=               # optional; default <tmp>/ai-dev-office-dashboard/launches/chains-<root hash>.json
 DASHBOARD_NEW_TASKS_FILE=            # optional; default <tmp>/ai-dev-office-dashboard/launches/new-tasks-<root hash>.json
 DASHBOARD_SETTINGS_FILE=             # optional; absolute path; default <AI_OFFICE_ROOT>/office.dashboard.yaml
+DASHBOARD_REPOS_DIR=                 # optional; the local clones the home view reads; default the folder that holds AI_OFFICE_ROOT
 ```
 
 Use `server/.env.example` as the starting point.
@@ -113,6 +114,11 @@ The top-level keys, all optional:
 - `projects`: a list of `name` (required), `prefixes`, `repos` (a list of
   `match` and `start_branch`, both required, and `why`) and `read_only_repos`.
   `start_branch` is a branch on origin, written with or without `origin/`.
+  `release_branches` is the list of branches a change passes through, in order
+  (the last is the destination), written with or without `origin/`; one bad
+  entry drops the whole list.
+- `office`: `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
+  Asia/Bangkok).
 - `menu`: `release`, `knowledge_dir`, `knowledge_scope`.
 - `links`: a list of `label`, `href` (https), `title`.
 - `prod_signals`: the path of the production-signals config.
@@ -751,7 +757,7 @@ answers "what is failing in a running service that no run owns yet?".
 - `GET /api/analytics/flow?days=7|14|30` (invalid or missing `days` falls back to `7`) returns one read model built from `runs/`, the review model, and `status.yaml` history
 - Stuck now, Where it waits, and Flow health describe all open runs right now and ignore `days`, so a long-running block can never drop out of view
 - Flow health = 100 − 10 per validation-failed run − 5 per run idle past its phase threshold (the review model's stale rule) − 5 per unreadable `status.yaml` − 2 per blocked run, clamped to 0–100; ≥90 OK, ≥70 Attention, otherwise Stuck. Command's System Health shows the same score
-- Days are the office's local dates (`OFFICE_TZ`, default Asia/Bangkok): status.yaml's date-only fields mean local midnight, bars are local days, and the window starts at local midnight of the first bar, so the counts always equal the sum of the bars (in UTC a run opened after Bangkok midnight was missing until 07:00).
+- Days are the office's local dates (`OFFICE_TZ`, else `office.timezone` in the settings file, else Asia/Bangkok): status.yaml's date-only fields mean local midnight, bars are local days, and the window starts at local midnight of the first bar, so the counts always equal the sum of the bars (in UTC a run opened after Bangkok midnight was missing until 07:00).
 - The same rule holds wherever the dashboard counts from a date-only field (`server/src/services/officeTime.ts`; the client's `statusTimeMs` in `formatAge.ts` reads it as the viewer's local midnight, so it assumes the viewer is in the office zone):
   - the review model's `idle`, which drives Attention's `stale >Nd`, `stale_work`, and Flow health's idle penalty;
   - Oldest wait;
@@ -774,3 +780,52 @@ answers "what is failing in a running service that no run owns yet?".
 - Tasks recording `waits_on` kind `prod_run` (`scripts/update-waits-on.rb`) are listed as what a production run would also unblock
 - Runs without `completion_gates` (the contract started 2026-10-07) are listed under "No gates recorded": readiness unknown, never assumed — unless a train carries them. Products with no gated task at all (Legacy, PKG, Casper) share one "No gated tasks yet" card, one toggle per product. Complete tasks fold under one "N complete" row at the end of their product's table, so open work leads: production acceptance passed, or done with every gate the task declared passed or not applicable (a test-only fix that declares only implementation_verification is complete at Verified); the row says how many of them are proven in production
 - There is no cache; each request reads every run's `status.yaml` and runs `gate-view-json.rb` only for gated runs
+
+## Home: open tasks in six groups
+
+- `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). The view itself is not cached; the destination-branch check below keeps its own results
+- The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
+- Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
+  1. `hold`: the task is set aside (`hold`) and its `check_after` has not come due
+  2. `you`: it waits on a production run that is not granted yet, or on the operator's decision or approval, or its `check_after` is due
+  3. `close`: everything the destination-branch check found for the task is on the project's destination branch
+  4. `other`: it waits on someone or something else: `waits_on` of another kind, an open task in `blocked_on`, a review with no reviewer output, a production run that is already granted, or a recorded answer that is not applied yet
+  5. `you`: the review has a reviewer output to read, or a gate waits for a grant
+  6. `work`: its `idleDays` (below) is three or less
+  7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
+- Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
+- Where each part comes from:
+  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:` or `waits_on:`), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
+  - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
+  - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
+  - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
+  - `days`: runs opened and closed per office day, from the Monday eleven weeks before this one to today
+  - `attentionElsewhere`: tasks Attention flags that are not in `you`
+  - `closedIds`: ids of finished runs, for search
+
+### Has the code reached the destination branch?
+
+For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
+
+- Evidence is any of these:
+  - a commit id in `completion_gates.<gate>.ran.ref` that exists in a clone (in several clones, it counts in each)
+  - the commits of a GitHub pull-request URL found anywhere in `status.yaml`: every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
+  - a non-merge commit on any remote branch whose message names the task id
+- A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
+- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence but no destination branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
+- When everything is on the destination, its history is searched for `This reverts commit <id>`. An evidence commit named there gives `unknown`, to be checked by hand
+- A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
+
+What the check does not know:
+
+- `reached` covers only what the check found, so `close` is a list to check before closing, not proof. A task that is not finished is still `reached` when:
+  - its `status.yaml` only mentions another task's merged pull request
+  - a later part of its work is committed on a local branch that is not pushed
+  - another task's released commit message names this task
+- A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
+- A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
+- Commits in a repository that no `match` of the project covers are not looked at
+- A shorter id in `ran.ref` that no clone has is skipped, because it may be a request id, a date or an image tag; `detail` counts these
+- Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
+- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in `status.yaml`)
+- The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1

@@ -96,6 +96,7 @@ unless failed_deps.empty?
   if clear_waiting_for == "true"
     status["waiting_for"] = []
     status.delete("waits_on") # structured twin of waiting_for: cleared with it
+    status.delete("question") # the question belonged to the wait that just ended
   end
   BranchProjection.apply!(status)
   status["updated_at"] = today
@@ -142,6 +143,7 @@ if pending.empty?
   if clear_waiting_for == "true"
     status["waiting_for"] = []
     status.delete("waits_on") # structured twin of waiting_for: cleared with it
+    status.delete("question") # the question belonged to the wait that just ended
   end
   BranchProjection.apply!(status)
   new_phase = status["phase"]

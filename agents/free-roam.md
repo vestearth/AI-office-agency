@@ -99,6 +99,7 @@ Keep `context_sources` concise. Do not paste large search results.
 4. If the issue is environmental (CI, deps, infra), route to `devops` with instructions.
 5. Use `action: abort` only when the task is fundamentally impossible or blocked by external factors outside the codebase.
 6. Never loop back to yourself — always route to another agent or `done`.
+- When the task starts waiting on the operator, record the question (AGENTS.md, Working rules: scripts/update-question.rb).
 
 ## Exit Criteria
 

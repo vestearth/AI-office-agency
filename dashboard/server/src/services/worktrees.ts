@@ -50,13 +50,13 @@ export class GitError extends Error {
   constructor(message: string, readonly code: number | null) { super(message); }
 }
 
-/** git with argv (no shell); resolves stdout, rejects with git's stderr. */
-export function git(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): Promise<string> {
+/** git with argv (no shell); resolves stdout, rejects with git's stderr. `env` adds to the environment. */
+export function git(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS, env: Record<string, string> = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile('git', args, {
       cwd, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, windowsHide: true,
       // Never prompt for credentials on a fetch: fail instead.
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C', ...env },
     }, (err, stdout, stderr) => {
       if (!err) return resolve(String(stdout));
       const e = err as NodeJS.ErrnoException & { code?: number | string; killed?: boolean };

@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import yaml from 'js-yaml';
 import { execFileSync } from 'node:child_process';
-import { assessCheckDue, assessStaleness, assessSupersession, buildReviewSummary, ReviewModelService, supersededIds } from './reviewModel';
+import { assessCheckDue, assessStaleness, assessSupersession, buildReviewSummary, gatesAwaitingGrant, ReviewModelService, supersededIds } from './reviewModel';
 import { buildFlowInsights } from './flowInsights';
 import { GateViewService } from './gateView';
 import { DecisionStore } from './decisionStore';
@@ -389,6 +389,48 @@ test('concurrent review requests share one scan, a follow-up inside 1s reuses it
   now += 1000;
   await service.getReviewSummaries();
   assert.equal(scans, 2, 'once the window has passed, the next request scans again');
+});
+
+test('getScan returns the summary with the status data it was built from, in one scan', async () => {
+  const runsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'review-scan-'));
+  await fs.mkdir(path.join(runsDir, 'TASK-AL-010'));
+  await fs.writeFile(path.join(runsDir, 'TASK-AL-010', 'status.yaml'), yaml.dump({ phase: 'in_review' }));
+  await fs.writeFile(path.join(runsDir, 'TASK-AL-010', 'reviewer-output.yaml'), yaml.dump({ review_verdict: 'approved' }));
+  await fs.mkdir(path.join(runsDir, 'TASK-AL-011'));
+  await fs.writeFile(path.join(runsDir, 'TASK-AL-011', 'status.yaml'), 'phase: done\nhistory: []\nhistory: []\n');
+  const service = new ReviewModelService(runsDir);
+  const rows = await service.getScan();
+  const byId = new Map(rows.map((r) => [r.summary.taskId, r]));
+  assert.equal(byId.get('TASK-AL-010')!.hasReviewerOutput, true);
+  assert.equal(byId.get('TASK-AL-010')!.status.phase, 'in_review');
+  assert.equal(byId.get('TASK-AL-011')!.statusProblem !== null, true);
+  assert.deepEqual(byId.get('TASK-AL-011')!.status, {});
+  assert.equal(byId.get('TASK-AL-011')!.hasReviewerOutput, false);
+  assert.deepEqual((await service.getReviewSummaries()).map((s) => s.taskId).sort(), ['TASK-AL-010', 'TASK-AL-011']);
+});
+
+test('getScan and getReviewSummaries share one scan', async () => {
+  const runsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'review-scan-share-'));
+  for (const taskId of ['TASK-AL-010', 'TASK-AL-011']) {
+    await fs.mkdir(path.join(runsDir, taskId));
+    await fs.writeFile(path.join(runsDir, taskId, 'status.yaml'), yaml.dump({ phase: 'assigned', completion_gates: {} }));
+  }
+  let reads = 0;
+  const readGate = async () => { reads += 1; return gateView([]); };
+  const service = new ReviewModelService(runsDir, undefined, () => new Date(1_700_000_000_000));
+  await service.getScan(readGate);
+  await service.getReviewSummaries(readGate);
+  assert.equal(reads, 2, 'one gate read per task, not per call');
+});
+
+test('gatesAwaitingGrant: pending, bound, grant missing, nothing to wait on, task not finished', () => {
+  const gate = (over: Partial<GateEntry>): GateEntry => ({ name: 'deploy_staging', status: 'pending', resolved: false, waitsOn: [], requiresAuthorization: 'deploy_staging', grant: 'missing', grantValidUntil: null, requiresRecord: false, ran: null, passable: false, unresolvedReason: null, detail: '', ...over });
+  const view = (gates: GateEntry[], finishedPhase: string | null = null): GateView => ({ readable: true, problem: null, finishedPhase, ledgerReadable: true, summary: { total: gates.length, resolved: 0, passable: 0, byStatus: {} }, gates });
+  assert.deepEqual(gatesAwaitingGrant(view([gate({})])).map((g) => g.name), ['deploy_staging']);
+  assert.deepEqual(gatesAwaitingGrant(view([gate({ grant: 'available' })])), []);
+  assert.deepEqual(gatesAwaitingGrant(view([gate({ waitsOn: ['a (pending)'] })])), []);
+  assert.deepEqual(gatesAwaitingGrant(view([gate({})], 'done')), []);
+  assert.deepEqual(gatesAwaitingGrant(null), []);
 });
 
 test('review request after recording a decision sees the new decision', async () => {

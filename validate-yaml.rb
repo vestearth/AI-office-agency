@@ -542,6 +542,65 @@ def validate_check_after(data, label, errors)
   errors << "#{label}.check_after.what must be non-empty text" unless what.is_a?(String) && !what.strip.empty?
 end
 
+# Task hold (scripts/update-hold.rb): {reason, by, at}, all strings; at is a UTC timestamp.
+HOLD_AT_PATTERN = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/.freeze
+
+def validate_hold(data, label, errors)
+  return unless data.key?("hold")
+
+  hold = data["hold"]
+  unless hold.is_a?(Hash)
+    errors << "#{label}.hold must be a map with reason, by and at"
+    return
+  end
+  extra = hold.keys - %w[reason by at]
+  errors << "#{label}.hold has unknown key(s): #{extra.join(', ')}" unless extra.empty?
+  %w[reason by].each do |key|
+    errors << "#{label}.hold.#{key} must be non-empty text" unless hold[key].is_a?(String) && !hold[key].strip.empty?
+  end
+  at = hold["at"]
+  valid_at = at.is_a?(String) && at.match?(HOLD_AT_PATTERN) && begin
+    Time.iso8601(at)
+    true
+  rescue ArgumentError
+    false
+  end
+  errors << "#{label}.hold.at must be a quoted UTC timestamp like 2026-12-26T01:02:03Z" unless valid_at
+end
+
+QUESTION_TEXT_MAX = 160
+QUESTION_DETAIL_MAX = 320
+
+def validate_question(data, label, errors)
+  return unless data.key?("question")
+
+  question = data["question"]
+  unless question.is_a?(Hash)
+    errors << "#{label}.question must be a map with text, optional detail and at"
+    return
+  end
+  extra = question.keys - %w[text detail at]
+  errors << "#{label}.question has unknown key(s): #{extra.join(', ')}" unless extra.empty?
+  { "text" => QUESTION_TEXT_MAX, "detail" => QUESTION_DETAIL_MAX }.each do |key, max|
+    next if key == "detail" && !question.key?("detail")
+
+    value = question[key]
+    if !value.is_a?(String) || value.strip.empty? || value.match?(/[\r\n]/)
+      errors << "#{label}.question.#{key} must be non-empty single-line text"
+    elsif value.length > max
+      errors << "#{label}.question.#{key} must be at most #{max} characters"
+    end
+  end
+  at = question["at"]
+  valid_at = at.is_a?(String) && at.match?(HOLD_AT_PATTERN) && begin
+    Time.iso8601(at)
+    true
+  rescue ArgumentError
+    false
+  end
+  errors << "#{label}.question.at must be a quoted UTC timestamp like 2026-12-26T01:02:03Z" unless valid_at
+end
+
 def validate_branches(data, label, errors)
   return unless data.key?("branches")
 
@@ -744,6 +803,8 @@ def validate_status(data, label, errors, task_dir: nil)
   validate_carries(data, label, errors)
   validate_waits_on(data, label, errors)
   validate_check_after(data, label, errors)
+  validate_hold(data, label, errors)
+  validate_question(data, label, errors)
   validate_branches(data, label, errors)
   validate_completion_gates(data, label, errors, task_dir)
   errors.concat(PlanRevisions.stored_errors(data, label))

@@ -43,6 +43,14 @@ puts d["decision_applied_at"].to_s
 RUBY
 }
 
+has_question() {
+  ruby - "$1" <<'RUBY'
+require "yaml"; require "date"
+d = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time], aliases: true) || {}
+puts d.key?("question")
+RUBY
+}
+
 write_status() {
   cat > "$TASK_DIR/status.yaml" <<YAML
 task_id: $TASK
@@ -82,6 +90,17 @@ write_decision approve "2026-06-05T02:00:00Z"
 # decision.yaml now has one entry; but append semantics: latest is approve.
 assert_eq "applied:approve:done" "$(ruby "$RECONCILE" "$TASK")" "newer decision applies"
 assert_eq "done" "$(phase_of "$TASK_DIR/status.yaml")" "phase -> done"
+
+# --- a decision held by an unresolved gate leaves the question; an applied one clears it ---
+write_status
+printf 'completion_gates:\n  smoke:\n    status: pending\n' >> "$TASK_DIR/status.yaml"
+ruby "$ROOT_DIR/scripts/update-question.rb" "$TASK" set --text "Ship it?" --actor pm --reason "waiting on the operator" >/dev/null
+write_decision approve "2026-06-05T02:30:00Z"
+assert_eq "blocked:approve:smoke" "$(ruby "$RECONCILE" "$TASK" 2>/dev/null)" "approve held by the pending gate"
+assert_eq "true" "$(has_question "$TASK_DIR/status.yaml")" "held decision keeps the question"
+write_decision request_changes "2026-06-05T02:45:00Z"
+assert_eq "applied:request_changes:debugging" "$(ruby "$RECONCILE" "$TASK")" "newer decision applies"
+assert_eq "false" "$(has_question "$TASK_DIR/status.yaml")" "applied decision clears the question"
 
 # --- reject -> aborted ---
 write_status

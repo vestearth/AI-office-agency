@@ -454,6 +454,49 @@ Once `at` has passed, the dashboard's Attention lists the open task under
 has stays, with the check added to its reason. A scheduled check authorizes
 nothing and resolves no gate.
 
+## Holds (`hold`)
+
+A task that is parked on purpose (waiting for a customer, a decision, a person)
+records it in `status.yaml` `hold` instead of leaving it in `next_action` prose:
+
+```
+ruby scripts/update-hold.rb TASK-VS-054 set --reason "waiting for the customer's answer" --actor pm [--by NAME]
+ruby scripts/update-hold.rb TASK-VS-054 clear --actor pm --reason "customer answered"
+```
+
+A hold is `{reason, by, at}`: `by` defaults to `--actor`, `at` is stamped by the
+script in UTC, `--reason` is one line of at most 500 characters. A task holds one
+hold: `set` replaces it. A hold changes no `phase` and closes no gate; to be
+reminded on a date use `update-check-after.rb`. The writer takes the task lock
+and ownership fence, works only on a non-terminal task, does not touch
+`updated_at`, and appends a history row (`hold: on` or `hold: off`, not a phase
+transition) and a `hold_updated` meta event. `validate-yaml.rb` checks the shape.
+
+## Operator questions (`question`)
+
+A task that starts waiting on the operator records the one question it asks in
+`status.yaml` `question`, so the dashboard can show it without reading prose:
+
+```
+ruby scripts/update-question.rb TASK-VS-054 set --text "Try it on staging first?" --detail "A yes starts a 10 minute run; prod is untouched." --actor pm --reason "waiting on the operator"
+ruby scripts/update-question.rb TASK-VS-054 clear --actor pm --reason "operator answered"
+```
+
+A question is `{text, detail?, at}`: `text` is one line of 1 to 160 characters,
+`detail` (optional) one line of 1 to 320 characters, counted as characters, not
+bytes; `at` is stamped by the script in UTC. A task holds one question: `set`
+replaces the whole field, so a `set` without `--detail` drops the old detail.
+A question changes no `phase` and closes no gate. The writer takes the task lock
+and ownership fence, works only on a non-terminal task, does not touch
+`updated_at`, and appends a history row (`question: set` or `question: cleared`,
+not a phase transition; its `reason` is `--reason`, the question text is not
+copied) and a `question_updated` meta event. `validate-yaml.rb` checks the shape.
+
+The question is cleared where the wait ends: the unblock reconcile
+(`reconcile-blocked-status.rb`) removes it together with `waits_on`, and
+`reconcile-decision.rb` removes it when it applies a decision. An approve held
+because a completion gate is unresolved applies nothing, so the question stays.
+
 ## Compatibility
 
 A task with no `completion_gates` key behaves exactly as before.

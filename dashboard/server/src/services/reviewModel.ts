@@ -5,7 +5,7 @@ import { config } from '../config';
 import { asObject, classifyActor, parseCarries, parseWaitsOn, readRunTitle } from './runScanner';
 // Runtime value: relative import (the @shared alias is type-only under ts-node).
 import type {
-  ActionKind, ReviewSummary, RunPhase, ReviewVerdict, ConfidenceLevel, RiskLevel, IssueCounts, DecisionRecord, GateView,
+  ActionKind, ReviewSummary, RunPhase, ReviewVerdict, ConfidenceLevel, RiskLevel, IssueCounts, DecisionRecord, GateView, GateEntry,
 } from '@shared/types';
 import { DecisionStore } from './decisionStore';
 import { GateViewService, globalGateViews, hasCompletionGates, type ReadGateView } from './gateView';
@@ -31,7 +31,7 @@ const IN_REVIEW_PHASES: readonly RunPhase[] = ['review', 'in_review'];
 const ATTENTION_VERDICTS: readonly ReviewVerdict[] = [
   'changes_requested', 'escalate', 'infra_failure',
 ];
-const TERMINAL_PHASES: readonly RunPhase[] = ['done', 'aborted'];
+export const TERMINAL_PHASES: readonly RunPhase[] = ['done', 'aborted'];
 const EXCEPTION_PHASES: readonly RunPhase[] = [
   'blocked', 'escalated', 'validation_failed', 'devops_needed',
 ];
@@ -64,6 +64,22 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+/**
+ * Gates that wait only for a grant: pending, bound to an authorization, grant
+ * missing, nothing left to wait on, and the task not finished. Deliberately
+ * narrower than awaitingGrants in authorizationGrants.ts, which keeps gates
+ * that still wait on another gate for the grant window.
+ */
+export function gatesAwaitingGrant(gateView: GateView | null): GateEntry[] {
+  if (gateView === null || !gateView.readable || gateView.ledgerReadable === false) return [];
+  // The writer refuses every edit on a finished task, so nothing there needs a grant.
+  if (gateView.finishedPhase !== null) return [];
+  return gateView.gates.filter(
+    (gate) => gate.status === 'pending' && gate.requiresAuthorization !== null
+      && gate.grant === 'missing' && gate.waitsOn.length === 0,
+  );
+}
+
 // Issue #28 Phase 2F: the gate kinds, judged from CompletionGuard.gate_view
 // (scripts/gate-view-json.rb), never re-derived here. null = no completion_gates.
 function classifyGateAction(
@@ -86,11 +102,7 @@ function classifyGateAction(
     };
   }
 
-  // The writer refuses every edit on a finished task, so nothing there needs a grant.
-  const awaitingGrant = gateView.finishedPhase !== null ? [] : gateView.gates.filter(
-    (gate) => gate.status === 'pending' && gate.requiresAuthorization !== null
-      && gate.grant === 'missing' && gate.waitsOn.length === 0,
-  );
+  const awaitingGrant = gatesAwaitingGrant(gateView);
   if (awaitingGrant.length > 0) {
     return {
       kind: 'authorization_required',
@@ -561,6 +573,15 @@ async function readYamlObject(filePath: string): Promise<Record<string, any> | n
   }
 }
 
+/** One task as the review scan saw it: the summary plus the data it was built from. */
+export interface ReviewScanRow {
+  summary: ReviewSummary;
+  status: Record<string, any>;
+  statusProblem: string | null;
+  gateView: GateView | null;
+  hasReviewerOutput: boolean;
+}
+
 export class ReviewModelService {
   /**
    * Same short window RunScanner uses to collapse a burst of readers onto one
@@ -569,8 +590,9 @@ export class ReviewModelService {
    */
   private static readonly RESULT_CACHE_MS = 1000;
   private readonly decisionStore: DecisionStore;
-  private pendingRequest: Promise<ReviewSummary[]> | null = null;
-  private cache: ReviewSummary[] | null = null;
+  private pendingRequest: Promise<ReviewScanRow[]> | null = null;
+  private cache: ReviewScanRow[] | null = null;
+  private readonly summariesByScan = new WeakMap<Promise<ReviewScanRow[]>, Promise<ReviewSummary[]>>();
   private cachedAt = 0;
   /** Bumped by invalidate() so a scan that started earlier cannot refill the cache. */
   private scanGeneration = 0;
@@ -592,18 +614,29 @@ export class ReviewModelService {
   }
 
   getReviewSummaries(readGate: ReadGateView = (taskDir) => this.gateViews.load(taskDir)): Promise<ReviewSummary[]> {
+    const scan = this.getScan(readGate);
+    // Callers that share one in-flight scan also share one summaries promise.
+    let summaries = this.summariesByScan.get(scan);
+    if (!summaries) {
+      summaries = scan.then((rows) => rows.map((row) => row.summary));
+      this.summariesByScan.set(scan, summaries);
+    }
+    return summaries;
+  }
+
+  getScan(readGate: ReadGateView = (taskDir) => this.gateViews.load(taskDir)): Promise<ReviewScanRow[]> {
     const now = this.clock().getTime();
     if (this.cache && now - this.cachedAt < ReviewModelService.RESULT_CACHE_MS) {
       return Promise.resolve(this.cache);
     }
     if (this.pendingRequest) return this.pendingRequest;
     const generation = this.scanGeneration;
-    const request = this.scanReviewSummaries(readGate).then((summaries) => {
+    const request = this.scanReviewSummaries(readGate).then((rows) => {
       if (this.scanGeneration === generation) {
-        this.cache = summaries;
+        this.cache = rows;
         this.cachedAt = this.clock().getTime();
       }
-      return summaries;
+      return rows;
     }).finally(() => {
       if (this.pendingRequest === request) this.pendingRequest = null;
     });
@@ -611,7 +644,7 @@ export class ReviewModelService {
     return request;
   }
 
-  private async scanReviewSummaries(readGate: ReadGateView): Promise<ReviewSummary[]> {
+  private async scanReviewSummaries(readGate: ReadGateView): Promise<ReviewScanRow[]> {
     let taskDirs: string[] = [];
     try {
       const entries = await fs.readdir(this.runsDir, { withFileTypes: true });
@@ -635,7 +668,7 @@ export class ReviewModelService {
         const gateView = hasCompletionGates(statusData) ? await readGate(runPath) : null;
         const summary = buildReviewSummary(taskId, statusData, reviewerData, debuggerData, latestDecision, gateView, statusProblem);
         const taskMd = await fs.readFile(path.join(runPath, 'task.md'), 'utf8').catch(() => '');
-        return { summary: { ...summary, title: await readRunTitle(runPath, taskId, statusData) }, statusData, supersedes: supersededIds(taskMd, taskId) };
+        return { summary: { ...summary, title: await readRunTitle(runPath, taskId, statusData) }, statusData, statusProblem, gateView, hasReviewerOutput: reviewerData !== null, supersedes: supersededIds(taskMd, taskId) };
       }),
     );
 
@@ -646,10 +679,16 @@ export class ReviewModelService {
       for (const id of supersedes) supersededBy.set(id, [...(supersededBy.get(id) ?? []), { id: summary.taskId, phase: summary.phase }]);
     }
     const now = this.clock();
-    return summaries.map(({ summary, statusData }) => assessSupersession(
-      assessCheckDue(assessStaleness(summary, statusData, phaseByTask, now), statusData, now),
-      (supersededBy.get(summary.taskId.toUpperCase()) ?? []).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })),
-    ));
+    return summaries.map(({ summary, statusData, statusProblem, gateView, hasReviewerOutput }) => ({
+      summary: assessSupersession(
+        assessCheckDue(assessStaleness(summary, statusData, phaseByTask, now), statusData, now),
+        (supersededBy.get(summary.taskId.toUpperCase()) ?? []).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })),
+      ),
+      status: statusData,
+      statusProblem,
+      gateView,
+      hasReviewerOutput,
+    }));
   }
 }
 
