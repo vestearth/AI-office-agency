@@ -48,7 +48,7 @@ test('the answer is refused whole when the question is gone', async (t) => {
   assert.deepEqual(runs.bytes(), before);
 });
 
-test("an answer that does not fit the question's kind is refused", async (t) => {
+test("an answer that does not fit the question's kind is refused as gone", async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
   const home = homeView([
@@ -56,13 +56,11 @@ test("an answer that does not fit the question's kind is refused", async (t) => 
     question('d', 'review', ['TASK-AL-1']), question('e', 'prod_round_no_train', ['TASK-AL-1']),
   ]);
   const before = runs.bytes();
-  const service = make(runs, home);
   const cases: Array<[string, 'yes' | 'not_yet' | 'continue' | 'later']> = [
     ['b', 'yes'], ['a', 'continue'], ['a', 'later'], ['c', 'later'], ['c', 'yes'], ['d', 'yes'], ['d', 'continue'], ['e', 'not_yet'],
   ];
   for (const [id, answer] of cases) {
-    const out = await service.answer({ questionId: id, answer, until: '2027-01-15', reason: 'Waiting' });
-    assert.deepEqual(out.ok ? null : [out.status, out.body.code], [400, 'not_allowed'], `${id} ${answer}`);
+    await assertGone(runs, home, { questionId: id, answer, until: '2027-01-15', reason: 'Waiting', taskIds: ['TASK-AL-1'], text: null }, `${id} ${answer}`);
   }
   assert.deepEqual(runs.bytes(), before);
 });
@@ -116,21 +114,6 @@ test('an answer is refused as gone when the text of the question is not the one 
   // Only the white space differs: it is the same question.
   const out = await make(runs, homeView([{ ...general(), text: ' Ship\nthe  Alpha change?' }])).answer({ ...SHOWN, answer: 'yes' });
   assert.deepEqual(out.ok && out.body.results.map((r) => r.outcome), ['done', 'done']);
-});
-
-test('an answer is refused as gone when the question is now of a kind that does not take it', async (t) => {
-  const runs = scratchRuns(); t.after(runs.cleanup);
-  runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
-  const home = homeView([
-    question('a', 'general', ['TASK-AL-1']), question('b', 'check_due', ['TASK-AL-1']), question('c', 'grant', ['TASK-AL-1']),
-    question('d', 'review', ['TASK-AL-1']), question('e', 'prod_round_no_train', ['TASK-AL-1']),
-  ]);
-  const cases: Array<[string, 'yes' | 'not_yet' | 'continue' | 'later']> = [
-    ['b', 'yes'], ['a', 'continue'], ['a', 'later'], ['c', 'later'], ['c', 'yes'], ['d', 'yes'], ['d', 'continue'], ['e', 'not_yet'],
-  ];
-  for (const [id, answer] of cases) {
-    await assertGone(runs, home, { questionId: id, answer, until: '2027-01-15', reason: 'Waiting', taskIds: ['TASK-AL-1'], text: null }, `${id} ${answer}`);
-  }
 });
 
 test('a body without a proper taskIds or text, or with an answer no question takes, is a bad request', async (t) => {
