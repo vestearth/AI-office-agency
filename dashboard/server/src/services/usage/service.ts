@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ModelPrice, QuotaState, ToolQuota, UsageDayRow, UsageDaysResponse, UsageScan, UsageSummaryResponse, UsageTool } from '@shared/usage';
 import { addDays } from '../officeTime';
-import { readNewLines, type NewLines } from './lines';
+import { readNewLinesStrict, type NewLines } from './lines';
 import { costUsd } from './prices';
 import { claudeQuota, codexQuotaLine, grokQuota, settle } from './quota';
 import { claudeRow, codexRow, grokRows } from './rows';
@@ -13,7 +13,7 @@ export interface UsageFiles {
   lstat(file: string): Promise<fs.Stats>;
   readdir(dir: string): Promise<fs.Dirent[]>;
   readText(file: string): Promise<string>;
-  /** As readNewLines, but rejects when the file cannot be read. */
+  /** Rejects when the file cannot be read: "nothing new" would mark it as done. */
   readLines(file: string, from: number): Promise<NewLines>;
 }
 
@@ -45,15 +45,7 @@ export const REAL_FILES: UsageFiles = {
   lstat: (file) => fs.promises.lstat(file),
   readdir: (dir) => fs.promises.readdir(dir, { withFileTypes: true }),
   readText: (file) => fs.promises.readFile(file, 'utf8'),
-  readLines: async (file, from) => {
-    const got = await readNewLines(file, from);
-    // readNewLines answers "nothing new" for a failed read as well; reading one byte tells them apart.
-    if (got.next === from) {
-      const handle = await fs.promises.open(file, 'r');
-      try { await handle.read(Buffer.alloc(1), 0, 1, from); } finally { await handle.close(); }
-    }
-    return got;
-  },
+  readLines: (file, from) => readNewLinesStrict(file, from),
 };
 
 interface Pending { tool: UsageTool; file: string; size: number; mtimeMs: number }
@@ -81,6 +73,8 @@ export class UsageService {
   private round: Promise<void> | null = null;
   private filesLeft = 0;
   private finishedAt: Date | null = null;
+  /** The folders found to be links in this round, so each is named once. */
+  private links = new Set<string>();
   private grokKept: { at: Date; quota: ToolQuota } | null = null;
   private grokRun: Promise<ToolQuota> | null = null;
 
@@ -102,20 +96,24 @@ export class UsageService {
   }
 
   async summary(): Promise<UsageSummaryResponse> {
-    this.refresh();
-    const quotas = await Promise.all(this.deps.tools.map((tool) => this.quota(tool)));
+    return this.answer(await this.quotas());
+  }
+
+  /** Everything that comes from the store, and the scan state, read in one go with no pause between. */
+  private answer(quotas: (() => ToolQuota)[]): UsageSummaryResponse {
     const today = this.deps.today();
     return {
       generatedAt: this.deps.now().toISOString(),
       timezone: this.deps.zone,
       today,
-      tools: this.deps.tools.map((tool, i) => ({ tool, quota: quotas[i], today: this.deps.store.today(tool, today) })),
+      tools: this.deps.tools.map((tool, i) => ({ tool, quota: quotas[i](), today: this.deps.store.today(tool, today) })),
       scan: this.scan(),
     };
   }
 
   async days(n: 7 | 30 | 90): Promise<UsageDaysResponse> {
-    const summary = await this.summary();
+    const quotas = await this.quotas();
+    const summary = this.answer(quotas);
     const from = addDays(summary.today, 1 - n);
     const rows: UsageDayRow[] = this.deps.store.rows(from, summary.today)
       .filter((row) => this.deps.tools.includes(row.tool))
@@ -131,6 +129,7 @@ export class UsageService {
   // Reading
 
   private async readAll(): Promise<void> {
+    this.links.clear();
     const pending = await this.changedFiles();
     this.filesLeft = pending.length;
     let saveFailed = false;
@@ -186,7 +185,10 @@ export class UsageService {
         store.setMark(file, { size: from, mtimeMs, offset: from });
         throw err;
       }
-      for (const line of got.lines) this.takeLine(tool, file, line);
+      for (const line of got.lines) {
+        // The error's message may quote the line, so only its kind is logged.
+        try { this.takeLine(tool, file, line); } catch (err) { warn(file, `skipped a line (${err instanceof Error ? err.name : 'error'})`); }
+      }
       store.setMark(file, { size, mtimeMs, offset: got.next });
       from = got.next;
       more = got.more;
@@ -249,7 +251,12 @@ export class UsageService {
     for (const part of parts) {
       dir = path.join(dir, part);
       try {
-        if (!(await this.files.lstat(dir)).isDirectory()) return null;
+        const stat = await this.files.lstat(dir);
+        if (stat.isSymbolicLink() && !this.links.has(dir)) {
+          this.links.add(dir);
+          warn(dir, 'is a symbolic link, so nothing below it is read');
+        }
+        if (!stat.isDirectory()) return null;
       } catch (err) {
         if (!isMissing(err)) warn(dir, messageOf(err));
         return null;
@@ -267,10 +274,17 @@ export class UsageService {
 
   // Quota
 
-  private quota(tool: UsageTool): Promise<ToolQuota> {
-    if (tool === 'claude') return this.claudeNow();
-    if (tool === 'codex') return this.codexNow();
-    return this.grokNow();
+  /**
+   * Starts a read when one is due and waits for all that takes time. Each quota is a function, called when
+   * the answer is put together, so the Codex reading is as new as the totals and the scan state beside it.
+   */
+  private quotas(): Promise<(() => ToolQuota)[]> {
+    this.refresh();
+    return Promise.all(this.deps.tools.map(async (tool) => {
+      if (tool === 'codex') return this.codexNow();
+      const quota = await (tool === 'claude' ? this.claudeNow() : this.grokNow());
+      return () => quota;
+    }));
   }
 
   private async exists(name: string): Promise<boolean> {
@@ -296,10 +310,12 @@ export class UsageService {
     }
   }
 
-  private async codexNow(): Promise<ToolQuota> {
-    if (!await this.exists('.codex')) return noReading('not_installed');
-    const quota = this.deps.store.codexQuota();
-    return quota ? settled(quota, this.deps.now()) : noReading('not_set_up');
+  private async codexNow(): Promise<() => ToolQuota> {
+    if (!await this.exists('.codex')) return () => noReading('not_installed');
+    return () => {
+      const quota = this.deps.store.codexQuota();
+      return quota ? settled(quota, this.deps.now()) : noReading('not_set_up');
+    };
   }
 
   private async grokNow(): Promise<ToolQuota> {

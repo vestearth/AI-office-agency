@@ -408,6 +408,80 @@ test('a file whose read fails half way is finished in the next round', async (t)
   assert.equal((await s.today()).claude, 7);
 });
 
+test('a read that fails once is tried again in the next round and counted once', async (t) => {
+  const s = setup(t);
+  s.write(A, claudeLine('msg_test1', 1) + claudeLine('msg_test2', 2));
+  const open = t.mock.method(fs.promises, 'open', async () => { throw Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' }); }, { times: 1 });
+  await s.round();
+  assert.equal(open.mock.callCount(), 1);
+  assert.equal((await s.today()).claude, 0);
+  assert.equal(s.warnings().length, 1);
+  await s.round();
+  assert.equal((await s.today()).claude, 3);
+  await s.round();
+  assert.equal((await s.today()).claude, 3);
+  assert.equal(s.warnings().length, 1);
+});
+
+test('a line that cannot be handled is skipped with one log line and the rest of the file is read', async (t) => {
+  const s = setup(t);
+  const a = s.write(A, claudeLine('msg_test1', 1) + claudeLine('msg_test2', 2) + claudeLine('msg_test3', 4));
+  const add = s.store.add.bind(s.store);
+  t.mock.method(s.store, 'add', (...args: Parameters<UsageStore['add']>) => {
+    if (args[2].id === 'msg_test2') throw new TypeError('secret words of the line');
+    return add(...args);
+  });
+  await s.round();
+  assert.equal((await s.today()).claude, 5);
+  assert.equal(s.warnings().length, 1);
+  assert.ok(s.warnings()[0].includes(a) && s.warnings()[0].includes('TypeError'));
+  assert.ok(!s.warnings()[0].includes('secret'));
+});
+
+test('a round that changed nothing does not write the totals again', async (t) => {
+  const s = setup(t);
+  const a = s.write(A, claudeLine('msg_test1', 1));
+  await s.round();
+  const totals = path.join(s.root, 'store', 'ai-usage-v1.json');
+  const inode = () => fs.statSync(totals).ino;
+  const first = inode();
+  await s.round();
+  assert.equal(inode(), first);
+  fs.appendFileSync(a, claudeLine('msg_test2', 2));
+  await s.round();
+  assert.notEqual(inode(), first);
+});
+
+test('a tool folder that is a link is not read, and says so once a round', async (t) => {
+  const s = setup(t, { tools: ['codex'] });
+  s.write('elsewhere/sessions/c.jsonl', codexLine('resp_test1', 10));
+  const link = path.join(s.home, '.codex');
+  fs.symlinkSync(path.join(s.home, 'elsewhere'), link);
+  await s.round();
+  assert.equal((await s.today()).codex, 0);
+  assert.equal(s.warnings().length, 1);
+  assert.ok(s.warnings()[0].includes(`${link}:`) && s.warnings()[0].includes('symbolic link'));
+  await s.round();
+  assert.equal(s.warnings().length, 2);
+});
+
+test('an answer that waited for grok gives the codex quota, the totals and the scan of the same moment', async (t) => {
+  let finish = () => {};
+  const gate = new Promise<void>((r) => { finish = r; });
+  const s = setup(t, { tools: ['codex', 'grok'], runGrok: async () => { await gate; return { ok: true, text: GROK_TEXT }; } });
+  s.write(C, codexLine('resp_test1', 10) + codexQuotaText(35, s.clock.ms / 1000 + 3600));
+  const both = Promise.all([s.service.summary(), s.service.days(7)]);
+  await s.service.idle();
+  finish();
+  for (const answer of await both) {
+    assert.equal(answer.scan.state, 'idle');
+    assert.notEqual(answer.scan.finishedAt, null);
+    assert.equal(answer.tools[0].quota.state, 'ok');
+    assert.equal(answer.tools[0].today.output, 10);
+  }
+  assert.equal((await both)[1].rows.length, 1);
+});
+
 test('a grok usage file over 16 MiB is skipped with one log line', async (t) => {
   const w = watched();
   const s = setup(t, { files: w.files });
@@ -480,7 +554,9 @@ test('nothing outside the listed folders is opened', async (t) => {
   assert.ok(w.listed.every((d) => roots.some((r) => d === r || d.startsWith(r + path.sep))));
   assert.ok(!w.listed.some((d) => d.includes('linked')));
   assert.ok(!w.listed.includes(path.join(s.home, '.grok/agent-host/sessions/s1')));
-  assert.deepEqual(s.warnings(), []);
+  // The one root folder that is a link says so; links below the roots are passed over in silence.
+  assert.equal(s.warnings().length, 1);
+  assert.ok(s.warnings()[0].includes(path.join(s.home, '.codex/archived_sessions')));
 });
 
 test('answers carry the office time zone', async (t) => {

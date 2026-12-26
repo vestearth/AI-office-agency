@@ -4,17 +4,24 @@ export interface NewLines { lines: string[]; next: number; more: boolean }
 
 const NEWLINE = 0x0a;
 
+const CHUNK_BYTES = 8 * 1024 * 1024;
+
+/** As readNewLinesStrict, but a file that cannot be read has nothing new. */
+export async function readNewLines(file: string, from: number, chunkBytes = CHUNK_BYTES): Promise<NewLines> {
+  return readNewLinesStrict(file, from, chunkBytes).catch(() => ({ lines: [], next: from, more: false }));
+}
+
 /**
  * Reads the complete lines that start at byte offset `from`. Offsets are bytes.
  * Only text up to the last newline is returned; a trailing unfinished line is
  * neither returned nor skipped. A line longer than one chunk keeps reading
- * until a newline or the end of the file.
+ * until a newline or the end of the file. Rejects when the file cannot be
+ * opened or read.
  */
-export async function readNewLines(file: string, from: number, chunkBytes = 8 * 1024 * 1024): Promise<NewLines> {
+export async function readNewLinesStrict(file: string, from: number, chunkBytes = CHUNK_BYTES): Promise<NewLines> {
   const none: NewLines = { lines: [], next: from, more: false };
-  let handle: fs.promises.FileHandle | null = null;
+  const handle = await fs.promises.open(file, 'r');
   try {
-    handle = await fs.promises.open(file, 'r');
     const size = (await handle.stat()).size;
     if (from >= size) return none;
     const pieces: Buffer[] = [];
@@ -41,9 +48,7 @@ export async function readNewLines(file: string, from: number, chunkBytes = 8 * 
     const next = from + cut;
     const more = (await handle.stat()).size > from + read;
     return { lines, next, more };
-  } catch {
-    return none;
   } finally {
-    if (handle) await handle.close().catch(() => undefined);
+    await handle.close().catch(() => undefined);
   }
 }

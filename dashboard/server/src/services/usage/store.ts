@@ -9,6 +9,7 @@ export interface FileMark { size: number; mtimeMs: number; offset: number }
 const TOTALS_FILE = 'ai-usage-v1.json';
 const IDS_FILE = 'ai-usage-ids-v1.txt';
 const KINDS: (keyof TokenCounts)[] = ['input', 'cacheRead', 'cacheWrite', 'cacheWrite1h', 'output', 'reasoning'];
+const BAD_SHAPE = 'they are not in the expected shape';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const QUOTA_STATES: QuotaState[] = ['ok', 'not_set_up', 'not_installed', 'unreadable'];
 const WINDOW_KINDS: QuotaWindowKind[] = ['five_hour', 'weekly', 'other'];
@@ -31,6 +32,8 @@ function bump(into: TokenCounts, by: TokenCounts, sign: 1 | -1): void {
   for (const k of KINDS) into[k] = Math.max(0, into[k] + sign * by[k]);
 }
 
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const isNoFile = (err: unknown): boolean => (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
@@ -74,21 +77,39 @@ export class UsageStore {
   private ids = new Set<string>();
   private pendingIds: string[] = [];
   private idsNeedNewline = false;
+  /** True while something here is not in the files yet. */
+  private dirty = false;
 
   constructor(private readonly dir: string, private readonly zone: string, private readonly dayOf: (iso: string) => string | undefined) {}
 
+  /**
+   * Takes what the last run saved. Totals that cannot be used are kept as .old files and the store starts
+   * empty; a file that is there but cannot be read makes this throw and nothing on disk is touched, because
+   * the tools delete their own logs and the days in these files cannot always be counted again.
+   */
   load(): void {
     this.reset();
-    try {
-      if (!this.readTotals()) { this.reset(); this.discardFiles(); return; }
-      this.loadIds();
-    } catch {
-      this.reset();
-      this.discardFiles();
+    const totals = this.readFile(TOTALS_FILE);
+    const ids = this.readFile(IDS_FILE);
+    if (totals === null) {
+      if (this.moveAside(IDS_FILE)) this.warnKept('the message ids have no totals beside them');
+      return;
     }
+    const reason = this.takeTotals(totals);
+    if (reason === null) {
+      if (ids !== null) this.takeIds(ids);
+      return;
+    }
+    this.reset();
+    this.moveAside(TOTALS_FILE);
+    // The kept files are one pair: an earlier ids file does not stay beside newer totals.
+    if (!this.moveAside(IDS_FILE)) fs.rmSync(path.join(this.dir, `${IDS_FILE}.old`), { force: true });
+    this.warnKept(`the saved totals cannot be used, ${reason}`);
   }
 
+  /** Writes what changed since the last save; nothing when nothing did. */
   save(): void {
+    if (!this.dirty) return;
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const target = path.join(this.dir, TOTALS_FILE);
     const tmp = `${target}.${process.pid}.tmp`;
@@ -101,10 +122,13 @@ export class UsageStore {
     }
     if (this.pendingIds.length > 0) {
       const text = (this.idsNeedNewline ? '\n' : '') + this.pendingIds.join('\n') + '\n';
+      // An append that fails may have written part of an id; the next one then starts on a new line.
+      this.idsNeedNewline = true;
       fs.appendFileSync(path.join(this.dir, IDS_FILE), text, { mode: 0o600 });
       this.pendingIds = [];
       this.idsNeedNewline = false;
     }
+    this.dirty = false;
   }
 
   mark(file: string): FileMark | undefined {
@@ -114,6 +138,9 @@ export class UsageStore {
 
   setMark(file: string, mark: FileMark): void {
     if (!isMark(mark)) return;
+    const had = this.files.get(file);
+    if (had && had.size === mark.size && had.mtimeMs === mark.mtimeMs && had.offset === mark.offset) return;
+    this.dirty = true;
     this.files.set(file, { size: mark.size, mtimeMs: mark.mtimeMs, offset: mark.offset });
   }
 
@@ -125,6 +152,7 @@ export class UsageStore {
     const last = own.last;
     const replacing = last !== null && last.tool === tool && last.id === row.id;
     if (!replacing && this.ids.has(key)) return false;
+    this.dirty = true;
     if (last && replacing) this.take(own, last);
     const part: Part = { tool, day, model: row.model, tokens: copy(row.tokens) };
     this.put(own, part);
@@ -137,6 +165,7 @@ export class UsageStore {
   }
 
   replaceFile(tool: UsageTool, file: string, rows: UsageRow[]): void {
+    this.dirty = true;
     const own = this.ownOf(file);
     for (const part of own.parts) this.apply(part, -1);
     own.parts = [];
@@ -151,6 +180,7 @@ export class UsageStore {
     const time = Date.parse(at);
     if (Number.isNaN(time) || !readQuota(quota)) return;
     if (this.quota && Date.parse(this.quota.at) > time) return;
+    this.dirty = true;
     this.quota = { at, quota };
   }
 
@@ -222,12 +252,11 @@ export class UsageStore {
     this.ids = new Set();
     this.pendingIds = [];
     this.idsNeedNewline = false;
+    this.dirty = false;
   }
 
-  private discardFiles(): void {
-    for (const name of [TOTALS_FILE, IDS_FILE]) {
-      try { fs.rmSync(path.join(this.dir, name), { force: true }); } catch { /* best effort */ }
-    }
+  private warnKept(reason: string): void {
+    console.warn(`[usage] ${this.dir}: ${reason}; counting starts again and the old files are kept as .old`.replace(/[\r\n]+/g, ' '));
   }
 
   private serialize(): unknown {
@@ -247,60 +276,77 @@ export class UsageStore {
     };
   }
 
-  /** Parses the totals file into this store; false when it is absent or not trustworthy. */
-  private readTotals(): boolean {
-    let text: string;
-    try { text = fs.readFileSync(path.join(this.dir, TOTALS_FILE), 'utf8'); } catch { return false; }
+  /** Takes the totals text into this store; the reason it cannot be used, or null when it was taken. */
+  private takeTotals(text: string): string | null {
     let doc: unknown;
-    try { doc = JSON.parse(text); } catch { return false; }
-    if (!isObj(doc) || doc.v !== 1 || doc.zone !== this.zone) return false;
-    if (!isObj(doc.files) || !isObj(doc.days) || !isObj(doc.own)) return false;
+    try { doc = JSON.parse(text); } catch { return 'they are not JSON'; }
+    if (!isObj(doc)) return BAD_SHAPE;
+    if (doc.v !== 1) return 'they are of another version';
+    if (typeof doc.zone !== 'string') return BAD_SHAPE;
+    if (doc.zone !== this.zone) return `they were counted in time zone ${doc.zone}, not ${this.zone}`;
+    if (!isObj(doc.files) || !isObj(doc.days) || !isObj(doc.own)) return BAD_SHAPE;
 
     for (const [file, raw] of Object.entries(doc.files)) {
-      if (!isMark(raw)) return false;
+      if (!isMark(raw)) return BAD_SHAPE;
       this.files.set(file, { size: raw.size, mtimeMs: raw.mtimeMs, offset: raw.offset });
     }
     for (const [day, rawTools] of Object.entries(doc.days)) {
-      if (!isDay(day) || !isObj(rawTools)) return false;
+      if (!isDay(day) || !isObj(rawTools)) return BAD_SHAPE;
       for (const [tool, rawModels] of Object.entries(rawTools)) {
-        if (!isTool(tool) || !isObj(rawModels)) return false;
+        if (!isTool(tool) || !isObj(rawModels)) return BAD_SHAPE;
         for (const [model, rawTokens] of Object.entries(rawModels)) {
           const tokens = readTokens(rawTokens);
-          if (!tokens) return false;
+          if (!tokens) return BAD_SHAPE;
           this.apply({ tool, day, model, tokens }, 1);
         }
       }
     }
     for (const [file, raw] of Object.entries(doc.own)) {
-      if (!isObj(raw) || !Array.isArray(raw.parts)) return false;
+      if (!isObj(raw) || !Array.isArray(raw.parts)) return BAD_SHAPE;
       const parts: Part[] = [];
       for (const p of raw.parts) {
         const part = readPart(p);
-        if (!part) return false;
+        if (!part) return BAD_SHAPE;
         parts.push(part);
       }
       let last: LastRow | null = null;
       if (raw.last !== null) {
         const part = readPart(raw.last);
-        if (!part || !isObj(raw.last) || typeof raw.last.id !== 'string' || /[\r\n]/.test(raw.last.id)) return false;
+        if (!part || !isObj(raw.last) || typeof raw.last.id !== 'string' || /[\r\n]/.test(raw.last.id)) return BAD_SHAPE;
         last = { ...part, id: raw.last.id };
       }
       this.own.set(file, { last, parts });
     }
     if (doc.codexQuota !== null) {
       const kept = doc.codexQuota;
-      if (!isObj(kept) || typeof kept.at !== 'string') return false;
+      if (!isObj(kept) || typeof kept.at !== 'string') return BAD_SHAPE;
       const quota = readQuota(kept.quota);
-      if (!quota) return false;
+      if (!quota) return BAD_SHAPE;
       this.quota = { at: kept.at, quota };
     }
-    return true;
+    return null;
   }
 
-  private loadIds(): void {
-    let text: string;
-    try { text = fs.readFileSync(path.join(this.dir, IDS_FILE), 'utf8'); } catch { return; }
+  private takeIds(text: string): void {
     for (const line of text.split('\n')) if (line !== '') this.ids.add(line);
     this.idsNeedNewline = text !== '' && !text.endsWith('\n');
+  }
+
+  /** The file's text, or null when there is no such file; any other failure throws with the path. */
+  private readFile(name: string): string | null {
+    const file = path.join(this.dir, name);
+    try { return fs.readFileSync(file, 'utf8'); } catch (err) {
+      if (isNoFile(err)) return null;
+      throw new Error(`cannot read ${file}: ${messageOf(err)}`);
+    }
+  }
+
+  /** Renames a file to <name>.old, over an earlier one; false when there is no such file. */
+  private moveAside(name: string): boolean {
+    const file = path.join(this.dir, name);
+    try { fs.renameSync(file, `${file}.old`); return true; } catch (err) {
+      if (isNoFile(err)) return false;
+      throw new Error(`cannot keep ${file} aside: ${messageOf(err)}`);
+    }
   }
 }

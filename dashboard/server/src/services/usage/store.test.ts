@@ -9,6 +9,9 @@ import type { TokenCounts, ToolQuota } from '@shared/usage';
 
 const TOTALS = 'ai-usage-v1.json';
 const IDS = 'ai-usage-ids-v1.txt';
+const OLD_TOTALS = `${TOTALS}.old`;
+const OLD_IDS = `${IDS}.old`;
+const notRoot = { skip: process.getuid?.() === 0 ? 'root reads every file' : false };
 
 const dayIn = (timeZone: string) => {
   const f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -28,6 +31,10 @@ function tmp(t: TestContext): string {
 const tokens = (over: Partial<TokenCounts> = {}): TokenCounts => ({ input: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, output: 0, reasoning: 0, ...over });
 const row = (id: string, at: string, model: string, over: Partial<TokenCounts> = {}): UsageRow => ({ id, at, model, tokens: tokens(over) });
 const make = (dir: string, zone = 'UTC', dayOf = utcDay) => new UsageStore(dir, zone, dayOf);
+const warnings = (t: TestContext) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  return () => warn.mock.calls.map((c) => c.arguments.join(' '));
+};
 const quota = (plan: string): ToolQuota => ({ state: 'ok', plan, readAt: null, windows: [], detail: null });
 
 test('rows are summed by office day, tool and model', (t) => {
@@ -135,19 +142,25 @@ test('marks survive save and load', (t) => {
   assert.equal(again.mark('/f/none'), undefined);
 });
 
-test('a corrupt totals file starts empty and does not throw', (t) => {
+test('a corrupt totals file starts empty and is kept aside with its ids, with one log line', (t) => {
   const dir = tmp(t);
+  const warned = warnings(t);
   fs.writeFileSync(path.join(dir, TOTALS), '{ not json');
   fs.writeFileSync(path.join(dir, IDS), 'claude:msg_test1\n');
   const s = make(dir);
   assert.doesNotThrow(() => s.load());
   assert.deepEqual(s.today('claude', '2026-01-05'), tokens());
-  assert.equal(fs.existsSync(path.join(dir, IDS)), false);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [OLD_IDS, OLD_TOTALS]);
+  assert.equal(fs.readFileSync(path.join(dir, OLD_TOTALS), 'utf8'), '{ not json');
+  assert.equal(fs.readFileSync(path.join(dir, OLD_IDS), 'utf8'), 'claude:msg_test1\n');
+  assert.equal(warned().length, 1);
+  assert.match(warned()[0], /not JSON.*\.old/);
   assert.equal(s.add('claude', '/f/a', row('msg_test1', '2026-01-05T10:00:00Z', 'model-a', { input: 1 })), true);
 });
 
 test('a readable totals file with a value of the wrong type is treated as corrupt', (t) => {
   const dir = tmp(t);
+  const warned = warnings(t);
   const s = make(dir);
   s.add('claude', '/f/a', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
   s.save();
@@ -157,7 +170,8 @@ test('a readable totals file with a value of the wrong type is treated as corrup
   const again = make(dir);
   assert.doesNotThrow(() => again.load());
   assert.deepEqual(again.today('claude', '2026-01-05'), tokens());
-  assert.equal(fs.existsSync(path.join(dir, IDS)), false);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [OLD_IDS, OLD_TOTALS]);
+  assert.equal(warned().length, 1);
 });
 
 test('a missing ids file keeps the totals and starts with no ids', (t) => {
@@ -172,20 +186,69 @@ test('a missing ids file keeps the totals and starts with no ids', (t) => {
   assert.equal(again.add('claude', '/f/z', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 })), true);
 });
 
-test('a totals file from another time zone is discarded together with its ids', (t) => {
+test('a totals file from another time zone is kept aside together with its ids', (t) => {
   const dir = tmp(t);
+  const warned = warnings(t);
   const s = make(dir, 'UTC');
   s.add('claude', '/f/a', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
   s.save();
+  const kept = [TOTALS, IDS].map((name) => fs.readFileSync(path.join(dir, name), 'utf8'));
   const other = make(dir, 'Asia/Bangkok', dayIn('Asia/Bangkok'));
   other.load();
   assert.deepEqual(other.today('claude', '2026-01-05'), tokens());
-  assert.equal(fs.existsSync(path.join(dir, TOTALS)), false);
-  assert.equal(fs.existsSync(path.join(dir, IDS)), false);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [OLD_IDS, OLD_TOTALS]);
+  assert.deepEqual([OLD_TOTALS, OLD_IDS].map((name) => fs.readFileSync(path.join(dir, name), 'utf8')), kept);
+  assert.equal(warned().length, 1);
+  assert.match(warned()[0], /time zone UTC.*\.old/);
 });
 
-test('an older version number is discarded', (t) => {
+test('only one kept pair stays: the next one replaces both files', (t) => {
   const dir = tmp(t);
+  warnings(t);
+  fs.writeFileSync(path.join(dir, OLD_TOTALS), 'earlier');
+  fs.writeFileSync(path.join(dir, OLD_IDS), 'claude:earlier\n');
+  fs.writeFileSync(path.join(dir, TOTALS), 'corrupt, and there is no ids file');
+  make(dir).load();
+  assert.deepEqual(fs.readdirSync(dir), [OLD_TOTALS]);
+  assert.equal(fs.readFileSync(path.join(dir, OLD_TOTALS), 'utf8'), 'corrupt, and there is no ids file');
+});
+
+test('ids left without their totals are kept aside; an empty folder is nothing to speak of', (t) => {
+  const dir = tmp(t);
+  const warned = warnings(t);
+  const s = make(dir);
+  s.load();
+  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(warned(), []);
+  fs.writeFileSync(path.join(dir, IDS), 'claude:msg_test1\n');
+  s.load();
+  assert.deepEqual(fs.readdirSync(dir), [OLD_IDS]);
+  assert.equal(warned().length, 1);
+  assert.equal(s.add('claude', '/f/a', row('msg_test1', '2026-01-05T10:00:00Z', 'model-a', { input: 1 })), true);
+});
+
+test('a file that is there but cannot be read makes load throw and is left as it was', notRoot, (t) => {
+  for (const name of [TOTALS, IDS]) {
+    const dir = tmp(t);
+    const s = make(dir);
+    s.add('claude', '/f/a', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
+    s.save();
+    const file = path.join(dir, name);
+    const before = fs.readFileSync(file, 'utf8');
+    fs.chmodSync(file, 0);
+    const again = make(dir);
+    assert.throws(() => again.load(), (err: Error) => err.message.includes(file) && err.message.includes('EACCES'));
+    assert.deepEqual(fs.readdirSync(dir).sort(), [IDS, TOTALS]);
+    fs.chmodSync(file, 0o600);
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+    again.load();
+    assert.deepEqual(again.today('claude', '2026-01-05'), tokens({ input: 3 }));
+  }
+});
+
+test('totals of an older version number are kept aside', (t) => {
+  const dir = tmp(t);
+  const warned = warnings(t);
   const s = make(dir);
   s.add('claude', '/f/a', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
   s.save();
@@ -195,7 +258,9 @@ test('an older version number is discarded', (t) => {
   const again = make(dir);
   again.load();
   assert.deepEqual(again.today('claude', '2026-01-05'), tokens());
-  assert.equal(fs.existsSync(path.join(dir, IDS)), false);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [OLD_IDS, OLD_TOTALS]);
+  assert.equal(warned().length, 1);
+  assert.match(warned()[0], /version/);
 });
 
 test('save leaves no temporary file and keeps the files private', (t) => {
@@ -219,6 +284,47 @@ test('a failed save throws and leaves no temporary file', (t) => {
   fs.mkdirSync(path.join(dir, TOTALS));
   assert.throws(() => s.save());
   assert.deepEqual(fs.readdirSync(dir), [TOTALS]);
+});
+
+test('an ids append that stopped half way does not glue two ids together', (t) => {
+  const dir = tmp(t);
+  const s = make(dir);
+  s.add('claude', '/f/a', row('msg_test1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
+  const append = t.mock.method(fs, 'appendFileSync', (file: string) => {
+    fs.writeFileSync(file, 'claude:msg_te');
+    throw new Error('no space left');
+  });
+  assert.throws(() => s.save());
+  append.mock.restore();
+  s.save();
+  assert.equal(fs.readFileSync(path.join(dir, IDS), 'utf8'), 'claude:msg_te\nclaude:msg_test1\n');
+  const again = make(dir);
+  again.load();
+  assert.equal(again.add('claude', '/f/b', row('msg_test1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 })), false);
+});
+
+test('save writes nothing when nothing changed since the last one, and tries again after a failure', (t) => {
+  const dir = tmp(t);
+  const s = make(dir);
+  const file = path.join(dir, TOTALS);
+  s.add('claude', '/f/a', row('m1', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
+  s.setMark('/f/a', { size: 10, mtimeMs: 5, offset: 10 });
+  s.save();
+  const again = make(dir);
+  again.load();
+  const inode = fs.statSync(file).ino;
+  for (const store of [s, again]) {
+    store.setMark('/f/a', { size: 10, mtimeMs: 5, offset: 10 });
+    store.save();
+    assert.equal(fs.statSync(file).ino, inode);
+  }
+  s.setMark('/f/a', { size: 12, mtimeMs: 6, offset: 12 });
+  const rename = t.mock.method(fs, 'renameSync', () => { throw new Error('no space left'); });
+  assert.throws(() => s.save());
+  rename.mock.restore();
+  s.save();
+  again.load();
+  assert.deepEqual(again.mark('/f/a'), { size: 12, mtimeMs: 6, offset: 12 });
 });
 
 test('the newest codex quota wins whatever the order it arrives in', (t) => {

@@ -1,11 +1,16 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { AddressInfo } from 'net';
 import type { AiUsageSettings } from '@shared/officeSettings';
 import http from 'node:http';
 import { hostIsLocal, isLoopback, requestIsLocal, usageRoutes } from './usage';
+import { createUsageService } from '../services/usage/runtime';
 import type { UsageService } from '../services/usage/service';
+import { UsageStore } from '../services/usage/store';
 
 const settings = (over: Partial<AiUsageSettings> = {}): AiUsageSettings => ({ tools: ['claude'], share: false, prices: {}, ...over });
 
@@ -117,6 +122,41 @@ test('a service failure answers 500 and logs once', async (t) => {
   const days = await fetch(`${base}/?days=7`);
   assert.equal(days.status, 500);
   assert.deepEqual(await days.json(), { error: 'failed' });
+});
+
+test('totals that cannot be read answer 500 and are left alone; once readable the next request works', {
+  skip: process.getuid?.() === 0 ? 'root reads every file' : false,
+}, async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-route-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const cacheDir = path.join(root, 'cache');
+  const dayOf = (iso: string) => iso.slice(0, 10);
+  const kept = new UsageStore(cacheDir, 'UTC', dayOf);
+  kept.add('claude', '/f/a', { id: 'msg_test1', at: '2026-01-05T10:00:00Z', model: 'model-a', tokens: { input: 3, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, output: 0, reasoning: 0 } });
+  kept.save();
+  const totals = path.join(cacheDir, 'ai-usage-v1.json');
+  const before = fs.readFileSync(totals, 'utf8');
+  const files = fs.readdirSync(cacheDir);
+  fs.chmodSync(totals, 0);
+
+  // Built and kept as index.ts does it.
+  let service: UsageService | undefined;
+  const build = () => createUsageService({ home: root, cacheDir, zone: 'UTC', dayOf, tools: ['claude'], prices: {}, today: () => '2026-01-05' });
+  const logged = t.mock.method(console, 'error', () => {});
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => (service ??= build()), local: () => true }));
+  const failed = await fetch(`${base}/summary`);
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await failed.json(), { error: 'failed' });
+  assert.equal(logged.mock.callCount(), 1);
+  assert.match(String(logged.mock.calls[0].arguments[1]), /ai-usage-v1\.json.*EACCES/);
+  assert.deepEqual(fs.readdirSync(cacheDir), files);
+
+  fs.chmodSync(totals, 0o600);
+  assert.equal(fs.readFileSync(totals, 'utf8'), before);
+  const answer = await fetch(`${base}/summary`);
+  assert.equal(answer.status, 200);
+  assert.equal(((await answer.json()) as { tools: { today: { input: number } }[] }).tools[0].today.input, 3);
+  await (service as UsageService | undefined)?.idle();
 });
 
 test('the default local check reads the socket of a real request', async (t) => {

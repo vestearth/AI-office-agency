@@ -9,10 +9,10 @@ const GROK_TIMEOUT_MS = 10_000;
 const GROK_MAX_BUFFER = 64 * 1024;
 
 /** The only command this feature runs: `grok usage`, no shell, no other arguments, never in the repository. */
-/** `pathVar` replaces PATH for the child; only tests pass it, production keeps the process environment. */
-export function runGrokUsage(home: string, pathVar?: string): Promise<{ ok: boolean; text: string }> {
+/** `pathVar` replaces PATH for the child; only tests pass it and `timeoutMs`, production keeps the process environment. */
+export function runGrokUsage(home: string, pathVar?: string, timeoutMs = GROK_TIMEOUT_MS): Promise<{ ok: boolean; text: string }> {
   return new Promise((resolve) => {
-    const child = execFile('grok', ['usage'], { timeout: GROK_TIMEOUT_MS, maxBuffer: GROK_MAX_BUFFER, cwd: home, ...(pathVar === undefined ? {} : { env: { ...process.env, PATH: pathVar } }) }, (error, stdout, stderr) => {
+    const child = execFile('grok', ['usage'], { timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: GROK_MAX_BUFFER, cwd: home, ...(pathVar === undefined ? {} : { env: { ...process.env, PATH: pathVar } }) }, (error, stdout, stderr) => {
       resolve({ ok: !error, text: `${stdout}${stderr}` });
     });
     child.stdin?.end();

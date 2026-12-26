@@ -57,3 +57,13 @@ test('runGrokUsage without a grok on PATH answers not ok and does not throw', po
   const result = await runGrokUsage(os.tmpdir(), tempDir(t));
   assert.equal(result.ok, false);
 });
+
+test('runGrokUsage ends a grok that ignores the polite signal', posix, async (t) => {
+  const dir = tempDir(t);
+  // Ends by itself after five seconds, so a failure of this test leaves nothing running.
+  fakeGrok(dir, "trap '' TERM; i=0; while [ $i -lt 5 ]; do /bin/sleep 1; i=$((i+1)); done");
+  const started = Date.now();
+  const result = await runGrokUsage(os.tmpdir(), dir, 500);
+  assert.equal(result.ok, false);
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
+});

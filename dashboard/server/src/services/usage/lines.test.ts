@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { readNewLines } from './lines';
+import { readNewLines, readNewLinesStrict } from './lines';
 
 function tmpFile(content: string | Buffer): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-lines-'));
@@ -62,4 +62,13 @@ test('an offset past the end returns nothing', async () => {
 test('a missing file returns nothing', async () => {
   const file = path.join(os.tmpdir(), 'usage-lines-missing', 'nope.jsonl');
   assert.deepEqual(await readNewLines(file, 7), { lines: [], next: 7, more: false });
+});
+
+test('the strict reader answers the same and rejects when the file cannot be read', async (t) => {
+  const file = tmpFile('one\ntwo\nthr');
+  assert.deepEqual(await readNewLinesStrict(file, 0), { lines: ['one', 'two'], next: 8, more: false });
+  assert.deepEqual(await readNewLinesStrict(file, 8), { lines: [], next: 8, more: false });
+  await assert.rejects(readNewLinesStrict(path.join(os.tmpdir(), 'usage-lines-missing', 'nope.jsonl'), 7), { code: 'ENOENT' });
+  // Opens, but every read fails.
+  await assert.rejects(readNewLinesStrict(path.dirname(file), 0), { code: 'EISDIR' });
 });
