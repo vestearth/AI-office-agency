@@ -21,8 +21,8 @@ export async function readNewLines(file: string, from: number, chunkBytes = 8 * 
     let read = 0;
     let cut = -1;
     while (from + read < size) {
-      const buf = Buffer.alloc(chunkBytes);
-      const { bytesRead } = await handle.read(buf, 0, chunkBytes, from + read);
+      const buf = Buffer.alloc(Math.min(chunkBytes, size - from - read));
+      const { bytesRead } = await handle.read(buf, 0, buf.length, from + read);
       if (bytesRead === 0) break;
       const piece = buf.subarray(0, bytesRead);
       const at = piece.lastIndexOf(NEWLINE);

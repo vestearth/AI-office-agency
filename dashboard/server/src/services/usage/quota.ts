@@ -58,6 +58,7 @@ function codexWindow(raw: unknown): QuotaWindow | null {
 
 /** One Codex log line; null unless it is a token_count event that carries a quota reading. Not settled here. */
 export function codexQuotaLine(line: string): { at: string; quota: ToolQuota } | null {
+  if (!line.includes('token_count')) return null;
   let obj: unknown;
   try { obj = JSON.parse(line); } catch { return null; }
   if (!isRecord(obj) || obj.type !== 'event_msg' || typeof obj.timestamp !== 'string') return null;

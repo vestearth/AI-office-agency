@@ -52,6 +52,7 @@ export function claudeRow(line: string): UsageRow | null {
 }
 
 export function codexRow(line: string): UsageRow | null {
+  if (!line.includes('token_usage_record')) return null;
   const doc = parseObject(line);
   if (!doc || doc.type !== 'token_usage_record') return null;
   const payload = obj(doc.payload);
