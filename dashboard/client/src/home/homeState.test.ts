@@ -161,6 +161,27 @@ describe('home view state', () => {
     expect(todayIn('UTC', now)).toBe('2026-12-26')
   })
 
+  it('todayIn never throws on an unknown zone and reads both sides of midnight', () => {
+    expect(todayIn('Asia/Bangkok', new Date('2026-12-26T16:30:00Z'))).toBe('2026-12-26')
+    expect(() => todayIn('Nowhere/Land', new Date('2026-12-26T17:30:00Z'))).not.toThrow()
+    expect(todayIn('Nowhere/Land', new Date('2026-12-26T17:30:00Z'))).toBe('2026-12-26')
+  })
+
+  it('an open task that starts with the typed id wins over a closed id', () => {
+    const withAl30: HomeResponse = { ...HOME, tasks: [...HOME.tasks, task('AL-30', 'Alpha', 'work', 'Thirty')], closedIds: ['TASK-AL-3'] }
+    expect(searchResult(withAl30, { ...INITIAL_VIEW, query: 'al-3' })).toEqual({ kind: 'open', count: 1 })
+  })
+
+  it('heat level boundaries: 3 is level 2 and 4 is level 3', () => {
+    const cells = heatCells([{ date: '2026-12-01', opened: 2, closed: 1 }, { date: '2026-12-02', opened: 2, closed: 2 }])
+    expect(cells.map((c) => c.level)).toEqual([2, 3])
+  })
+
+  it('busiest group on a tie is the one first in LIST_ORDER', () => {
+    const c = { you: { tasks: 0 }, work: { tasks: 2 }, other: { tasks: 0 }, hold: { tasks: 2 }, quiet: { tasks: 2 }, close: { tasks: 2 } }
+    expect(busiestGroup(c)).toBe('work')
+  })
+
   it('an empty office is a normal input for every function', () => {
     const view = INITIAL_VIEW
     const actions: HomeViewAction[] = [

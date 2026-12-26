@@ -88,11 +88,15 @@ export function heatCells(days: HomeDay[]): { date: string; opened: number; clos
   })
 }
 
-/** The calendar date (YYYY-MM-DD) in the office's time zone. */
+/** The calendar date (YYYY-MM-DD) in the office's time zone; the UTC date when the runtime does not know the zone. */
 export function todayIn(timezone: string, now: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${part('year')}-${part('month')}-${part('day')}`
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+    return `${part('year')}-${part('month')}-${part('day')}`
+  } catch {
+    return now.toISOString().slice(0, 10)
+  }
 }
 
 /** Drops a selection or a focus that the shown tasks or questions no longer contain. */

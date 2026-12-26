@@ -43,13 +43,24 @@ function setup() {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('home loader', () => {
-  it('an answer that arrives after a newer request is dropped', async () => {
+  it('an answer that arrives after a newer answer is dropped', async () => {
     const { loader, requests, published } = setup()
     loader.load()
     loader.load()
     requests[1].resolve(home(2))
     await settle()
     requests[0].resolve(home(1))
+    await settle()
+    expect(published).toEqual([{ status: 'ready', home: home(2), stale: false, error: null }])
+  })
+
+  it('a failure that arrives after a newer success is dropped', async () => {
+    const { loader, requests, published } = setup()
+    loader.load()
+    loader.load()
+    requests[1].resolve(home(2))
+    await settle()
+    requests[0].reject(new Error('timed out'))
     await settle()
     expect(published).toEqual([{ status: 'ready', home: home(2), stale: false, error: null }])
   })
