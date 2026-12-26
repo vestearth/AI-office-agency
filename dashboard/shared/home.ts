@@ -23,3 +23,19 @@ export interface HomeTask {
   checkAfter?: { at: string; what: string; due: boolean };
   reach?: TaskReach;
 }
+
+export type HomeQuestionKind = 'grant' | 'review' | 'check_due' | 'general' | 'prod_round_no_train';
+/** One question the operator has to answer; tasks that wait for the same answer share it. */
+export interface HomeQuestion {
+  /** Stable while its tasks stay the same: 'prod:<project>', 'ref:<TASK-ID>' or the task id. */
+  id: string;
+  kind: HomeQuestionKind; project: string; taskIds: string[];
+  /** The longest idleDays among its tasks. */
+  waitingDays: number | null;
+  /** The recorded question; null when no task of the question recorded one (the client composes it, plan 3). */
+  text: string | null; detail: string | null; textFrom: string | null;
+  /** kind grant: what to grant, on which task. For a prod round these are the release trains only. */
+  grantTargets: { taskId: string; gate: string; action: string; pendingReason: string | null }[];
+  /** A prod-round task that also waits on the operator for something else. */
+  alsoWaits: { taskId: string; kind: WaitKind }[];
+}
