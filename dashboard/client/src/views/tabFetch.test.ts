@@ -6,8 +6,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionKind, GateView, ReleaseLadderResponse, ReleaseLadderTask, ReviewModelResponse, RunSummary } from '../../../shared/types';
 import { RELEASE_LADDER, RUNG_LABEL } from '../../../shared/releaseLadder';
-import App from '../App';
-import { MENU_LABEL } from '../home/homeText';
+import App, { toFrameMenu } from '../App';
+import { frameMenu } from '../officeMenu';
+import { navigateTo } from '../navigation';
+import { FRAME_LABEL, MENU_LABEL } from '../home/homeText';
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream';
 import { ACTION_ORDER } from './actionOrder';
 import { CommandView, resetCommandViewCache } from './CommandView';
@@ -447,4 +449,77 @@ it('shows pending requirements and opens the source for the selected gate', () =
   expect(openStatus).not.toHaveBeenCalled();
   act(() => acceptance.querySelector('button')!.click());
   expect(openStatus).toHaveBeenCalledOnce();
+});
+
+describe('Home data is requested only while the home page is open', () => {
+  const stubStream = () => vi.stubGlobal('EventSource', function () { return Object.assign(new EventTarget(), { close: vi.fn() }); });
+  const withUrl = async (search: string, body: () => Promise<void>) => {
+    const url = window.location.href;
+    stubStream();
+    window.history.replaceState(null, '', search || window.location.pathname);
+    try { await body(); } finally { unmount(); window.history.replaceState(null, '', url); }
+  };
+
+  it('opening at ?tab=monitor sends no /api/home request', async () => {
+    await withUrl('?tab=monitor', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+    });
+  });
+
+  it('opening with no tab sends one, and going from monitor to home sends one', async () => {
+    await withUrl('', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(1);
+    });
+    calls = [];
+    await withUrl('?tab=monitor', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+      act(() => { navigateTo('home'); });
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(1);
+    });
+  });
+});
+
+describe('External links in the frame menu', () => {
+  const view = (links: { id: string; label: string; href: string }[]) => ({
+    name: 'Example Office', projects: [], menu: { release: false, knowledge: false, signals: false }, links, problems: [],
+  });
+  const links = [
+    { id: 'bad', label: 'Plain', href: 'http://example.test/plain' },
+    { id: 'good', label: 'Docs', href: 'https://example.test/docs' },
+  ];
+
+  it('keeps an https link under More and leaves out any other', () => {
+    const office = view(links);
+    const more = toFrameMenu(frameMenu(office), { top: 'more', child: null }, office, () => {}).find((i) => i.id === 'more')!;
+    const external = more.children.filter((c) => c.href !== null);
+    expect(external.map((c) => [c.label, c.href])).toEqual([['Docs', 'https://example.test/docs']]);
+  });
+
+  it('draws it as a new-tab link named with the new-tab note', async () => {
+    const url = window.location.href;
+    vi.stubGlobal('EventSource', function () { return Object.assign(new EventTarget(), { close: vi.fn() }); });
+    window.history.replaceState(null, '', window.location.pathname);
+    try {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(view(links));
+      await flush();
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      const anchors = [...document.querySelectorAll<HTMLAnchorElement>('.frame-sheet a')];
+      expect(anchors).toHaveLength(1);
+      expect(anchors[0].getAttribute('aria-label')).toBe(`Docs (${FRAME_LABEL.newTab})`);
+      expect(anchors[0].getAttribute('target')).toBe('_blank');
+      expect(anchors[0].getAttribute('rel')).toBe('noopener noreferrer');
+      expect(anchors[0].textContent).toBe('Docs');
+    } finally {
+      unmount();
+      window.history.replaceState(null, '', url);
+    }
+  });
 });

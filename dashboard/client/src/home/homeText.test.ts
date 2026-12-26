@@ -362,7 +362,7 @@ describe('copy pinned whole', () => {
   it('constant maps equal the brief', () => {
     expect(GROUP_LABEL).toEqual({ you: 'รอคุณ', work: 'กำลังทำ', other: 'รอคนอื่น', hold: 'คุณสั่งพักไว้', quiet: 'เงียบไปนาน', close: 'เสร็จแล้ว รอปิด' })
     expect(COUNT_LABEL).toEqual({ you: 'เรื่องรอคุณ', work: 'กำลังทำ', other: 'รอคนอื่น', close: 'เสร็จ รอปิด', hold: 'คุณสั่งพักไว้', quiet: 'เงียบไปนาน' })
-    expect(FRAME_LABEL).toEqual({ menu: 'เมนูหลัก', counts: 'สรุปงานเปิด' })
+    expect(FRAME_LABEL).toEqual({ menu: 'เมนูหลัก', counts: 'สรุปงานเปิด', newTab: 'เปิดในแท็บใหม่' })
     expect(MENU_LABEL).toEqual({
       home: 'หน้าแรก', overview: 'ภาพรวม', release: 'ขึ้น prod', more: 'เพิ่มเติม', 'all-tasks': 'งานทั้งหมด',
       attention: 'เรื่องที่ต้องดู', operations: 'สั่งงาน', knowledge: 'ความรู้', office3d: '3D Office',

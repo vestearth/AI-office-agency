@@ -35,8 +35,8 @@ export const COUNT_LABEL: Record<HomeGroup, string> = {
   quiet: GROUP_LABEL.quiet,
 }
 
-/** Accessible names for the frame's menu and its count cards. */
-export const FRAME_LABEL = { menu: 'เมนูหลัก', counts: 'สรุปงานเปิด' }
+/** Accessible names for the frame's menu and its count cards, and the note an external link adds. */
+export const FRAME_LABEL = { menu: 'เมนูหลัก', counts: 'สรุปงานเปิด', newTab: 'เปิดในแท็บใหม่' }
 
 export const MENU_LABEL: Record<string, string> = {
   home: 'หน้าแรก',

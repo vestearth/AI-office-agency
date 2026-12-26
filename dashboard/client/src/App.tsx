@@ -396,7 +396,7 @@ const App: React.FC = () => {
   };
 
   // ---- home areas (task 11 replaces this block with useHomePage(): { home: FrameHome; notice: ReactNode }) ----
-  const { load: homeLoad } = useHome();
+  const { load: homeLoad } = useHome(activeSection === 'home');
   const pending = <div aria-busy="true" />;
   const counts = homeCounts(homeLoad);
   const home: FrameHome = {
@@ -639,7 +639,7 @@ export default App;
 type MenuActive = ReturnType<typeof activeMenuId>;
 
 /** Turns the menu's ids into what the frame draws: labels, the active entry, and what a choice does. */
-function toFrameMenu(entries: MenuEntry[], active: MenuActive, office: OfficeSettingsView | null, go: (target: UrlState) => void): FrameMenuItem[] {
+export function toFrameMenu(entries: MenuEntry[], active: MenuActive, office: OfficeSettingsView | null, go: (target: UrlState) => void): FrameMenuItem[] {
   const linkOf = (id: string) => {
     const at = id.match(/^link:(\d+)$/);
     return at ? office?.links[Number(at[1])] ?? null : null;

@@ -45,8 +45,8 @@ export interface FrameHome {
 export interface FrameProps {
   officeName: string
   menu: FrameMenuItem[]
-  /** Accessible names of the menu (`<nav aria-label>`) and of the group of count cards. */
-  labels: { menu: string; counts: string }
+  /** Accessible names of the menu (`<nav aria-label>`) and of the group of count cards; `newTab` is added to an external link's name. */
+  labels: { menu: string; counts: string; newTab: string }
   /** Controls that are not part of the menu (health, retry), drawn in the top bar. */
   tools: ReactNode
   /** Banners above the content. */

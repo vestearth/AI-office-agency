@@ -42,8 +42,8 @@ export function homeLoader(request: () => Promise<HomeResponse>, publish: (load:
   }
 }
 
-/** Loads the home page on open and again on every dashboard refresh; the page calls the reducer's sync when a new home arrives. */
-export function useHome(): { load: HomeLoad; reload: () => void } {
+/** While `active`, loads the home page when it opens and again on every dashboard refresh; the page calls the reducer's sync when a new home arrives. */
+export function useHome(active: boolean): { load: HomeLoad; reload: () => void } {
   const [load, setLoad] = useState<HomeLoad>({ status: 'loading' })
   const loader = useRef<ReturnType<typeof homeLoader> | null>(null)
   // Declared before useDashboardRefresh so the loader exists when its first refresh runs.
@@ -52,7 +52,8 @@ export function useHome(): { load: HomeLoad; reload: () => void } {
     loader.current = current
     return () => current.stop()
   }, [])
-  const reload = useCallback(() => loader.current?.load(), [])
+  // Inactive: nothing is sent and the last state stays. A change of `active` re-runs the refresh effect, so opening the page loads once.
+  const reload = useCallback(() => { if (active) loader.current?.load() }, [active])
   useDashboardRefresh(reload)
   return { load, reload }
 }

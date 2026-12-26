@@ -13,10 +13,10 @@ const MENU_ICON: Record<string, typeof Home> = { home: Home, overview: BarChart3
 
 const isActive = (item: FrameMenuItem): boolean => item.active
 
-function SheetItem({ item, onChoose }: { item: FrameMenuItem; onChoose: () => void }) {
+function SheetItem({ item, newTab, onChoose }: { item: FrameMenuItem; newTab: string; onChoose: () => void }) {
   if (item.href !== null) {
     return (
-      <a className="frame-sheet-item" href={item.href} target="_blank" rel="noopener noreferrer" onClick={onChoose}>
+      <a className="frame-sheet-item" href={item.href} target="_blank" rel="noopener noreferrer" aria-label={`${item.label} (${newTab})`} onClick={onChoose}>
         <span>{item.label}</span>
         <ExternalLink size={13} aria-hidden="true" />
       </a>
@@ -34,7 +34,7 @@ function SheetItem({ item, onChoose }: { item: FrameMenuItem; onChoose: () => vo
   )
 }
 
-function MenuGroup({ item }: { item: FrameMenuItem }) {
+function MenuGroup({ item, newTab }: { item: FrameMenuItem; newTab: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLLIElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -74,7 +74,7 @@ function MenuGroup({ item }: { item: FrameMenuItem }) {
       {open && (
         <ul id={`frame-sheet-${item.id}`} className="frame-sheet">
           {item.children.map((child) => (
-            <li key={child.id}><SheetItem item={child} onChoose={() => setOpen(false)} /></li>
+            <li key={child.id}><SheetItem item={child} newTab={newTab} onChoose={() => setOpen(false)} /></li>
           ))}
         </ul>
       )}
@@ -129,7 +129,7 @@ export default function Frame({ officeName, menu, labels, tools, notice, home, p
           <nav aria-label={labels.menu}>
             <ul className="frame-menu">
               {menu.map((item) => (item.children.length > 0
-                ? <MenuGroup key={item.id} item={item} />
+                ? <MenuGroup key={item.id} item={item} newTab={labels.newTab} />
                 : <MenuLeaf key={item.id} item={item} />))}
             </ul>
           </nav>
