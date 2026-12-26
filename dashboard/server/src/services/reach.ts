@@ -20,7 +20,10 @@ const PULL_URL = /https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)/g;
 const MAX_DEPTH = 20;
 /** A merge that brought more commits than this is not looked into. */
 const MAX_BROUGHT = 50;
+/** A longer list ends in "and N more". */
 const MAX_LISTED = 5;
+/** An id of this length in ran.ref is taken for a commit; a shorter one may be a request id, a date or an image tag. */
+const FULL_ID = 40;
 const CHECKS_AT_ONCE = 4;
 
 /** Commit ids in completion_gates.*.ran.ref and pull-request URLs anywhere in status.yaml. Pure. */
@@ -52,10 +55,16 @@ function lastFetch(repoPath: string): string | null {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const commitIds = (stdout: string) => stdout.split('\n').filter((line) => /^[0-9a-f]{40,64}$/.test(line));
+const short = (sha: string) => sha.slice(0, 7);
+const listed = (items: string[]) => items.slice(0, MAX_LISTED).join(', ') + (items.length > MAX_LISTED ? ` and ${items.length - MAX_LISTED} more` : '');
+/** In a partial clone git would download a missing object and write it there; this makes it fail instead. */
+const gitWithoutDownloads: typeof git = (cwd, args, timeoutMs) => git(cwd, args, timeoutMs, { GIT_NO_LAZY_FETCH: '1' });
 const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split('\n')[0];
 
 /** What git said about a task; the time of the last fetch is read apart, because it moves without any ref moving. */
 interface Finding { state: ReachState; repos: string[]; detail: string }
+/** Filled while a task is examined, so that an answer cut short by a git failure still carries it. */
+interface Seen { repos: Set<string>; shortIdsNotFound: number }
 /** The clones and their refs as one lookup sees them. */
 interface Snapshot { clones: RepoInfo[]; refs: (repo: RepoInfo) => Promise<string> }
 
@@ -64,7 +73,7 @@ export class ReachService {
 
   constructor(
     private readonly reposDir: string,
-    private readonly run: typeof git = git,
+    private readonly run: typeof git = gitWithoutDownloads,
     private readonly fetchedAt: (repoPath: string) => string | null = lastFetch,
   ) {}
 
@@ -110,7 +119,11 @@ export class ReachService {
   private async find(clones: RepoInfo[], refs: Snapshot['refs'], taskId: string, status: Record<string, any>, project: ProjectSettings, destination: string): Promise<Finding> {
     const globs = project.repos.flatMap((rule) => rule.match);
     const owns = (name: string) => globs.some((glob) => globMatches(glob, name));
-    const held = new Set<string>();
+    const seen: Seen = { repos: new Set(), shortIdsNotFound: 0 };
+    const finding = (state: ReachState, detail: string): Finding => ({
+      state, repos: [...seen.repos].sort(),
+      detail: seen.shortIdsNotFound > 0 ? `${detail}; ${seen.shortIdsNotFound} id(s) from ran.ref not found in the clones` : detail,
+    });
     try {
       const evidence = reachEvidence(status);
       const watched = clones.filter((c) => owns(c.name));
@@ -119,63 +132,94 @@ export class ReachService {
       const cached = this.cache.get(taskId);
       if (cached?.key === key) return cached.finding;
       const prs = evidence.prs.filter((pr) => owns(pr.repo));
-      const finding = await this.examine(taskId, { shas: evidence.shas, prs }, watched, destination, held);
-      this.cache.set(taskId, { key, finding });
-      return finding;
+      const [state, detail] = await this.examine(taskId, { shas: evidence.shas, prs }, watched, destination, seen);
+      const found = finding(state, detail);
+      this.cache.set(taskId, { key, finding: found });
+      return found;
     } catch (error) {
       // Not cached: the next look may succeed.
-      return { state: 'unknown', repos: [...held].sort(), detail: firstLine(error) };
+      return finding('unknown', firstLine(error));
     }
   }
 
-  /** `held` collects the repositories with evidence as they are found, so a failure can still name them. */
-  private async examine(taskId: string, { shas, prs }: ReachEvidence, watched: RepoInfo[], destination: string, held: Set<string>): Promise<Finding> {
+  private async examine(taskId: string, { shas, prs }: ReachEvidence, watched: RepoInfo[], destination: string, seen: Seen): Promise<[ReachState, string]> {
     const commits = new Map<string, { repo: RepoInfo; sha: string }>();
     const add = (repo: RepoInfo, sha: string) => {
-      held.add(repo.name);
+      seen.repos.add(repo.name);
       commits.set(`${repo.name} ${sha}`, { repo, sha });
     };
 
+    const notFound = new Set(shas);
     for (const repo of watched) {
       for (const id of shas) {
         const sha = await this.ask(repo, ['rev-parse', '--verify', '--quiet', `${id}^{commit}`]);
-        if (sha !== null) add(repo, sha.trim());
+        if (sha === null) continue;
+        notFound.delete(id);
+        add(repo, sha.trim());
       }
       const named = await this.read(repo, ['log', '--remotes', '--no-merges', '--format=%H', '-E', `--grep=${escapeRe(taskId)}([^0-9]|$)`]);
       for (const sha of commitIds(named)) add(repo, sha);
     }
 
+    const absent = [...notFound].filter((id) => id.length === FULL_ID);
+    seen.shortIdsNotFound = notFound.size - absent.length;
+
     const uncloned = new Set<string>();
     const missing: string[] = [];
     for (const { repo: name, number } of prs) {
-      held.add(name);
+      seen.repos.add(name);
       const repo = watched.find((c) => c.name === name);
       if (!repo) { uncloned.add(name); continue; }
-      const [sha] = commitIds(await this.read(repo, ['log', '--remotes', '-1', '--format=%H', '-E', `--grep=^Merge pull request #${number} |\\(#${number}\\)$`]));
-      if (sha) add(repo, sha);
-      else missing.push(`${name} PR #${number}`);
+      const merged = await this.pullCommits(repo, number);
+      if (merged.length === 0) missing.push(`${name} PR #${number}`);
+      for (const sha of merged) add(repo, sha);
     }
 
-    const repos = [...held].sort();
-    if (uncloned.size > 0) return { state: 'unknown', repos, detail: `not cloned here: ${[...uncloned].sort().join(', ')}` };
+    if (uncloned.size > 0) return ['unknown', `not cloned here: ${[...uncloned].sort().join(', ')}`];
+    if (absent.length > 0) return ['unknown', `commit ${listed(absent.map(short))} recorded in ran.ref is in no local clone of the project`];
     const target = `refs/remotes/origin/${destination}`;
     const without: string[] = [];
-    for (const repo of watched.filter((c) => held.has(c.name))) {
+    const holders = watched.filter((c) => seen.repos.has(c.name));
+    for (const repo of holders) {
       if (await this.ask(repo, ['rev-parse', '--verify', '--quiet', `${target}^{commit}`]) === null) without.push(repo.name);
     }
-    if (without.length > 0) return { state: 'unknown', repos, detail: `no branch origin/${destination} in ${without.join(', ')}` };
+    if (without.length > 0) return ['unknown', `no branch origin/${destination} in ${without.join(', ')}`];
     const total = commits.size + missing.length;
-    if (total === 0) return { state: 'unknown', repos, detail: 'no commit or pull request of this task in the local clones' };
+    if (total === 0) return ['unknown', 'no commit or pull request of this task in the local clones'];
 
     const lost: string[] = [];
     for (const { repo, sha } of commits.values()) {
-      if (!await this.hasReached(repo, sha, target)) lost.push(`${repo.name} ${sha.slice(0, 7)}`);
+      if (!await this.hasReached(repo, sha, target)) lost.push(`${repo.name} ${short(sha)}`);
     }
     lost.push(...missing);
     const summary = `${total - lost.length} of ${total} commits on origin/${destination}`;
-    if (lost.length === 0) return { state: 'reached', repos, detail: summary };
-    const more = lost.length > MAX_LISTED ? ` and ${lost.length - MAX_LISTED} more` : '';
-    return { state: 'not_reached', repos, detail: `${summary}; missing: ${lost.slice(0, MAX_LISTED).join(', ')}${more}` };
+    if (lost.length > 0) return ['not_reached', `${summary}; missing: ${listed(lost)}`];
+
+    const reverted: string[] = [];
+    for (const repo of holders) {
+      const ids = await this.revertedIds(repo, target);
+      for (const commit of commits.values()) {
+        if (commit.repo === repo && ids.some((id) => commit.sha.startsWith(id))) reverted.push(`${repo.name} ${short(commit.sha)}`);
+      }
+    }
+    if (reverted.length > 0) return ['unknown', `reverted on origin/${destination}: ${listed(reverted)}; check by hand`];
+    return ['reached', summary];
+  }
+
+  /** The remote commits whose subject carries the pull request's number; a mention in a message body does not count. */
+  private async pullCommits(repo: RepoInfo, number: number): Promise<string[]> {
+    // --grep looks at every line of a message, so the subject is checked again here.
+    const log = await this.read(repo, ['log', '--remotes', '--format=%H %s', '-E', `--grep=^Merge pull request #${number} |\\(#${number}\\)$`]);
+    return log.split('\n').flatMap((line) => {
+      const [, sha, subject] = /^([0-9a-f]{40,64}) (.*)$/.exec(line) ?? [];
+      return sha && (subject.startsWith(`Merge pull request #${number} `) || subject.endsWith(`(#${number})`)) ? [sha] : [];
+    });
+  }
+
+  /** The ids, possibly shortened, that commits on the target say they revert. */
+  private async revertedIds(repo: RepoInfo, target: string): Promise<string[]> {
+    const bodies = await this.read(repo, ['log', target, '--format=%B', '--grep=This reverts commit ']);
+    return [...bodies.matchAll(/This reverts commit ([0-9a-f]{4,64})\b/g)].map(([, id]) => id);
   }
 
   /** On the target itself, or every commit it brought is there, as itself or as a copy. */

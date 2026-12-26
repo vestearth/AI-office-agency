@@ -805,14 +805,15 @@ answers "what is failing in a running service that no run owns yet?".
 
 ### Has the code reached the destination branch?
 
-For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches, so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
+For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
 
 - Evidence is any of these:
   - a commit id in `completion_gates.<gate>.ran.ref` that exists in a clone (in several clones, it counts in each)
-  - the merge commit of a GitHub pull-request URL found anywhere in `status.yaml`; a pull request whose merge commit is not in the clone has not reached
+  - the commits of a GitHub pull-request URL found anywhere in `status.yaml`: every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
   - a non-merge commit on any remote branch whose message names the task id
 - A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
-- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, or a repository with evidence but no destination branch gives `unknown`
+- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence but no destination branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
+- When everything is on the destination, its history is searched for `This reverts commit <id>`. An evidence commit named there gives `unknown`, to be checked by hand
 - A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
 
 What the check does not know:
@@ -820,3 +821,5 @@ What the check does not know:
 - A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
 - A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
 - Commits in a repository that no `match` of the project covers are not looked at
+- A shorter id in `ran.ref` that no clone has is skipped, because it may be a request id, a date or an image tag; `detail` counts these
+- Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`

@@ -36,6 +36,10 @@ class Clone {
     this.git('commit', '-q', '-m', message);
     return this.git('rev-parse', 'HEAD');
   }
+  /** Gives the last commit a committer date. */
+  amendAt(date: string) {
+    execFileSync('git', ['commit', '-q', '--amend', '--no-edit'], { cwd: this.dir, env: { ...process.env, GIT_COMMITTER_DATE: date } });
+  }
   push(...refs: string[]) { this.git('push', '-q', 'origin', ...refs); }
   /** Runs `change` with prod checked out, pushes prod, and returns to main. */
   onProd<T>(change: () => T): T {
@@ -70,6 +74,7 @@ function lab(t: TestContext) {
     return clone;
   };
   return {
+    root,
     reposDir,
     cloneOf,
     originOf: (name: string) => path.join(root, `${name}.git`),
@@ -450,4 +455,166 @@ test('the check never writes: every git subcommand it runs is on the read-only l
   const { run, commands } = recorder();
   await new ReachService(reposDir, run).check(TASK, { ...ranRef(merge), note: pull('svc-api', 12) }, BETA);
   assert.deepEqual([...new Set(commands())].sort(), [...READ_ONLY].sort());
+});
+
+test('a commit that only mentions a pull request in its body does not stand in for its merge', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const { merge } = api.mergePull(12);
+  api.onProd(() => {
+    api.commit('docs: note\n\nstill waiting for the release of (#12)\nMerge pull request #12 is on main');
+    // Newer than the merge, whatever second the test runs in.
+    api.amendAt('2090-01-01T00:00:00Z');
+  });
+
+  const reach = await new ReachService(reposDir).check(TASK, { note: pull('svc-api', 12) }, BETA);
+  assert.equal(reach?.state, 'not_reached');
+  assert.equal(reach?.detail, `0 of 1 commits on origin/prod; missing: svc-api ${merge.slice(0, 7)}`);
+});
+
+test('a pull request number matches whole, never as part of a longer one', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  api.onProd(() => ['fix: a (#123)', 'fix: b (#112)', 'Merge pull request #123 from acme/x', 'Merge pull request #112 from acme/y'].forEach((m) => api.commit(m)));
+
+  const reach = await new ReachService(reposDir).check(TASK, { note: pull('svc-api', 12) }, BETA);
+  assert.equal(reach?.detail, '0 of 1 commits on origin/prod; missing: svc-api PR #12');
+});
+
+test('every commit whose subject carries the pull request must be on the destination', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const status = { note: pull('svc-api', 12) };
+  const first = api.commit('feat: change (#12)');
+  api.push('main');
+  api.onProd(() => api.git('cherry-pick', first));
+  // The squash commit on main and its copy on prod.
+  const copied = await new ReachService(reposDir).check(TASK, status, BETA);
+  assert.equal(copied?.state, 'reached');
+  assert.equal(copied?.detail, '2 of 2 commits on origin/prod');
+
+  const second = api.commit('feat: the rest (#12)');
+  api.push('main');
+  const reach = await new ReachService(reposDir).check(TASK, status, BETA);
+  assert.equal(reach?.state, 'not_reached');
+  assert.equal(reach?.detail, `2 of 3 commits on origin/prod; missing: svc-api ${second.slice(0, 7)}`);
+});
+
+test('an evidence commit reverted on the destination is unknown, never reached', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const sha = api.onProd(() => {
+    const fix = api.commit('fix: x (TASK-BE-205)');
+    api.git('revert', '--no-edit', fix);
+    return fix;
+  });
+
+  const reach = await new ReachService(reposDir).check(TASK, {}, BETA);
+  assert.equal(reach?.state, 'unknown');
+  assert.deepEqual(reach?.repos, ['svc-api']);
+  assert.equal(reach?.detail, `reverted on origin/prod: svc-api ${sha.slice(0, 7)}; check by hand`);
+});
+
+test('a revert that names a shortened id is matched by prefix', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const sha = api.onProd(() => {
+    const fix = api.commit('fix: one');
+    api.commit(`Roll back\n\nThis reverts commit ${fix.slice(0, 9)} (fix: one, 2026-01-01).`);
+    return fix;
+  });
+  assert.equal((await new ReachService(reposDir).check(TASK, ranRef(sha), BETA))?.state, 'unknown');
+});
+
+test('a revert of an unrelated commit on the destination changes nothing', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const sha = api.onProd(() => {
+    const fix = api.commit('fix: one');
+    api.git('revert', '--no-edit', api.commit('fix: other'));
+    return fix;
+  });
+  const reach = await new ReachService(reposDir).check(TASK, ranRef(sha), BETA);
+  assert.equal(reach?.state, 'reached');
+  assert.equal(reach?.detail, '1 of 1 commits on origin/prod');
+});
+
+test('reverts are looked for once per repository, and only when everything is on the destination', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const [api, web] = ['svc-api', 'svc-web'].map((name) => repo(name));
+  const reverted = api.onProd(() => {
+    const fix = api.commit('fix: one');
+    api.git('revert', '--no-edit', fix);
+    return fix;
+  });
+  const second = web.onProd(() => web.commit('fix: two'));
+  const left = web.commit('fix: three');
+  web.push('main');
+  const { calls, run } = recorder();
+  const service = new ReachService(reposDir, run);
+  const revertLogs = () => calls.filter((c) => c.args.some((a) => a.includes('This reverts commit'))).map((c) => path.basename(c.cwd));
+
+  assert.equal((await service.check(TASK, ranRef(`${reverted} ${left}`), BETA))?.state, 'not_reached');
+  assert.deepEqual(revertLogs(), []);
+  assert.equal((await service.check(TASK, ranRef(`${reverted} ${second} ${web.git('rev-parse', 'origin/prod~1')}`), BETA))?.state, 'unknown');
+  assert.deepEqual(revertLogs(), ['svc-api', 'svc-web']);
+});
+
+test('a full commit id that no clone has is unknown, even when other evidence has reached', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  api.onProd(() => api.commit('fix: x (TASK-BE-205)'));
+  const absent = '1a2b3c4d5e6f'.padEnd(40, '0');
+
+  const reach = await new ReachService(reposDir).check(TASK, ranRef(`svc-web ${absent}`), BETA);
+  assert.equal(reach?.state, 'unknown');
+  assert.deepEqual(reach?.repos, ['svc-api']);
+  assert.match(reach!.detail, /^commit 1a2b3c4 recorded in ran\.ref is in no local clone/);
+
+  // Found in one clone is found: the other clones need not have it.
+  repo('svc-web');
+  assert.equal((await new ReachService(reposDir).check(TASK, ranRef(api.git('rev-parse', 'origin/prod')), BETA))?.state, 'reached');
+});
+
+test('shorter ids that no clone has are skipped, and counted in the detail', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const service = new ReachService(reposDir);
+  const suffix = (n: number) => `; ${n} id(s) from ran.ref not found in the clones`;
+
+  const none = await service.check(TASK, ranRef('request e84bafa098a1a4f6bf5a8c4969429b8d'), BETA);
+  assert.equal(none?.state, 'unknown');
+  assert.ok(none?.detail.endsWith(suffix(1)));
+
+  const reached = await service.check(TASK, ranRef(`${api.git('rev-parse', 'origin/prod')} svc-web 1a2b3c4d5e6f`), BETA);
+  assert.equal(reached?.state, 'reached');
+  assert.equal(reached?.detail, `1 of 1 commits on origin/prod${suffix(1)}`);
+
+  const sha = api.commit('fix: one');
+  const left = await service.check(TASK, ranRef(`${sha} 1a2b3c4d5e6f 20260101`), BETA);
+  assert.equal(left?.detail, `0 of 1 commits on origin/prod; missing: svc-api ${sha.slice(0, 7)}${suffix(2)}`);
+});
+
+test('a partial clone is not filled in: what it has not downloaded is unknown', async (t) => {
+  const { root, repo, reposDir, originOf } = lab(t);
+  const api = repo('svc-api');
+  const sha = api.commit('fix: one');
+  api.push('main');
+  api.onProd(() => api.git('cherry-pick', sha));
+  // The origin serves filtered clones and single objects, so a lazy download would succeed.
+  sh(originOf('svc-api'), 'config', 'uploadpack.allowFilter', 'true');
+  sh(originOf('svc-api'), 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+  const partial = path.join(root, 'partial');
+  fs.mkdirSync(partial);
+  sh(root, 'clone', '-q', '--no-checkout', '--filter=blob:none', `file://${originOf('svc-api')}`, path.join(partial, 'svc-api'));
+  const packs = () => fs.readdirSync(path.join(partial, 'svc-api', '.git', 'objects', 'pack')).sort();
+  const before = packs();
+  assert.ok(before.some((name) => name.endsWith('.promisor')), 'the clone is partial');
+
+  const reach = await new ReachService(partial).check(TASK, ranRef(sha), BETA);
+  assert.deepEqual(packs(), before);
+  assert.equal(reach?.state, 'unknown');
+  assert.match(reach!.detail, /^svc-api: git cherry: /);
+  // The full clone of the same origin answers.
+  assert.equal((await new ReachService(reposDir).check(TASK, ranRef(sha), BETA))?.state, 'reached');
 });
