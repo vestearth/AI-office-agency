@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import type { AddressInfo } from 'net';
-import homeRoutes, { homeReach } from './home';
+import homeRoutes, { homeBusy, homeReach } from './home';
 import { globalReviewModel } from '../services/reviewModel';
 import { appendixScanRows } from '../testing/homeAppendix';
 
@@ -36,6 +36,18 @@ test('GET /api/home answers with the home view', async (t) => {
   ]);
   assert.equal(body.openTotal, 28);
   assert.equal(scan.mock.callCount(), 1);
+});
+
+test('GET /api/home marks tasks that have a step in flight', async (t) => {
+  t.mock.method(globalReviewModel, 'getScan', async () => appendixScanRows());
+  t.mock.method(homeReach, 'lookup', async () => new Map());
+  t.mock.method(homeBusy, 'taskIds', () => ['TASK-AL-102']);
+
+  const res = await getHome(t);
+
+  const body = await res.json() as { tasks: { taskId: string; busy: boolean }[] };
+  assert.equal(body.tasks.length, 28);
+  assert.deepEqual(body.tasks.filter((task) => task.busy).map((task) => task.taskId), ['TASK-AL-102']);
 });
 
 test('GET /api/home logs the caught exception and keeps the generic 500 body', async (t) => {

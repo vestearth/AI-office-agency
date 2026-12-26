@@ -629,4 +629,17 @@ router.post('/:id/stop', (req, res) => {
   catch (err) { return res.status(404).json({ error: err instanceof Error ? err.message : 'Stop failed.' }); }
 });
 
+/**
+ * The ids of the tasks that have a step in flight: a launch that is running or stopping, a role chain still going,
+ * or a queued item waiting or starting. Knowledge rounds belong to no task. Read-only: it starts nothing.
+ */
+export function tasksInFlight(): string[] {
+  const ids = [
+    ...officeLauncher.active().filter((l) => l.kind === 'task' && (l.status === 'running' || l.status === 'stopping')).map((l) => l.key),
+    ...chains.running().map((c) => c.taskId),
+    ...queue.view().items.filter((i) => i.kind === 'task').map((i) => i.key),
+  ];
+  return [...new Set(ids)];
+}
+
 export default router;

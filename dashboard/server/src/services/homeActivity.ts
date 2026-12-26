@@ -1,6 +1,6 @@
 import type { AgentAction, HomeAgent, HomeAgentMove, HomeDay } from '@shared/home';
 import { closedAtMs, timestamp, type HistoryEntry } from './flowInsights';
-import { isOpen } from './homeGroups';
+import { TASK_ORDER, isActivity, isOpen } from './homeGroups';
 import { addDays, dayOf, localDay, mondayOf } from './officeTime';
 import type { ReviewScanRow } from './reviewModel';
 import { asObject, rowOperator } from './runScanner';
@@ -46,7 +46,6 @@ export function agentAction(phase: string): { action: AgentAction; detail?: stri
 
 interface CountedRow { ms: number; taskId: string; row: ReviewScanRow; phase: unknown }
 
-const byTaskId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
 function historyOf(row: ReviewScanRow): unknown[] {
   return Array.isArray(row.status.history) ? row.status.history : [];
@@ -71,6 +70,8 @@ export function buildAgents(rows: ReviewScanRow[], now: Date): { agents: HomeAge
       const ms = timestamp(item.at);
       if (!operator || !Number.isFinite(ms)) continue;
       counted = true;
+      // Bookkeeping rows (a hold, a question, carries, an answer...) say nothing about what the tool did.
+      if (!isActivity(item)) continue;
       const list = byOperator.get(operator) ?? [];
       list.push({ ms, taskId: row.summary.taskId, row, phase: item.phase });
       byOperator.set(operator, list);
@@ -87,11 +88,11 @@ export function buildAgents(rows: ReviewScanRow[], now: Date): { agents: HomeAge
       if (!have || c.ms >= have.ms) latest.set(c.taskId, c);
     }
     const recent = [...latest.values()]
-      .sort((a, b) => b.ms - a.ms || byTaskId(a.taskId, b.taskId))
+      .sort((a, b) => b.ms - a.ms || TASK_ORDER.compare(a.taskId, b.taskId))
       .slice(0, RECENT_TASKS);
     const inWindow = list.filter((c) => c.ms >= since);
     return {
-      operator, newest: Math.max(...list.map((c) => c.ms)), recent: recent.map(moveOf),
+      operator, newest: list.reduce((newest, c) => Math.max(newest, c.ms), -Infinity), recent: recent.map(moveOf),
       last30: { rows: inWindow.length, tasks: new Set(inWindow.map((c) => c.taskId)).size },
     };
   });

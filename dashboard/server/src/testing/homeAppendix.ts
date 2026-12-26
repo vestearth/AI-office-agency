@@ -65,6 +65,7 @@ export function appendixFacts(): HomeFacts[] {
     prodGrant: row.train ? 'missing' : 'none',
     lastHistoryAt: new Date(row.last).toISOString(),
     question: null,
+    answered: null,
   }));
 }
 

@@ -245,3 +245,33 @@ test('the home view has no reach problem when the lookup answers in time', async
   const home = await new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, async () => new Map(), clock).get();
   assert.equal(home.reachProblem, null);
 });
+
+test("projects[].open counts by the entry's prefixes", () => {
+  const twin: ProjectSettings[] = [
+    { name: 'Alpha', prefixes: ['AL'], repos: [], readOnlyRepos: [], releaseBranches: [] },
+    { name: 'Alpha', prefixes: ['AX'], repos: [], readOnlyRepos: [], releaseBranches: [] },
+  ];
+  const home = build([rowLike('TASK-AL-1'), rowLike('TASK-AX-1'), rowLike('TASK-AX-2'), rowLike('TASK-ZZ-1'), rowLike('TASK-7')], twin);
+  assert.deepEqual(home.projects.map((p) => [p.name, p.prefixes, p.open]), [
+    ['Alpha', ['AL'], 1], ['Alpha', ['AX'], 2], ['TASK', [], 1], ['ZZ', ['ZZ'], 1],
+  ]);
+});
+
+test('the agent strip skips bookkeeping rows', () => {
+  const at = (days: number) => new Date(APPENDIX_NOW.getTime() - days * 86_400_000).toISOString();
+  const row = rowLike('TASK-AL-1');
+  row.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'claude', phase: 'pending -> assigned', at: at(5) },
+    { agent: 'dev', operator: 'claude', phase: 'carries: +TASK-AL-9', at: at(0) },
+    { agent: 'dev', operator: 'claude', phase: 'gate review: after += qa', at: at(0) },
+  ] };
+  const [claude] = buildHome([row], APPENDIX_PROJECTS, new Map(), APPENDIX_NOW, ZONE).agents;
+  assert.deepEqual([claude.recent.map((m) => [m.action, m.at]), claude.last30.rows], [[['moved', at(5)]], 1]);
+});
+
+test('busy task ids reach the tasks, and a missing set means none are busy', () => {
+  const rows = [rowLike('TASK-AL-1'), rowLike('TASK-AL-2')];
+  const busy = (set?: ReadonlySet<string>) => buildHome(rows, APPENDIX_PROJECTS, new Map(), APPENDIX_NOW, ZONE, null, set).tasks.map((t) => [t.taskId, t.busy]);
+  assert.deepEqual(busy(new Set(['TASK-AL-2'])), [['TASK-AL-1', false], ['TASK-AL-2', true]]);
+  assert.deepEqual(busy(), [['TASK-AL-1', false], ['TASK-AL-2', false]]);
+});

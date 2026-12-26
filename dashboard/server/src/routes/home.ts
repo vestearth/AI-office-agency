@@ -9,7 +9,11 @@ import { globalReviewModel } from '../services/reviewModel';
 const router = Router();
 /** Exported so that a test can replace its lookup instead of reading real clones. */
 export const homeReach = new ReachService(config.reposDir);
-const service = new HomeService(globalReviewModel, officeSettings.projects, (open) => homeReach.lookup(open));
+/** The ids of the tasks with a step in flight; index.ts points it at routes/launch.ts, so this router does not load the launcher. */
+export const homeBusy = { taskIds: (): string[] => [] };
+const service = new HomeService(
+  globalReviewModel, officeSettings.projects, (open) => homeReach.lookup(open), undefined, () => new Set(homeBusy.taskIds()),
+);
 
 router.get('/', async (_req, res) => {
   try {

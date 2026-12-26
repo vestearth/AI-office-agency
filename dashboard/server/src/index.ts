@@ -13,11 +13,11 @@ import decisionRoutes from './routes/decisions';
 import identityRoutes from './routes/identity';
 import reportRoutes from './routes/reports';
 import knowledgeReviewRoutes from './routes/knowledgeReviews';
-import launchRoutes from './routes/launch';
+import launchRoutes, { tasksInFlight } from './routes/launch';
 import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
-import homeRoutes from './routes/home';
+import homeRoutes, { homeBusy } from './routes/home';
 import { officeSettings } from './office';
 import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
 import { setOfficeTimeZone } from './services/officeTime';
@@ -62,6 +62,7 @@ app.use('/api/launch', launchRoutes);
 app.use('/api/signals', signalRoutes);
 app.use('/api/authorizations', authorizationRoutes);
 app.use('/api/office', officeRoutes);
+homeBusy.taskIds = tasksInFlight;
 app.use('/api/home', homeRoutes);
 
 // Serve the built client same-origin when a build exists. Guarded on the dist

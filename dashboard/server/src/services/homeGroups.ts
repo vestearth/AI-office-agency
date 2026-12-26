@@ -13,7 +13,7 @@ import { asObject } from './runScanner';
 // Home: every open task in exactly one of six groups, with the reason. Pure functions
 // over the review model's scan: no file is read here and `now` always comes in.
 
-/** A task with a history row this recent (office calendar days) is being worked on. */
+/** A task with a history row this recent (office calendar days) is being worked on; idle days count real activity only, never bookkeeping rows. */
 const ACTIVE_DAYS = 3;
 
 /** What the rules read about one task. */
@@ -26,7 +26,10 @@ export interface HomeFacts {
   awaitingGrant: { gate: string; action: string; pendingReason: string | null }[];
   /** A release train's deploy_production grant: none = it has no gate bound to that action. */
   prodGrant: 'granted' | 'missing' | 'none';
+  /** The latest history row that is not bookkeeping (see BOOKKEEPING), else updated_at, else created_at. */
   lastHistoryAt: string | null;
+  /** The latest answer row (yes, continue, granted) with no real activity after it. */
+  answered: HomeTask['answered'];
   question: { text: string; detail: string | null } | null;
 }
 
@@ -74,9 +77,20 @@ function prodGrantOf(gateView: GateView | null): HomeFacts['prodGrant'] {
   return gates.every((gate) => gate.resolved || gate.grant === 'available') ? 'granted' : 'missing';
 }
 
-/** Rows the office's scripts (update-hold, update-question, update-check-after, update-waits-on) add when a field is set or cleared. */
-const BOOKKEEPING = /^(hold|question|check_after|waits_on):/;
-const isActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && BOOKKEEPING.test(row.phase));
+/**
+ * Rows the office's scripts add when they only record a field or an answer: hold, question, check_after, waits_on,
+ * carries, answer, and the gate rows that add a prerequisite or a record requirement. A gate row that moves a
+ * status (`gate x: pending -> pass`) is real activity.
+ */
+export const BOOKKEEPING = /^(?:(?:hold|question|check_after|waits_on|carries|answer):|gate\s+\S+?:\s*(?:after\s*\+=|requires_record\b))/;
+export const isActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && BOOKKEEPING.test(row.phase));
+
+/** A status.yaml date field as epoch ms. A Date at exactly UTC midnight is how js-yaml reads a bare date, which means that day in the office's zone, as the same text does. */
+function dateMs(value: unknown): number {
+  if (!(value instanceof Date)) return officeMs(text(value));
+  const ms = value.getTime();
+  return Number.isFinite(ms) && ms % 86_400_000 === 0 ? officeMs(value.toISOString().slice(0, 10)) : ms;
+}
 
 /** The latest time of a history row that is not bookkeeping, wherever it sits in the file, else updated_at, else created_at. */
 function lastHistoryAt(status: Record<string, any>): string | null {
@@ -84,9 +98,29 @@ function lastHistoryAt(status: Record<string, any>): string | null {
   const times = rows.map(asObject).filter(isActivity).map((row) => timestamp(row.at)).filter(Number.isFinite);
   const latest = times.length > 0
     ? times.reduce((a, b) => Math.max(a, b))
-    : [status.updated_at, status.created_at]
-      .map((value) => (value instanceof Date ? value.getTime() : officeMs(text(value)))).find(Number.isFinite);
+    : [status.updated_at, status.created_at].map(dateMs).find(Number.isFinite);
   return latest === undefined ? null : new Date(latest).toISOString();
+}
+
+const ANSWER_ROW = /^answer:\s*(yes|continue|granted)\s*$/;
+
+/** The latest yes/continue/granted answer row, unless a real activity row is newer. not_yet and later never count. */
+function answeredOf(status: Record<string, any>): HomeTask['answered'] {
+  const rows: unknown[] = Array.isArray(status.history) ? status.history : [];
+  let latest: { ms: number; answer: 'yes' | 'continue' | 'granted'; by: string } | null = null;
+  let activityMs = -Infinity;
+  for (const entry of rows) {
+    const row = asObject(entry);
+    const ms = timestamp(row.at);
+    if (!Number.isFinite(ms)) continue;
+    const match = typeof row.phase === 'string' ? ANSWER_ROW.exec(row.phase.trim()) : null;
+    if (match) {
+      if (!latest || ms >= latest.ms) latest = { ms, answer: match[1] as 'yes' | 'continue' | 'granted', by: text(row.agent) ?? '' };
+    } else if (isActivity(row)) {
+      activityMs = Math.max(activityMs, ms);
+    }
+  }
+  return latest && latest.ms >= activityMs ? { answer: latest.answer, by: latest.by, at: new Date(latest.ms).toISOString() } : null;
 }
 
 /** Copies what the rules need out of a scan row, which other readers share: the row is never changed. */
@@ -98,7 +132,7 @@ export function factsFromScan(row: ReviewScanRow, projects: ProjectSettings[]): 
     // Nothing the task's other files say can be placed without its status.yaml.
     return {
       taskId, title, project, phase: null, unreadable: true, waits: [], isTrain: false, blockedOn: [], hold: null, checkAfter: null,
-      hasReviewerOutput: false, decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: null, question: null,
+      hasReviewerOutput: false, decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: null, answered: null, question: null,
     };
   }
   return {
@@ -117,6 +151,7 @@ export function factsFromScan(row: ReviewScanRow, projects: ProjectSettings[]): 
     }])),
     prodGrant: prodGrantOf(gateView),
     lastHistoryAt: lastHistoryAt(status),
+    answered: answeredOf(status),
     question: readQuestion(status.question),
   };
 }
@@ -161,6 +196,8 @@ function placeTask(facts: HomeFacts, ctx: Context): Pick<HomeTask, 'group' | 'ru
   if (inReview && !facts.hasReviewerOutput) return place(4, 'other', { code: 'review_wait' });
   if (waitsOnRound) return place(4, 'other', { code: 'prod_round_granted' });
   if (facts.decisionPending) return place(4, 'other', { code: 'answer_recorded' });
+  // The operator answered and nothing real happened since: it waits on someone else, unless rule 5 has a new question for the operator.
+  if (facts.answered !== null && !inReview && facts.awaitingGrant.length === 0) return place(4, 'other', { code: 'answered' });
 
   if (inReview) return place(5, 'you', { code: 'review_ready' });
   if (facts.awaitingGrant.length > 0) return place(5, 'you', { code: 'grant', gate: facts.awaitingGrant[0].gate });
@@ -169,17 +206,18 @@ function placeTask(facts: HomeFacts, ctx: Context): Pick<HomeTask, 'group' | 'ru
   return place(7, 'quiet', { code: 'quiet' });
 }
 
-const byId = new Intl.Collator(undefined, { numeric: true });
+/** The one way task ids are compared where the home view sorts: numbers by value, whatever the machine's locale. */
+export const TASK_ORDER = new Intl.Collator('en', { numeric: true });
 
 /** Group order, then the longest idle first (no time recorded last), then the task id. */
 function compareTasks(a: HomeTask, b: HomeTask): number {
   return HOME_GROUPS.indexOf(a.group) - HOME_GROUPS.indexOf(b.group)
     || (b.idleDays ?? -Infinity) - (a.idleDays ?? -Infinity)
-    || byId.compare(a.taskId, b.taskId);
+    || TASK_ORDER.compare(a.taskId, b.taskId);
 }
 
 /** `facts` holds the open tasks only: a blocked_on id outside it counts as finished. */
-export function classifyOpenTasks(facts: HomeFacts[], reach: ReadonlyMap<string, TaskReach>, now: Date): HomeTask[] {
+export function classifyOpenTasks(facts: HomeFacts[], reach: ReadonlyMap<string, TaskReach>, now: Date, busy: ReadonlySet<string> = new Set()): HomeTask[] {
   const openIds = new Set(facts.map((f) => f.taskId));
   const granted = grantedRounds(facts, now);
   return facts.map((f): HomeTask => {
@@ -194,6 +232,8 @@ export function classifyOpenTasks(facts: HomeFacts[], reach: ReadonlyMap<string,
       ...placeTask(f, { now, idleDays, reached: taskReach?.state === 'reached', roundGranted: granted.has(f.project), openIds }),
       idleDays,
       unreadable: f.unreadable,
+      busy: busy.has(f.taskId),
+      answered: f.answered,
       ...(f.hold ? { hold: f.hold } : {}),
       ...(f.checkAfter ? { checkAfter: { ...f.checkAfter, due: isCheckDue(f, now) } } : {}),
       ...(taskReach ? { reach: taskReach } : {}),
