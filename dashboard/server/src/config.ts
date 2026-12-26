@@ -44,7 +44,11 @@ export interface DashboardConfig {
   /** Role chains: the default pairing (the writer runs pm, dev, dev-2, debugger, devops; the reviewer reviews) and step cap. */
   chainPairing: { writer: ChainCli; reviewer: ChainCli };
   chainStepCap: number;
-  /** Where the AI usage totals are kept: outside the repository, numbers and file paths only. */
+  /**
+   * Where the AI usage totals are kept (two files, outside the repository): per-day token totals by tool and model, the model names,
+   * session file paths with how far each was read, message ids (the ids file), and the latest Codex quota reading with the plan name.
+   * Never conversation text.
+   */
   usageCacheDir: string;
 }
 

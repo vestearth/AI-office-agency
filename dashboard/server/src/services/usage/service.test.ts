@@ -48,7 +48,7 @@ function setup(t: TestContext, over: Partial<UsageDeps> = {}) {
     return Number.isNaN(at) ? undefined : new Date(at).toISOString().slice(0, 10);
   });
   const service = new UsageService({
-    home, store, tools: ['claude', 'codex', 'grok'], prices: {},
+    home, store, tools: ['claude', 'codex', 'grok'], prices: {}, zone: 'Asia/Bangkok',
     now: () => new Date(clock.ms), today: () => DAY,
     runGrok: async () => ({ ok: true, text: GROK_TEXT }), grokInstalled: () => true,
     ...over,
@@ -115,7 +115,7 @@ test('what was read is saved, and a new service continues from it', async (t) =>
   assert.equal(store.today('claude', DAY).output, 1);
   const w = watched();
   const again = new UsageService({
-    home: s.home, store, tools: ['claude'], prices: {}, now: () => new Date(s.clock.ms), today: () => DAY,
+    home: s.home, store, tools: ['claude'], prices: {}, zone: 'Asia/Bangkok', now: () => new Date(s.clock.ms), today: () => DAY,
     runGrok: async () => ({ ok: true, text: '' }), grokInstalled: () => false, files: w.files,
   });
   again.refresh();
@@ -481,4 +481,10 @@ test('nothing outside the listed folders is opened', async (t) => {
   assert.ok(!w.listed.some((d) => d.includes('linked')));
   assert.ok(!w.listed.includes(path.join(s.home, '.grok/agent-host/sessions/s1')));
   assert.deepEqual(s.warnings(), []);
+});
+
+test('answers carry the office time zone', async (t) => {
+  const s = setup(t);
+  assert.equal((await s.service.summary()).timezone, 'Asia/Bangkok');
+  assert.equal((await s.service.days(7)).timezone, 'Asia/Bangkok');
 });

@@ -46,6 +46,8 @@ To pass Vite dev-server flags to the client, put them after `--`:
 npm run dev -- --host
 ```
 
+Pages opened through the dev server by a LAN address reach the API with that address as their Host, so routes that only answer this machine (the AI usage routes) refuse them; `http://localhost:3000` is unaffected.
+
 Or separately:
 
 ```bash
@@ -937,13 +939,13 @@ printf '%s' "$input" | <path>/scripts/claude-usage-snapshot.sh
 
 ### Who can see the numbers
 
-The numbers describe the person whose machine runs the server, so by default only requests from that same machine are answered. A request is local when its socket address is `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, and, if the request carries an `X-Forwarded-For` header, every address in it is one of those too. The header can only refuse a request, never make a remote one local. Any other machine gets 403 (`local_only`) and its screens hide the feature. To let other machines see the numbers, set `ai_usage.share: true` in the office settings file. An office without an `ai_usage` section (or with an empty `tools` list) answers 404 (`not_set_up`).
+The numbers describe the person whose machine runs the server, so by default only requests from that same machine are answered. A request is local when its socket address is `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, every address in its `X-Forwarded-For` header (if it has one) is one of those too, and its `Host` header names this machine (`localhost`, `127.0.0.1` or `[::1]`, with or without a port). The forwarding header can only refuse a request, never make a remote one local, and the Host check stops a web page whose name was re-pointed at this machine from reading the numbers through your browser. A request that fails any of these gets 403 (`local_only`) and its screens hide the feature. A proxy or tunnel on the same machine that adds no `X-Forwarded-For` (for example SSH port forwarding) looks local, so do not expose the dashboard that way unless that is intended. To let other machines see the numbers, set `ai_usage.share: true` in the office settings file. An office without an `ai_usage` section (or with an empty `tools` list) answers 404 (`not_set_up`).
 
 The dev server's proxy forwards the original address (`xfwd`), so opening the Vite page from another machine is refused as well.
 
 ### Where the totals are kept
 
-Daily totals are kept in `~/.cache/ai-dev-office-dashboard/` (two files), outside the repository. They hold numbers and file paths only, never conversation text. Set `DASHBOARD_USAGE_CACHE_DIR` to use another folder.
+Daily totals are kept in `~/.cache/ai-dev-office-dashboard/` (two files), outside the repository. They hold per-day token totals by tool and model, the model names, session file paths with how far each was read, message ids (the ids file), and the latest Codex quota reading including the plan name. They never hold conversation text. Set `DASHBOARD_USAGE_CACHE_DIR` to use another folder.
 
 ### Routes
 

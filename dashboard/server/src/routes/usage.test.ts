@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import type { AddressInfo } from 'net';
 import type { AiUsageSettings } from '@shared/officeSettings';
-import { isLoopback, requestIsLocal, usageRoutes } from './usage';
+import http from 'node:http';
+import { hostIsLocal, isLoopback, requestIsLocal, usageRoutes } from './usage';
 import type { UsageService } from '../services/usage/service';
 
 const settings = (over: Partial<AiUsageSettings> = {}): AiUsageSettings => ({ tools: ['claude'], share: false, prices: {}, ...over });
 
-const SUMMARY = { marker: 'summary' };
-const DAYS = (n: number) => ({ marker: 'days', n });
+const SUMMARY = { marker: 'summary', timezone: 'Asia/Bangkok' };
+const DAYS = (n: number) => ({ marker: 'days', n, timezone: 'Asia/Bangkok' });
 
 function fakeService(over: Partial<Record<'summary' | 'days', () => Promise<unknown>>> = {}): UsageService {
   return {
@@ -124,3 +125,31 @@ test('the default local check reads the socket of a real request', async (t) => 
   assert.equal((await fetch(`${base}/summary`, { headers: { 'X-Forwarded-For': '203.0.113.9' } })).status, 403);
 });
 
+
+test('hostIsLocal accepts the three local names with or without a port and nothing else', () => {
+  for (const ok of ['localhost', 'localhost:4310', 'LocalHost:3000', '127.0.0.1', '127.0.0.1:4310', '[::1]', '[::1]:4310']) {
+    assert.equal(hostIsLocal(ok), true, ok);
+  }
+  for (const bad of [undefined, '', 'localhost.example.com', '127.0.0.1.example.com', 'example.com:4310', 'localhost.', 'localhost.:4310',
+    '192.168.1.20:4310', '::1', '[::1', 'localhost:', 'localhost:abc', ' localhost', 'localhost, evil.example']) {
+    assert.equal(hostIsLocal(bad), false, String(bad));
+  }
+});
+
+test('a loopback request whose Host names another site gets 403', async (t) => {
+  let built = 0;
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => { built += 1; return fakeService(); } }));
+  const url = new URL(base);
+  const status = await new Promise<{ code: number; body: string }>((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port: url.port, path: '/api/usage/summary', headers: { host: 'evil.example' } }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve({ code: res.statusCode ?? 0, body }));
+    });
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(status.code, 403);
+  assert.deepEqual(JSON.parse(status.body), { error: 'local_only' });
+  assert.equal(built, 0);
+});

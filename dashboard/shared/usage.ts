@@ -13,7 +13,7 @@ export interface ToolQuota { state: QuotaState; plan: string | null; readAt: str
 
 export interface ToolSummary { tool: UsageTool; quota: ToolQuota; today: TokenCounts }
 export interface UsageScan { state: 'idle' | 'reading'; filesLeft: number; finishedAt: string | null }
-export interface UsageSummaryResponse { generatedAt: string; today: string; tools: ToolSummary[]; scan: UsageScan }
+export interface UsageSummaryResponse { generatedAt: string; /** The office time zone, for showing reset times. */ timezone: string; today: string; tools: ToolSummary[]; scan: UsageScan }
 
 export interface UsageDayRow { day: string; tool: UsageTool; model: string; tokens: TokenCounts; costUsd: number | null }
 export interface UsageDaysResponse extends UsageSummaryResponse { days: 7 | 30 | 90; from: string; rows: UsageDayRow[]; unpricedModels: string[] }

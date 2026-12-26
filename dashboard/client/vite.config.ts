@@ -19,7 +19,8 @@ export default defineConfig({
       allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(__dirname, '../shared')]
     },
     proxy: {
-      // xfwd tells the server who the request was for (X-Forwarded-For), so it can refuse a remote viewer.
+      // The object form, unlike the old string form, does not rewrite the Host header (no changeOrigin). That is deliberate:
+      // the server must see which host the page was opened on, and xfwd tells the server who the request was for (X-Forwarded-For), so it can refuse a remote viewer.
       '/api': { target: dashboardApiOrigin, xfwd: true }
     }
   },

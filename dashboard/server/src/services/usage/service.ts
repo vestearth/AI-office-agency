@@ -23,6 +23,8 @@ export interface UsageDeps {
   store: UsageStore;
   tools: UsageTool[];
   prices: Record<string, ModelPrice>;
+  /** The office time zone; the answers carry it. */
+  zone: string;
   now: () => Date;
   /** The office day, YYYY-MM-DD. */
   today: () => string;
@@ -105,6 +107,7 @@ export class UsageService {
     const today = this.deps.today();
     return {
       generatedAt: this.deps.now().toISOString(),
+      timezone: this.deps.zone,
       today,
       tools: this.deps.tools.map((tool, i) => ({ tool, quota: quotas[i], today: this.deps.store.today(tool, today) })),
       scan: this.scan(),

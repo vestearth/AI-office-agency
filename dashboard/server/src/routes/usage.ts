@@ -22,6 +22,16 @@ export function requestIsLocal(req: { socket: { remoteAddress?: string }; header
   return items.every((item) => isLoopback(item.trim()));
 }
 
+const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+
+/**
+ * True when the Host header names this machine (localhost, 127.0.0.1 or [::1], with or without a port).
+ * A web page whose name was re-pointed at 127.0.0.1 (DNS rebinding) reaches the socket as loopback but carries its own name here.
+ */
+export function hostIsLocal(host: string | undefined): boolean {
+  return host !== undefined && LOCAL_HOST.test(host);
+}
+
 const DAY_CHOICES = new Map<string, 7 | 30 | 90>([['7', 7], ['30', 30], ['90', 90]]);
 
 export function usageRoutes(deps: {
@@ -30,7 +40,7 @@ export function usageRoutes(deps: {
   local?: (req: Request) => boolean;
 }): Router {
   const router = Router();
-  const local = deps.local ?? requestIsLocal;
+  const local = deps.local ?? ((req: Request) => requestIsLocal(req) && hostIsLocal(req.headers.host));
 
   router.use((req, res, next) => {
     if (!deps.settings || deps.settings.tools.length === 0) {
