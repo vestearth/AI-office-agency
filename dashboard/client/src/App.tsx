@@ -37,11 +37,14 @@ import { healthIssues } from './healthIssues';
 
 const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
 
+// Task 10 replaces this: until the frame draws the home page, home shows what Command shows.
+const shownSection = (tab: DashboardSection): DashboardSection => (tab === 'home' ? 'command' : tab);
+
 const App: React.FC = () => {
   // Hydrate tab + selected run from the URL once so deep links / refresh restore state.
   const initialUrl = readUrlState();
-  const [activeSection, setActiveSection] = useState<DashboardSection>(initialUrl.tab ?? 'command');
-  const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(initialUrl.tab ?? 'command'));
+  const [activeSection, setActiveSection] = useState<DashboardSection>(shownSection(initialUrl.tab));
+  const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(shownSection(initialUrl.tab)));
   // null until the office answers; the menu then shows only what this office has.
   const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
   const menu = office?.menu ?? null;
@@ -106,9 +109,9 @@ const App: React.FC = () => {
       const detail = (e as CustomEvent<NavDetail>).detail;
       if (!detail) return;
       const allowed = allowedState({ tab: detail.tab, run: detail.run, panel: detail.panel }, menuRef.current);
-      setActiveSection(allowed.tab ?? 'command');
+      setActiveSection(shownSection(allowed.tab));
       setSelectedRunId(allowed.run);
-      setActivePanel(allowed.tab === null ? defaultPanel('command') : allowed.panel);
+      setActivePanel(allowed.tab === 'home' ? defaultPanel('command') : allowed.panel);
       setAttentionKind(detail.kind ?? null);
     };
     window.addEventListener(NAV_EVENT, onNav);
@@ -119,7 +122,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!office) return;
     const allowed = allowedState({ tab: activeSection, run: selectedRunId, panel: activePanel }, office.menu);
-    if (allowed.tab === null) {
+    if (allowed.tab === 'home') {
       setActiveSection('command');
       setActivePanel(defaultPanel('command'));
     } else if (allowed.panel !== activePanel) {
