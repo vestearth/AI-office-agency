@@ -3,7 +3,7 @@ import './usage.css';
 import type { UsageDaysResponse, UsageSummaryResponse, UsageTool } from '../../../shared/usage';
 import { dateText } from '../home/homeText';
 import UsageCard from './UsageCard';
-import { chartMax, dayBars, formatTokens, modelRows, type DayBar } from './usageState';
+import { chartMax, dayBars, daysBehind, formatTokens, isBacklog, modelRows, type DayBar } from './usageState';
 import {
   CACHE_TOGGLE, COLUMN, COST_NOTE, EMPTY_RANGE, LOAD_FAILED, NO_PRICE, PAGE_TITLE, RANGE_GROUP, RANGE_LABEL, RETRY, SCAN, TOOL_LABEL,
 } from './usageText';
@@ -70,39 +70,37 @@ function ModelTable({ tool, data }: { tool: UsageTool; data: UsageDaysResponse }
 export default function UsagePage({ summary }: { summary: UsageLoad<UsageSummaryResponse> }) {
   const [range, setRange] = useState<7 | 30 | 90>(30);
   const [withCache, setWithCache] = useState(false);
-  const days = useUsageDays(range, summary.status !== 'hidden');
+  const days = useUsageDays(range, summary.status !== 'hidden' && summary.status !== 'loading');
 
-  // Days answered while old records were still being read are incomplete: ask again once a summary says the reading is done.
-  const behind = days.data?.scan.state === 'reading' && summary.data?.scan.state === 'idle';
+  // While the days are behind, every new summary asks for them again.
+  const behind = daysBehind(summary.data?.scan, days.data?.scan);
   useEffect(() => { if (behind) days.reload(); }, [behind, summary.data, days.reload]);
 
-  if (summary.status === 'hidden' || days.status === 'hidden') return null;
   const title = <h1>{PAGE_TITLE}</h1>;
   if (summary.status === 'loading') return <div className="usage-page"><header className="usage-head">{title}</header></div>;
+  if (summary.status === 'hidden' || days.status === 'hidden') return null;
 
   const data = days.data;
   const current = summary.data ?? data;
   const tools = current?.tools ?? [];
-  const reading = [summary.data, data].find((d) => d?.scan.state === 'reading');
+  const backlog = [summary.data, data].find((d) => d && isBacklog(d.scan));
   const series = data ? tools.map(({ tool }) => dayBars(data.rows, tool, data.from, data.days)) : [];
   const max = chartMax(series, withCache);
   return (
     <div className="usage-page">
       <header className="usage-head">
         {title}
-        {current && (
-          <div className="usage-controls">
-            <div className="usage-ranges" role="group" aria-label={RANGE_GROUP}>
-              {RANGES.map((n) => (
-                <button key={n} type="button" className="usage-btn" aria-pressed={range === n} onClick={() => setRange(n)}>{RANGE_LABEL[n]}</button>
-              ))}
-            </div>
-            <label className="usage-toggle">
-              <input type="checkbox" checked={withCache} onChange={(e) => setWithCache(e.target.checked)} />
-              {CACHE_TOGGLE}
-            </label>
+        <div className="usage-controls">
+          <div className="usage-ranges" role="group" aria-label={RANGE_GROUP}>
+            {RANGES.map((n) => (
+              <button key={n} type="button" className="usage-btn" aria-pressed={range === n} onClick={() => setRange(n)}>{RANGE_LABEL[n]}</button>
+            ))}
           </div>
-        )}
+          <label className="usage-toggle">
+            <input type="checkbox" checked={withCache} onChange={(e) => setWithCache(e.target.checked)} />
+            {CACHE_TOGGLE}
+          </label>
+        </div>
       </header>
       {(summary.status === 'failed' || days.status === 'failed') && (
         <div className="usage-failed" role="alert">
@@ -110,7 +108,7 @@ export default function UsagePage({ summary }: { summary: UsageLoad<UsageSummary
           <button type="button" className="usage-btn" onClick={() => { summary.reload(); days.reload(); }}>{RETRY}</button>
         </div>
       )}
-      {reading && <p className="usage-scan" role="status">{SCAN(reading.scan.filesLeft)}</p>}
+      {backlog && <p className="usage-scan" role="status">{SCAN(backlog.scan.filesLeft)}</p>}
       {current && tools.map((usage, i) => (
         <section key={usage.tool} className="usage-tool" aria-label={TOOL_LABEL[usage.tool]}>
           <div className="usage-side">
@@ -123,7 +121,7 @@ export default function UsagePage({ summary }: { summary: UsageLoad<UsageSummary
                 <DayChart tool={usage.tool} bars={series[i]} max={max} withCache={withCache} />
                 <ModelTable tool={usage.tool} data={data} />
               </>
-            ) : <p className="usage-empty">{EMPTY_RANGE}</p>)}
+            ) : !backlog && <p className="usage-empty">{EMPTY_RANGE}</p>)}
           </div>
         </section>
       ))}

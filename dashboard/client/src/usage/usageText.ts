@@ -17,6 +17,10 @@ export const QUOTA_STATE: Record<Exclude<QuotaState, 'ok'>, string> = {
   not_installed: 'ไม่พบในเครื่องนี้',
   unreadable: 'อ่านโควตาไม่ได้',
 };
+/** Only Claude has a collection to turn on; the other tools have simply given no reading yet. */
+export function quotaStateText(tool: UsageTool, state: Exclude<QuotaState, 'ok'>): string {
+  return state === 'not_set_up' && tool !== 'claude' ? 'ยังไม่มีค่าโควตา' : QUOTA_STATE[state];
+}
 export const RESET_DONE = 'รีเซ็ตแล้ว รอค่าใหม่';
 
 const MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

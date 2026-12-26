@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { OfficeSettingsView } from '../../../shared/officeSettings';
 import type { HomeAgent } from '../../../shared/home';
-import type { TokenCounts, ToolSummary, UsageDayRow } from '../../../shared/usage';
+import type { TokenCounts, ToolSummary, UsageDayRow, UsageScan } from '../../../shared/usage';
 import { ZERO_TOKENS } from '../../../shared/usage';
-import { barLevel, chartMax, dayBars, formatTokens, isStale, mainTokens, modelRows, stripLanes, withUsageMenu } from './usageState';
+import { barLevel, chartMax, dayBars, daysBehind, formatTokens, isBacklog, isStale, mainTokens, modelRows, stripLanes, withUsageMenu } from './usageState';
 
 const tokens = (p: Partial<TokenCounts>): TokenCounts => ({ ...ZERO_TOKENS, ...p });
 const row = (day: string, model: string, t: Partial<TokenCounts>, costUsd: number | null, tool: UsageDayRow['tool'] = 'claude'): UsageDayRow => ({ day, tool, model, tokens: tokens(t), costUsd });
@@ -38,6 +38,28 @@ describe('usage state', () => {
       expect(withUsageMenu(view(true), s)).toEqual(view(true));
       expect(withUsageMenu(view(false), s)).toEqual(view(false));
     }
+  });
+
+  const scan = (state: UsageScan['state'], filesLeft: number, finishedAt: string | null): UsageScan => ({ state, filesLeft, finishedAt });
+  const T1 = '2026-12-26T10:00:00Z';
+  const T2 = '2026-12-26T10:01:05Z';
+
+  it('only a first read or changed files still to read are a backlog; a routine check is not', () => {
+    expect(isBacklog(scan('reading', 0, null))).toBe(true);
+    expect(isBacklog(scan('reading', 3, T1))).toBe(true);
+    expect(isBacklog(scan('reading', 0, T1))).toBe(false);
+    expect(isBacklog(scan('idle', 0, T1))).toBe(false);
+    expect(isBacklog(scan('idle', 0, null))).toBe(false);
+  });
+
+  it('the days are behind when another round has finished, or when they were answered during a backlog', () => {
+    expect(daysBehind(scan('idle', 0, T2), scan('idle', 0, T1))).toBe(true);
+    expect(daysBehind(scan('idle', 0, T1), scan('reading', 0, null))).toBe(true);
+    expect(daysBehind(scan('reading', 5, null), scan('reading', 9, null))).toBe(true);
+    expect(daysBehind(scan('reading', 0, T1), scan('idle', 0, T1))).toBe(false);
+    expect(daysBehind(scan('idle', 0, T1), scan('reading', 0, T1))).toBe(false);
+    expect(daysBehind(undefined, scan('idle', 0, T1))).toBe(false);
+    expect(daysBehind(scan('idle', 0, T1), undefined)).toBe(false);
   });
 
   it('a reading older than six hours is stale; none is stale', () => {

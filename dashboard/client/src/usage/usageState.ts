@@ -1,6 +1,6 @@
 import type { HomeAgent } from '../../../shared/home';
 import type { OfficeSettingsView } from '../../../shared/officeSettings';
-import type { TokenCounts, ToolSummary, UsageDayRow, UsageTool } from '../../../shared/usage';
+import type { TokenCounts, ToolSummary, UsageDayRow, UsageScan, UsageTool } from '../../../shared/usage';
 import { ZERO_TOKENS } from '../../../shared/usage';
 
 const UNITS = ['', 'k', 'M', 'B'];
@@ -40,6 +40,17 @@ export function isStale(readAt: string | null, now: Date): boolean {
   if (readAt === null) return false;
   const at = Date.parse(readAt);
   return Number.isFinite(at) && now.getTime() - at > STALE_AFTER_MS;
+}
+
+/** True while there are records still to read: the first read, or changed files. A routine check that found nothing is not one. */
+export function isBacklog(scan: UsageScan): boolean {
+  return scan.state === 'reading' && (scan.finishedAt === null || scan.filesLeft > 0);
+}
+
+/** Whether the days on screen should be asked for again: they were answered in the middle of a backlog, or another read has finished since. */
+export function daysBehind(summary: UsageScan | undefined, days: UsageScan | undefined): boolean {
+  if (!summary || !days) return false;
+  return isBacklog(days) || summary.finishedAt !== days.finishedAt;
 }
 
 export interface Lane { key: string; agent: HomeAgent | null; usage: ToolSummary | null }

@@ -79,17 +79,19 @@ describe('usage hooks', () => {
   let root: Root;
   let urls: string[];
   let status: number;
+  let scan: { state: 'idle' | 'reading' };
   let seen: (UsageState<unknown> & { reload: () => void })[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     urls = [];
     status = 200;
+    scan = { state: 'idle' };
     seen = [];
     localStorage.setItem('dashboard_token', '');
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
       urls.push(String(input));
-      return Promise.resolve(new Response(JSON.stringify({ n: urls.length }), { status }));
+      return Promise.resolve(new Response(JSON.stringify({ n: urls.length, scan }), { status }));
     });
     root = createRoot(document.createElement('div'));
   });
@@ -99,9 +101,9 @@ describe('usage hooks', () => {
     vi.unstubAllGlobals();
   });
 
-  const Summary = ({ enabled }: { enabled: boolean }) => { seen.push(useUsageSummary(enabled)); return null; };
+  const Summary = ({ enabled, active = true }: { enabled: boolean; active?: boolean }) => { seen.push(useUsageSummary(enabled, active)); return null; };
   const Days = ({ days }: { days: 7 | 30 | 90 }) => { seen.push(useUsageDays(days, true)); return null; };
-  const show = (enabled: boolean) => act(async () => { root.render(createElement(Summary, { enabled })); });
+  const show = (enabled: boolean, active = true) => act(async () => { root.render(createElement(Summary, { enabled, active })); });
   const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const last = () => seen[seen.length - 1];
 
@@ -115,6 +117,59 @@ describe('usage hooks', () => {
     await pass(600_000);
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(urls).toHaveLength(2);
+  });
+
+  it('while the last answer says reading the summary is asked again after five seconds, and only while the tab is visible', async () => {
+    scan = { state: 'reading' };
+    await show(true);
+    await pass(5_000);
+    expect(urls).toHaveLength(2);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    await pass(60_000);
+    expect(urls).toHaveLength(2);
+    delete (document as { visibilityState?: string }).visibilityState;
+    scan = { state: 'idle' };
+    await pass(5_000);
+    expect(urls).toHaveLength(3);
+    await pass(59_000);
+    expect(urls).toHaveLength(3);
+    await pass(1_000);
+    expect(urls).toHaveLength(4);
+  });
+
+  it('a failure while reading goes back to asking every minute', async () => {
+    scan = { state: 'reading' };
+    await show(true);
+    status = 500;
+    await pass(5_000);
+    expect(urls).toHaveLength(2);
+    await pass(59_000);
+    expect(urls).toHaveLength(2);
+    await pass(1_000);
+    expect(urls).toHaveLength(3);
+  });
+
+  it('while another section is open only the first answer is asked for; opening one that shows usage asks at once', async () => {
+    await show(true, false);
+    expect(urls).toHaveLength(1);
+    expect(last().status).toBe('ready');
+    await pass(600_000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(urls).toHaveLength(1);
+    await show(true, true);
+    expect(urls).toHaveLength(2);
+    await pass(60_000);
+    expect(urls).toHaveLength(3);
+    await show(true, false);
+    await pass(600_000);
+    expect(urls).toHaveLength(3);
+  });
+
+  it('a hidden answer is not asked again when a section that shows usage is opened', async () => {
+    status = 404;
+    await show(true, false);
+    await show(true, true);
+    expect(urls).toHaveLength(1);
   });
 
   it('turning the summary on again starts from loading, not from the old state', async () => {

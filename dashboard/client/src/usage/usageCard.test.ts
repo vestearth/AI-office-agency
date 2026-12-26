@@ -7,7 +7,7 @@ import { ZERO_TOKENS, type QuotaWindow, type ToolQuota, type ToolSummary } from 
 import AgentStrip from '../home/AgentStrip';
 import { NAV_EVENT, type NavDetail } from '../navigation';
 import UsageCard from './UsageCard';
-import { ENABLE_HINT, ENABLE_WHERE, QUOTA_STATE, RESET_DONE, STALE, TOOL_LABEL, todayLine } from './usageText';
+import { ENABLE_HINT, ENABLE_WHERE, QUOTA_STATE, RESET_DONE, STALE, TOOL_LABEL, quotaStateText, todayLine } from './usageText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,6 +71,21 @@ describe('usage card', () => {
     expect(el.textContent).toContain(STALE);
     render(card(summary({ readAt: '2026-12-26T11:00:00Z' })));
     expect(el.textContent).not.toContain(STALE);
+  });
+
+  it('the quota rows of an old reading are dimmed, the label that says so is not', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z') });
+    render(card(summary({ readAt: '2026-12-26T05:00:00Z', windows: [window5h()] })));
+    expect(bar()!.closest('.usage-old')).not.toBeNull();
+    expect(el.querySelector('.usage-stale')!.closest('.usage-old')).toBeNull();
+    render(card(summary({ readAt: '2026-12-26T11:00:00Z', windows: [window5h()] })));
+    expect(el.querySelector('.usage-old')).toBeNull();
+  });
+
+  it('Codex without a reading does not speak of turning anything on', () => {
+    render(card(summary({ state: 'not_set_up' }, 'codex')));
+    expect(el.textContent).toContain(quotaStateText('codex', 'not_set_up'));
+    expect(el.textContent).not.toContain(QUOTA_STATE.not_set_up);
   });
 
   it('Claude without quota collection points at the README as plain text, on the usage page only', () => {

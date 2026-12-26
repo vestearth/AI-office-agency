@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QuotaWindow } from '../../../shared/usage';
-import { readAgo, resetText, windowLabel, SCAN } from './usageText';
+import { QUOTA_STATE, quotaStateText, readAgo, resetText, windowLabel, SCAN } from './usageText';
 
 const TZ = 'Asia/Bangkok';
 const win = (minutes: number | null): QuotaWindow => ({ kind: 'other', minutes, usedPercent: 10, resetsAt: null, reset: false });
@@ -43,6 +43,14 @@ describe('usage text', () => {
     expect(windowLabel(win(null))).toBe('ช่วงอื่น');
     expect(windowLabel({ ...win(null), kind: 'five_hour' })).toBe('5 ชม.');
     expect(windowLabel({ ...win(null), kind: 'weekly' })).toBe('สัปดาห์');
+  });
+
+  it('only Claude has a collection to turn on; Codex and Grok just have no reading yet', () => {
+    expect(quotaStateText('claude', 'not_set_up')).toBe('ยังไม่ได้เปิดการเก็บโควตา');
+    expect(quotaStateText('codex', 'not_set_up')).toBe('ยังไม่มีค่าโควตา');
+    expect(quotaStateText('grok', 'not_set_up')).toBe('ยังไม่มีค่าโควตา');
+    expect(quotaStateText('codex', 'not_installed')).toBe(QUOTA_STATE.not_installed);
+    expect(quotaStateText('grok', 'unreadable')).toBe(QUOTA_STATE.unreadable);
   });
 
   it('scan text omits the count while the file list is still being built', () => {

@@ -53,7 +53,7 @@ const App: React.FC = () => {
   // null until the office answers; the menu then shows only what this office has.
   const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
   // The one poll of the AI usage summary; the home strip and the usage page both draw from it.
-  const usage = useUsageSummary(office?.menu.usage === true);
+  const usage = useUsageSummary(office?.menu.usage === true, activeSection === 'home' || activeSection === 'usage');
   // What the menu may offer: the office's settings, less usage when this machine is refused.
   const officeView = withUsageMenu(office ?? NO_OFFICE, usage.status);
   const menu = office ? officeView.menu : null;
@@ -422,7 +422,7 @@ const App: React.FC = () => {
         </div>
       }
       home={activeSection === 'home' ? home : null}
-      page={activeSection === 'home' ? null : activeSection === 'usage' ? <UsagePage summary={usage} /> : (
+      page={activeSection === 'home' ? null : activeSection === 'usage' ? <UsagePage summary={office ? usage : { ...usage, status: 'loading' }} /> : (
       <div className="app-container" style={{ flex: 1, minHeight: 0, height: 'auto' }}>
         {activeSection === 'monitor' && (
         <div className="sidebar">

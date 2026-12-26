@@ -8,6 +8,8 @@ export interface UsageState<T> { status: UsageStatus; data: T | null }
 export type UsageLoad<T> = UsageState<T> & { reload: () => void };
 
 const SUMMARY_REFRESH_MS = 60_000;
+/** While the server is reading: its answer describes the moment before that read has ended. */
+const READING_REFRESH_MS = 5_000;
 const HIDDEN: UsageState<never> = { status: 'hidden', data: null };
 const LOADING: UsageState<never> = { status: 'loading', data: null };
 
@@ -50,11 +52,13 @@ export function usageLoader<T>(request: () => Promise<T>, publish: (state: Usage
 }
 
 /**
- * Loads on mount, every 60 seconds while the tab is visible, and once when it becomes visible again.
+ * Loads once when enabled (the menu needs that answer whatever section is open). While `active`, a
+ * section that shows usage is open, it asks again on becoming active, every 60 seconds (5 while the
+ * last answer says reading) as long as the tab is visible, and when the tab becomes visible again.
  * A hidden answer ends the polling: it does not change until the page is loaded again. Makes no
  * request when not enabled, and starts again from loading when it is enabled later.
  */
-export function useUsageSummary(enabled: boolean): UsageLoad<UsageSummaryResponse> {
+export function useUsageSummary(enabled: boolean, active: boolean): UsageLoad<UsageSummaryResponse> {
   const [state, setState] = useState<UsageState<UsageSummaryResponse>>(LOADING);
   const loaderRef = useRef<ReturnType<typeof usageLoader> | null>(null);
   useEffect(() => {
@@ -62,25 +66,30 @@ export function useUsageSummary(enabled: boolean): UsageLoad<UsageSummaryRespons
       setState(LOADING);
       return undefined;
     }
-    const visible = () => document.visibilityState === 'visible';
-    const onVisibility = () => { if (visible()) loader.load(); };
-    const timer = setInterval(() => { if (visible()) loader.load(); }, SUMMARY_REFRESH_MS);
-    const stopPolling = () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-    const loader = usageLoader(() => fetchUsage<UsageSummaryResponse>('/api/usage/summary'), (next) => {
-      setState(next);
-      if (next.status === 'hidden') stopPolling();
-    });
+    const loader = usageLoader(() => fetchUsage<UsageSummaryResponse>('/api/usage/summary'), setState);
     loaderRef.current = loader;
-    document.addEventListener('visibilitychange', onVisibility);
     loader.load();
-    return () => {
-      loader.stop();
-      stopPolling();
-    };
+    return () => loader.stop();
   }, [enabled]);
+
+  const polling = enabled && active && state.status !== 'hidden';
+  const every = state.status === 'ready' && state.data?.scan.state === 'reading' ? READING_REFRESH_MS : SUMMARY_REFRESH_MS;
+  useEffect(() => {
+    if (!polling) return undefined;
+    const ask = () => { if (document.visibilityState === 'visible') loaderRef.current?.load(); };
+    const timer = setInterval(ask, every);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [polling, every]);
+
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (polling && !wasActive.current) loaderRef.current?.load();
+    wasActive.current = active;
+  }, [active]);
   const reload = useCallback(() => loaderRef.current?.load(), []);
   return { ...(enabled ? state : HIDDEN), reload };
 }

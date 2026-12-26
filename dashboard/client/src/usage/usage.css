@@ -9,6 +9,8 @@
 /* The lane clips what is outside it, so the ring goes inside. */
 .frame-home .usage-card:focus-visible { outline-offset: -2px; }
 .usage-windows { margin: 0; padding: 0; list-style: none; }
+/* A stale reading: its bars and numbers recede; the label that says so (.usage-stale) keeps its contrast. */
+.usage-old { opacity: .6; }
 .usage-window { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 44px; gap: 0 10px; align-items: center; padding: 2px 0; }
 .usage-window > :first-child { color: var(--text-2); }
 .usage-bar { height: 6px; overflow: hidden; border-radius: 3px; background: var(--rim-strong); }

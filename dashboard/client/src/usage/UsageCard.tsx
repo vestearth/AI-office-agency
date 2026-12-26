@@ -3,7 +3,7 @@ import './usage.css';
 import type { QuotaWindow, ToolSummary, UsageTool } from '../../../shared/usage';
 import { navigateTo } from '../navigation';
 import { barLevel, isStale, mainTokens } from './usageState';
-import { ENABLE_HINT, PAGE_TITLE, QUOTA_STATE, RESET_DONE, STALE, TOOL_LABEL, readAgo, resetText, todayLine, windowLabel } from './usageText';
+import { ENABLE_HINT, PAGE_TITLE, RESET_DONE, STALE, TOOL_LABEL, quotaStateText, readAgo, resetText, todayLine, windowLabel } from './usageText';
 
 export interface UsageCardProps {
   usage: ToolSummary;
@@ -52,19 +52,20 @@ function openUsage(e: MouseEvent) {
 export default function UsageCard({ usage, timeZone, link }: UsageCardProps) {
   const now = new Date();
   const { tool, quota, today } = usage;
+  const stale = isStale(quota.readAt, now);
   const body = (
     <>
       {quota.state === 'ok' ? (
-        <ul className="usage-windows">
+        <ul className={stale ? 'usage-windows usage-old' : 'usage-windows'}>
           {quota.windows.map((w, i) => <WindowRow key={`${w.kind}-${w.minutes}-${i}`} tool={tool} w={w} now={now} timeZone={timeZone} />)}
         </ul>
-      ) : <p className="usage-state">{QUOTA_STATE[quota.state]}</p>}
+      ) : <p className="usage-state">{quotaStateText(tool, quota.state)}</p>}
       {quota.state === 'not_set_up' && tool === 'claude' && !link && <p className="usage-hint">{ENABLE_HINT}</p>}
       {quota.state === 'unreadable' && quota.detail !== null && <p className="usage-detail" title={quota.detail}>{quota.detail}</p>}
       <p className="usage-foot">
         <span>{todayLine(mainTokens(today))}</span>
         {quota.readAt !== null && <span>{readAgo(quota.readAt, now)}</span>}
-        {isStale(quota.readAt, now) && <span className="usage-stale">{STALE}</span>}
+        {stale && <span className="usage-stale">{STALE}</span>}
       </p>
     </>
   );

@@ -184,4 +184,77 @@ describe('usage page', () => {
     expect(page()!.textContent).not.toContain(SCAN(12));
     expect(tools()[0].querySelector('table')).not.toBeNull();
   });
+
+  const visible = async () => { act(() => { document.dispatchEvent(new Event('visibilitychange')); }); await flush(); };
+  const daysAsked = () => urls.filter((u) => u === '/api/usage?days=30').length;
+  const T1 = '2026-12-26T10:00:00Z';
+  const T2 = '2026-12-26T10:01:05Z';
+
+  it('a routine check with nothing left to read shows no reading line and keeps the empty text', async () => {
+    const checking = { scan: { state: 'reading' as const, filesLeft: 0, finishedAt: T1 } };
+    answers['/api/usage/summary'] = ok(summary(checking));
+    answers['/api/usage?days=30'] = ok(range(30, '2026-11-27', ROWS, checking));
+    await open('?tab=usage');
+    expect(el.querySelector('.usage-scan')).toBeNull();
+    expect(tools()[1].textContent).toContain(EMPTY_RANGE);
+    expect(daysAsked()).toBe(1);
+  });
+
+  it('during the first read the page says no range is empty, and each summary brings the days read so far', async () => {
+    const reading = (filesLeft: number) => ({ scan: { state: 'reading' as const, filesLeft, finishedAt: null } });
+    answers['/api/usage/summary'] = ok(summary(reading(12)));
+    answers['/api/usage?days=30'] = ok(range(30, '2026-11-27', [], reading(12)));
+    await open('?tab=usage');
+    expect(page()!.textContent).toContain(SCAN(12));
+    expect(page()!.textContent).not.toContain(EMPTY_RANGE);
+    answers['/api/usage/summary'] = ok(summary(reading(5)));
+    answers['/api/usage?days=30'] = ok(range(30, '2026-11-27', ROWS, reading(5)));
+    await visible();
+    expect(page()!.textContent).toContain(SCAN(5));
+    expect(tools()[0].querySelector('table')).not.toBeNull();
+    expect(tools()[1].textContent).not.toContain(EMPTY_RANGE);
+  });
+
+  it('asks for the days again when another read has finished, and not otherwise', async () => {
+    const done = (finishedAt: string) => ({ scan: { state: 'idle' as const, filesLeft: 0, finishedAt } });
+    answers['/api/usage/summary'] = ok(summary(done(T1)));
+    answers['/api/usage?days=30'] = ok(range(30, '2026-11-27', [], done(T1)));
+    await open('?tab=usage');
+    await visible();
+    expect(daysAsked()).toBe(1);
+    answers['/api/usage/summary'] = ok(summary(done(T2)));
+    answers['/api/usage?days=30'] = ok(range(30, '2026-11-27', ROWS, done(T2)));
+    await visible();
+    expect(daysAsked()).toBe(2);
+    expect(tools()[0].querySelector('table')).not.toBeNull();
+  });
+
+  it('the controls stay when the summary never answered and a new range fails', async () => {
+    answers['/api/usage/summary'] = { status: 500, body: {} };
+    answers['/api/usage?days=7'] = { status: 500, body: {} };
+    answers['/api/usage?days=30'] = { status: 500, body: {} };
+    await open('?tab=usage');
+    expect(button(RANGE_LABEL[7])).toBeDefined();
+    await click(button(RANGE_LABEL[7])!);
+    expect(page()!.textContent).toContain(LOAD_FAILED);
+    expect(button(RANGE_LABEL[7])!.getAttribute('aria-pressed')).toBe('true');
+    expect(button(RANGE_LABEL[30])).toBeDefined();
+  });
+
+  it('shows its title, and asks nothing about usage, before the office has answered', async () => {
+    delete answers['/api/office'];
+    await open('?tab=usage');
+    expect(page()!.textContent).toBe(PAGE_TITLE);
+    expect(urls.filter((u) => u.startsWith('/api/usage'))).toEqual([]);
+  });
+
+  it('the summary is asked again when the home page is opened from a section without usage', async () => {
+    await open('?tab=monitor');
+    const asked = () => urls.filter((u) => u === '/api/usage/summary').length;
+    expect(asked()).toBe(1);
+    await visible();
+    expect(asked()).toBe(1);
+    await click(button(MENU_LABEL.home)!);
+    expect(asked()).toBe(2);
+  });
 });
