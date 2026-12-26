@@ -67,9 +67,15 @@ const ABORT_PHASE = /->\s*(aborted|cancelled)\s*$/;
  * entry decides the local day (TASK-VS-031 closed 02:19 ICT 10-17 with completed_at 10-16).
  */
 export function endedAt(run: RunSummary, history: HistoryEntry[] = []): number {
-  const pattern = run.status === 'cancelled' ? ABORT_PHASE : DONE_PHASE;
-  const entry = [...history].reverse().find((h) => typeof h.phase === 'string' && pattern.test(h.phase) && Number.isFinite(timestamp(h.at)));
+  if (run.status !== 'cancelled') return closedAtMs(history, run.completedAt);
+  const entry = [...history].reverse().find((h) => typeof h.phase === 'string' && ABORT_PHASE.test(h.phase) && Number.isFinite(timestamp(h.at)));
   return entry ? timestamp(entry.at) : officeMs(run.completedAt);
+}
+
+/** When a task closed: its last timed transition into done, else the date-only completed_at (NaN when neither reads). */
+export function closedAtMs(history: HistoryEntry[], completedAt: string | null | undefined): number {
+  const entry = [...history].reverse().find((h) => typeof h.phase === 'string' && DONE_PHASE.test(h.phase) && Number.isFinite(timestamp(h.at)));
+  return entry ? timestamp(entry.at) : officeMs(completedAt);
 }
 
 /**

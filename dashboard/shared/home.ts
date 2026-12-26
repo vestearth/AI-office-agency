@@ -39,3 +39,13 @@ export interface HomeQuestion {
   /** A prod-round task that also waits on the operator for something else. */
   alsoWaits: { taskId: string; kind: WaitKind }[];
 }
+
+export type AgentAction =
+  | 'opened' | 'closed' | 'aborted' | 'sent_to_review' | 'moved' | 'review_recorded' | 'knowledge_recorded'
+  | 'gate_passed' | 'gate_added' | 'gate_updated' | 'check_scheduled' | 'check_cleared'
+  | 'wait_added' | 'wait_removed' | 'held' | 'released' | 'question_set' | 'question_cleared' | 'updated';
+/** One recorded history row of an AI tool; recorded history, not live. */
+export interface HomeAgentMove { at: string; taskId: string; title: string; open: boolean; action: AgentAction; detail?: string }
+export interface HomeAgent { operator: string; recent: HomeAgentMove[]; last30: { rows: number; tasks: number } }
+/** One office calendar day of the twelve-week grid. */
+export interface HomeDay { date: string; opened: number; closed: number }
