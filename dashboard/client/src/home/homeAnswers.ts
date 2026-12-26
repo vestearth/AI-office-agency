@@ -14,6 +14,12 @@ export interface AnswerPlan { buttons: AnswerButton[]; note: string | null; bloc
 
 export const shortOf = (taskId: string, tasks: HomeTask[]): string => tasks.find((t) => t.taskId === taskId)?.shortId ?? shortId(taskId)
 
+/** What a prod round with no train says about itself, when the heading shows something else (the question's recorded text); null when the heading already says it. */
+function ownSentence(q: HomeQuestion, tasks: HomeTask[]): string | null {
+  const heading = questionText(q, tasks)
+  return heading.recorded ? questionText({ ...q, text: null }, tasks).text : null
+}
+
 /** The answer buttons of one question; a busy task or stale data disables all of them and the note says why. */
 export function answerPlan(q: HomeQuestion, tasks: HomeTask[], stale: boolean): AnswerPlan {
   const members = q.taskIds.map((id) => tasks.find((t) => t.taskId === id))
@@ -41,7 +47,7 @@ export function answerPlan(q: HomeQuestion, tasks: HomeTask[], stale: boolean): 
       break
     case 'prod_round_no_train': break
   }
-  const note = blocked === 'busy' ? BUSY_NOTE : blocked === 'stale' ? LOAD.stale : q.kind === 'prod_round_no_train' ? questionText(q, tasks).text : null
+  const note = blocked === 'busy' ? BUSY_NOTE : blocked === 'stale' ? LOAD.stale : q.kind === 'prod_round_no_train' ? ownSentence(q, tasks) : null
   return { buttons, note, blocked }
 }
 

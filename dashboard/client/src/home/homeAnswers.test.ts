@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeQuestion, HomeQuestionKind, HomeTask } from '../../../shared/home'
-import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, questionText, resultText } from './homeText'
 import {
   afterDecision, afterWrite, answerPlan, dialogView, holdNote, holdPlan, initialDraft, targetOfAnswer, validDate, validReason,
   type DialogTarget,
@@ -42,8 +42,12 @@ describe('answerPlan', () => {
     ])
     const prod = answerPlan(question('prod_round_no_train', ['AL-1', 'AL-2'], { text: null }), TASKS, false)
     expect(prod.buttons).toEqual([])
-    expect(prod.note).toContain('Alpha')
+    expect(prod.note).toBeNull()
     expect(prod.blocked).toBeNull()
+    const recorded = answerPlan(question('prod_round_no_train', ['AL-1', 'AL-2']), TASKS, false)
+    expect(recorded.buttons).toEqual([])
+    expect(recorded.note).toBe(questionText(question('prod_round_no_train', ['AL-1', 'AL-2'], { text: null }), TASKS).text)
+    expect(recorded.note).not.toBe('Recorded question')
     for (const plan of [grant, review, check, general]) expect(plan).toMatchObject({ blocked: null, note: null })
   })
 

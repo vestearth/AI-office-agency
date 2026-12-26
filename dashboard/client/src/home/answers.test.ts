@@ -8,7 +8,7 @@ import type { HomeGroup, HomeQuestion, HomeQuestionKind, HomeResponse, HomeTask 
 import { HOME_GROUPS } from '../../../shared/home'
 import App from '../App'
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream'
-import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, errorText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, errorText, questionText, resultText } from './homeText'
 import { todayIn } from './homeState'
 
 type Call = { url: string; method: string; body: unknown; settled: boolean; resolve: (value: unknown, status?: number) => void; reject: (error: unknown) => void }
@@ -300,7 +300,18 @@ describe('when an answer is not possible', () => {
     await open(home({ tasks: [AL1, AL2], questions: [q] }))
     const buttons = [...document.querySelectorAll('.home-ask button')].map((b) => b.textContent)
     expect(buttons).toEqual([BUTTON.showTasks])
-    expect(document.querySelector('.home-ask .home-answer-note')?.textContent).toContain('Alpha')
+    const sentence = questionText(q, [AL1, AL2]).text
+    expect(sentence).toContain('Alpha')
+    expect(document.querySelector('.home-ask h2')?.textContent).toBe(sentence)
+    expect(document.querySelector('.home-ask .home-answer-note')).toBeNull()
+    expect((document.querySelector('.home-ask')?.textContent ?? '').split(sentence)).toHaveLength(2)
+  })
+
+  it('a recorded question keeps the composed note under its own heading', async () => {
+    const q = question('prod_round_no_train', ['AL-1', 'AL-2'], 'Recorded words', { id: 'prod:Alpha' })
+    await open(home({ tasks: [AL1, AL2], questions: [q] }))
+    expect(document.querySelector('.home-ask h2')?.textContent).toBe('Recorded words')
+    expect(document.querySelector('.home-ask .home-answer-note')?.textContent).toBe(questionText({ ...q, text: null }, [AL1, AL2]).text)
   })
 })
 
