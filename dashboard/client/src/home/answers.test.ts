@@ -8,8 +8,9 @@ import type { HomeGroup, HomeQuestion, HomeQuestionKind, HomeResponse, HomeTask 
 import { HOME_GROUPS } from '../../../shared/home'
 import App from '../App'
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream'
-import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, errorText, questionText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, DIALOG_CHANGED, LOAD, REVIEW_LOAD_FAILED, REVIEW_MISSING, confirmText, decisionText, errorText, questionText, resultText } from './homeText'
 import { todayIn } from './homeState'
+import { navigateTo } from '../navigation'
 
 type Call = { url: string; method: string; body: unknown; settled: boolean; resolve: (value: unknown, status?: number) => void; reject: (error: unknown) => void }
 
@@ -287,7 +288,10 @@ describe('when an answer is not possible', () => {
     homeCalls()[1].reject(new Error('down'))
     await flush()
     expect(exact(BUTTON.yes).disabled).toBe(true)
-    expect(document.querySelector('.home-ask')?.textContent).toContain(LOAD.stale)
+    expect(exact(BUTTON.notYet).disabled).toBe(true)
+    expect(document.querySelector('.home-ask .home-answer-note')?.textContent).toBe(LOAD.stale)
+    click(exact(BUTTON.yes))
+    expect(dialog()).toBeNull()
     click(exact(BUTTON.retry))
     await flush()
     homeCalls()[2].resolve(twoTasks())
@@ -379,7 +383,14 @@ describe('hold and release', () => {
     expect([...document.querySelectorAll('.home-detail button')].map((b) => b.textContent)).toContain(BUTTON.release)
     click(exact(BUTTON.release))
     click(confirmButton())
+    expect(posts()).toHaveLength(1)
     expect(posts()[0].url).toBe('/api/home/tasks/TASK-AL-3/release')
+    expect(posts()[0].method).toBe('POST')
+    expect(posts()[0].body).toEqual({})
+    posts()[0].resolve({ results: [{ taskId: 'TASK-AL-3', outcome: 'done', detail: null }] })
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(homeCalls()).toHaveLength(2)
     expectOnlyHomeWrites()
   })
 
@@ -440,5 +451,334 @@ describe('the buttons that reuse an old dialog', () => {
     expect(homeCalls()).toHaveLength(2)
     expect(document.body.textContent).toContain('AL-1')
     expect([...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' ')).toContain('AL-1')
+  })
+})
+
+const done = (...ids: string[]) => ({ results: ids.map((id) => ({ taskId: `TASK-${id}`, outcome: 'done', detail: null })) })
+const shortOfId = (id: string) => id.replace('TASK-', '')
+async function answerYes(body: HomeResponse = twoTasks()) {
+  await open(body)
+  click(exact(BUTTON.yes))
+  click(confirmButton())
+}
+const toastText = (): string => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | ')
+
+describe('fix round 1: a dialog stays true to the live page', () => {
+  it('a member that becomes busy behind the dialog turns confirm off and says why; nothing is sent', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ tasks: [AL1, { ...AL2, busy: true }] }))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(confirmButton().disabled).toBe(true)
+    expect(dialog()!.textContent).toContain(BUSY_NOTE)
+    click(confirmButton())
+    expect(posts()).toEqual([])
+  })
+
+  it('a failed reload behind the dialog turns confirm off with the stale reason', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    expect(confirmButton().disabled).toBe(false)
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].reject(new Error('down'))
+    await flush()
+    expect(confirmButton().disabled).toBe(true)
+    expect(dialog()!.textContent).toContain(LOAD.stale)
+    click(confirmButton())
+    expect(posts()).toEqual([])
+  })
+
+  it('a question that gains a task closes the dialog with the changed sentence and sends nothing', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    const AL3 = task('AL-3', 'Alpha', 'you', 'Third')
+    homeCalls()[1].resolve(home({ tasks: [AL1, AL2, AL3], questions: [question('general', ['AL-1', 'AL-2', 'AL-3'], 'Ship Alpha now?')] }))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(toastText()).toContain(DIALOG_CHANGED)
+    expect(posts()).toEqual([])
+  })
+
+  it('a question that disappears, or a hold that flips, closes the dialog too', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ questions: [] }))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(toastText()).toContain(DIALOG_CHANGED)
+
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    expect(dialog()).not.toBeNull()
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    const held = { ...AL1, group: 'hold' as const, hold: { reason: 'x', by: 'Dana', at: '2026-12-20T00:00:00Z' } }
+    homeCalls()[2].resolve(twoTasks({ tasks: [held, AL2], questions: [] }))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(posts()).toEqual([])
+  })
+
+  it('a request that is pending decides for itself: the changed sentence does not close the dialog then', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ questions: [] }))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    posts()[0].resolve(done('AL-1', 'AL-2'))
+    await flush()
+    expect(dialog()).toBeNull()
+  })
+})
+
+describe('fix round 1: the server answers badly', () => {
+  it('a 200 that is not a result list leaves a dialog that can be used again', async () => {
+    await answerYes()
+    posts()[0].resolve({})
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('network'))
+    expect(confirmButton().disabled).toBe(false)
+    expect(exact(BUTTON.cancel).disabled).toBe(false)
+    expect(homeCalls()).toHaveLength(1)
+    key('Escape')
+    expect(dialog()).toBeNull()
+  })
+
+  it('a result list with an unknown outcome is not a readable answer either', async () => {
+    await answerYes()
+    posts()[0].resolve({ results: [{ taskId: 'TASK-AL-1', outcome: 'maybe', detail: null }] })
+    await flush()
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('network'))
+    expect(confirmButton().disabled).toBe(false)
+  })
+
+  it.each([
+    ['refused', [{ taskId: 'TASK-AL-1', outcome: 'refused', detail: null }, { taskId: 'TASK-AL-2', outcome: 'refused', detail: null }]],
+    ['busy', [{ taskId: 'TASK-AL-1', outcome: 'busy', detail: null }, { taskId: 'TASK-AL-2', outcome: 'busy', detail: null }]],
+    ['failed', [{ taskId: 'TASK-AL-1', outcome: 'failed', detail: 'hold set; check date not set: boom' }, { taskId: 'TASK-AL-2', outcome: 'failed', detail: null }]],
+    ['mixed', [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }, { taskId: 'TASK-AL-2', outcome: 'failed', detail: 'it broke' }]],
+  ])('a 200 with %s results shows its own sentence, closes and reloads', async (_name, results) => {
+    await answerYes()
+    posts()[0].resolve({ results })
+    await flush()
+    const expected = resultText({ results: results as never }, shortOfId)
+    expect(dialog()).toBeNull()
+    expect(toastText()).toBe(expected.raw ? `${expected.text} "${expected.raw}"` : expected.text)
+    expect(homeCalls()).toHaveLength(2)
+    if (_name === 'failed') expect(toastText()).not.toContain('ไม่มีงานที่ถูกบันทึกในรอบนี้')
+  })
+})
+
+describe('fix round 1: pressing and closing', () => {
+  it('two clicks in the same tick send one request', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    const b = confirmButton()
+    act(() => { b.click(); b.click() })
+    expect(posts()).toHaveLength(1)
+  })
+
+  it('Esc and the backdrop do nothing while the request is pending', async () => {
+    await answerYes()
+    key('Escape')
+    expect(dialog()).not.toBeNull()
+    act(() => { document.querySelector<HTMLElement>('.dialog-backdrop')!.click() })
+    expect(dialog()).not.toBeNull()
+    expect(exact(BUTTON.cancel).disabled).toBe(true)
+  })
+
+  it('focus starts on the dialog itself for a confirm and on the reason field otherwise, never on a button', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    expect(document.activeElement).toBe(dialog())
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+    key('Escape')
+    click(exact(BUTTON.notYet))
+    expect(document.activeElement).toBe(field('text'))
+  })
+
+  it('a field error is tied to its field and announced', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.notYet))
+    type(field('text'), '')
+    const input = field('text')
+    const alert = dialog()!.querySelector('[role="alert"]')!
+    expect(alert.textContent).toBe(errorText('bad_reason'))
+    expect(input.getAttribute('aria-describedby')).toBe(alert.id)
+    type(field('date'), plusDays(-1))
+    const dateAlert = [...dialog()!.querySelectorAll('[role="alert"]')].find((a) => a.textContent === errorText('bad_date'))!
+    expect(field('date').getAttribute('aria-describedby')).toBe(dateAlert.id)
+  })
+})
+
+describe('fix round 1: focus after an answer', () => {
+  const two = (): HomeResponse => home({
+    tasks: [AL1, AL2, task('AL-3', 'Alpha', 'you', 'Third')],
+    questions: [question('general', ['AL-1'], 'First?'), question('general', ['AL-3'], 'Second?')],
+  })
+
+  it('the next question\'s own answer button does not receive the focus', async () => {
+    await open(two())
+    const yes = exact(BUTTON.yes)
+    yes.focus()
+    click(yes)
+    click(confirmButton())
+    posts()[0].resolve(done('AL-1'))
+    await flush()
+    homeCalls()[1].resolve(home({ tasks: [AL2, task('AL-3', 'Alpha', 'you', 'Third')], questions: [question('general', ['AL-3'], 'Second?')] }))
+    await flush()
+    expect(document.body.contains(yes)).toBe(false)
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toBe('Second?')
+  })
+
+  it('a cancelled dialog leaves nothing behind: a later refresh does not pull focus out of the search box', async () => {
+    await open(two())
+    click(exact(BUTTON.yes))
+    click(exact(BUTTON.cancel))
+    const search = document.querySelector<HTMLInputElement>('.frame-search input')!
+    search.focus()
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    // The next question has no answer buttons, so the pressed "yes" is gone after this reload.
+    homeCalls()[1].resolve(home({ tasks: [AL2, task('AL-3', 'Alpha', 'you', 'Third')], questions: [question('prod_round_no_train', ['AL-3'], 'Second?')] }))
+    await flush()
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('a task awaiting two grants shows one grant button', async () => {
+    const q = question('grant', ['AL-1'], 'Grant Alpha?', {
+      grantTargets: [
+        { taskId: 'TASK-AL-1', gate: 'g1', action: 'deploy', pendingReason: null },
+        { taskId: 'TASK-AL-1', gate: 'g2', action: 'migrate', pendingReason: null },
+      ],
+    })
+    await open(home({ tasks: [AL1], questions: [q] }))
+    expect([...document.querySelectorAll('.home-ask button')].filter((b) => b.textContent === BUTTON.grant)).toHaveLength(1)
+  })
+})
+
+describe('fix round 1: a result that arrives late', () => {
+  it('leaving the home section removes the dialog, and the late answer still shows its toast', async () => {
+    await answerYes()
+    act(() => { navigateTo('monitor') })
+    await flush()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.textContent).not.toContain(DIALOG.title.yes)
+    posts()[0].resolve(done('AL-1', 'AL-2'))
+    await flush()
+    expect(toastText()).toContain(resultText(done('AL-1', 'AL-2') as never, shortOfId).text)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('it does not close a different dialog opened meanwhile', async () => {
+    await answerYes()
+    act(() => { navigateTo('monitor') })
+    await flush()
+    act(() => { navigateTo('home') })
+    await flush()
+    homeCalls()[homeCalls().length - 1].resolve(twoTasks())
+    await flush()
+    click(exact(BUTTON.notYet))
+    expect(dialog()).not.toBeNull()
+    posts()[0].resolve(done('AL-1', 'AL-2'))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(dialog()!.textContent).toContain(DIALOG.title.not_yet)
+  })
+
+  it('leaving the home section with a dialog open sends nothing', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    act(() => { navigateTo('monitor') })
+    await flush()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(posts()).toEqual([])
+  })
+})
+
+describe('fix round 1: the review path', () => {
+  const summary = {
+    taskId: 'TASK-AL-1', title: 'Answer the gate', phase: 'review', verdict: null, inReviewQueue: true, verdictNeedsAttention: false, needsReview: true,
+    requiresAction: true, actionKind: null, actionReason: null, recommendedAction: null, decisionPending: false, statusUpdatedAt: null,
+    lastReviewedAt: null, confidence: null, issueCounts: { error: 0, warning: 0, suggestion: 0 }, riskLevel: 'none', latestDecision: null, idle: null,
+    lastTransition: null, debugRounds: 0, debugEntry: null, waitsOn: [], isReleaseTrain: false,
+  }
+  const reviewQuestion = (): HomeResponse => home({ tasks: [AL1], questions: [question('review', ['AL-1'], 'Review is ready')] })
+  const lastReview = (): Call => callsTo('/api/review')[callsTo('/api/review').length - 1]
+  const model = (reviews: unknown[]) => ({ generatedAt: 'x', total: reviews.length, needsReviewCount: 0, actionCount: 0, actionCounts: {}, reviews })
+
+  async function toApply() {
+    await open(reviewQuestion())
+    click(exact(BUTTON.review))
+    await flush()
+    lastReview().resolve(model([summary]))
+    await flush()
+    click(document.querySelector<HTMLButtonElement>('.decision-button[data-action="approve"]')!)
+    click([...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').startsWith('Confirm'))!)
+    posts().find((c) => c.url === '/api/decisions/TASK-AL-1')!.resolve({}, 201)
+    await flush()
+    return posts().find((c) => c.url === '/api/home/tasks/TASK-AL-1/apply-decision')!
+  }
+
+  it('a failed read says so, a read without the task says that, and no panel opens', async () => {
+    await open(reviewQuestion())
+    click(exact(BUTTON.review))
+    await flush()
+    lastReview().reject(new TypeError('down'))
+    await flush()
+    expect(toastText()).toContain(REVIEW_LOAD_FAILED)
+    expect(dialog()).toBeNull()
+
+    click(exact(BUTTON.review))
+    await flush()
+    lastReview().resolve(model([]))
+    await flush()
+    expect(toastText()).toContain(REVIEW_MISSING)
+    expect(dialog()).toBeNull()
+  })
+
+  it.each([
+    ['applied', { outcome: 'applied', decision: 'approve', phase: 'done', gates: [], detail: null }],
+    ['busy', { outcome: 'busy', decision: 'approve', phase: null, gates: [], detail: null }],
+    ['blocked', { outcome: 'blocked', decision: 'approve', phase: null, gates: ['branch:api'], detail: null }],
+    ['stale', { outcome: 'stale', decision: 'approve', phase: null, gates: [], detail: 'moved on' }],
+    ['failed', { outcome: 'failed', decision: 'approve', phase: null, gates: [], detail: 'lock_held' }],
+  ])('applying a recorded decision that comes back %s shows its sentence and reloads', async (_name, response) => {
+    const apply = await toApply()
+    apply.resolve(response)
+    await flush()
+    const d = decisionText(response as never, 'AL-1')
+    expect(toastText()).toContain(d.raw ? `${d.text} "${d.raw}"` : d.text)
+    expect(homeCalls()).toHaveLength(2)
+  })
+
+  it('an apply that gets no readable answer says the decision is recorded but not applied, and reloads', async () => {
+    const apply = await toApply()
+    apply.resolve({ outcome: 'unheard-of' })
+    await flush()
+    expect(toastText()).toContain(DECISION_NOT_APPLIED)
+    expect(homeCalls()).toHaveLength(2)
+    expect(toastText()).not.toContain(errorText('network'))
+  })
+
+  it('an apply whose request fails says the same', async () => {
+    const apply = await toApply()
+    apply.reject(new TypeError('down'))
+    await flush()
+    expect(toastText()).toContain(DECISION_NOT_APPLIED)
+    expect(homeCalls()).toHaveLength(2)
   })
 })

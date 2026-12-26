@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { postAnswer, postApplyDecision, postHold, postRelease, readWrite } from './homeApi'
+import { fetchReview, isActionResponse, isApplyResponse, postAnswer, postApplyDecision, postHold, postRelease, readWrite } from './homeApi'
 
 describe('readWrite', () => {
   it('a 200 with a body is ok', () => {
@@ -19,8 +19,8 @@ describe('readWrite', () => {
     expect(readWrite(500, { error: 'boom' })).toEqual({ ok: false, code: 'server', message: 'boom' })
     expect(readWrite(500, undefined)).toMatchObject({ ok: false, code: 'server' })
     expect(readWrite(404, { code: 'mystery', error: 'm' })).toMatchObject({ code: 'server' })
-    expect(readWrite(200, undefined)).toMatchObject({ ok: false, code: 'server' })
-    expect(readWrite(200, 'text')).toMatchObject({ ok: false, code: 'server' })
+    expect(readWrite(200, undefined)).toMatchObject({ ok: false, code: 'network' })
+    expect(readWrite(200, 'text')).toMatchObject({ ok: false, code: 'network' })
   })
 })
 
@@ -52,5 +52,40 @@ describe('the post helpers', () => {
     ])
     expect(JSON.parse(String(seen[0].body))).toEqual({ questionId: 'TASK-AL-1', answer: 'yes' })
     expect(JSON.parse(String(seen[1].body))).toEqual({ reason: 'r', until: '2027-01-15' })
+  })
+})
+
+describe('a 2xx that is not the route\'s shape is not a readable answer', () => {
+  it('shapes are checked per route', () => {
+    expect(isActionResponse({ results: [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }] })).toBe(true)
+    expect(isActionResponse({ results: [] })).toBe(true)
+    for (const bad of [{}, [], null, 'x', { results: 'x' }, { results: [{ taskId: 'TASK-AL-1', outcome: 'maybe' }] }, { results: [null] }]) {
+      expect(isActionResponse(bad), JSON.stringify(bad)).toBe(false)
+    }
+    expect(isApplyResponse({ outcome: 'applied', decision: null, phase: null, gates: [], detail: null })).toBe(true)
+    for (const bad of [{}, [], { outcome: 'applied' }, { outcome: 'weird', gates: [] }]) expect(isApplyResponse(bad), JSON.stringify(bad)).toBe(false)
+  })
+
+  it('a 200 with the wrong shape is a network failure for each helper', async () => {
+    localStorage.setItem('dashboard_token', '')
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({}), { status: 200 })))
+    expect(await postAnswer({ questionId: 'q', answer: 'yes' })).toMatchObject({ ok: false, code: 'network' })
+    expect(await postHold('TASK-AL-1', { reason: 'r' })).toMatchObject({ ok: false, code: 'network' })
+    expect(await postRelease('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })
+    expect(await postApplyDecision('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })
+  })
+})
+
+describe('fetchReview', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('tells a failed read from a read that has no summary for the task', async () => {
+    localStorage.setItem('dashboard_token', '')
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ reviews: [{ taskId: 'TASK-AL-2' }] }), { status: 200 })))
+    expect(await fetchReview('TASK-AL-1')).toEqual({ status: 'missing' })
+    expect(await fetchReview('TASK-AL-2')).toMatchObject({ status: 'found' })
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 500 })))
+    expect(await fetchReview('TASK-AL-1')).toEqual({ status: 'failed' })
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('x')))
+    expect(await fetchReview('TASK-AL-1')).toEqual({ status: 'failed' })
   })
 })

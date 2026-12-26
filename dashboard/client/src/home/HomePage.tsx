@@ -108,7 +108,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
     notice: !active ? null : (
       <>
         <Notice stale={stale} reachProblem={home.reachProblem} attention={home.attentionElsewhere} onRetry={reload} />
-        <AnswerLayer ui={answers.ui} home={home} close={answers.close} reload={reload} />
+        <AnswerLayer ui={answers.ui} home={home} stale={stale} isOpen={answers.isOpen} close={answers.close} reload={reload} />
       </>
     ),
     home: {
@@ -130,7 +130,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
           tasks={home.tasks}
           timeZone={tz}
           empty={centerText(home, view)}
-          renderAnswers={(q) => <AnswerButtons q={q} tasks={home.tasks} stale={stale} open={answers.open} />}
+          renderAnswers={(q) => <AnswerButtons key={q.id} q={q} tasks={home.tasks} stale={stale} open={answers.open} />}
           onFocus={(questionId) => dispatch({ type: 'focus', questionId })}
           onShowTasks={(questionId) => dispatch({ type: 'show-tasks', questionId })}
         />

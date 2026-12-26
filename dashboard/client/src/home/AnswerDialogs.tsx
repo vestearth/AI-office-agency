@@ -17,24 +17,28 @@ export interface AnswerDialogProps {
   tasks: HomeTask[]
   timeZone: string
   today: string
+  /** The page's data is stale: nothing can be sent. */
+  stale: boolean
   onCancel: () => void
   /** Sends the request; resolves with what to do next. The dialog stays open unless `close` is set. */
   onSend: (send: DialogSend) => Promise<WriteOutcome>
 }
 
 /** The confirm, date, and reason-with-date dialogs: one component, the fields come from the view. */
-export default function AnswerDialog({ target, tasks, timeZone, today, onCancel, onSend }: AnswerDialogProps) {
+export default function AnswerDialog({ target, tasks, timeZone, today, stale, onCancel, onSend }: AnswerDialogProps) {
   const [draft, setDraft] = useState(() => initialDraft(target))
   const [touched, setTouched] = useState(false)
   const [pending, setPending] = useState(false)
+  const [badDate, setBadDate] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const guard = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const view = dialogView(target, draft, { tasks, timeZone, today })
+  const view = dialogView(target, draft, { tasks, timeZone, today, stale, dateUnreadable: badDate })
 
+  // Focus goes to the first field, else to the box itself: never to a button, so a held Enter on the answer button cannot confirm.
   useEffect(() => {
-    const first = box.current?.querySelector<HTMLElement>('input:not(:disabled)') ?? box.current?.querySelector<HTMLElement>('.home-dialog-confirm:not(:disabled)')
+    const first = box.current?.querySelector<HTMLElement>('input:not(:disabled)')
     ;(first ?? box.current)?.focus()
   }, [])
 
@@ -63,11 +67,17 @@ export default function AnswerDialog({ target, tasks, timeZone, today, onCancel,
     guard.current = true
     setPending(true)
     setError(null)
-    const out = await onSend(view.send)
-    guard.current = false
-    if (out.close) return
+    let out: WriteOutcome | null = null
+    try {
+      out = await onSend(view.send)
+    } catch {
+      out = null
+    } finally {
+      guard.current = false
+    }
+    if (out?.close) return
     setPending(false)
-    setError(out.error)
+    setError(out ? out.error : errorText('network'))
   }
 
   return (
@@ -80,18 +90,21 @@ export default function AnswerDialog({ target, tasks, timeZone, today, onCancel,
             <>
               <label className="dialog-label" htmlFor={`${titleId}-reason`}>{DIALOG.reason}</label>
               <input id={`${titleId}-reason`} className="form-input" value={draft.reason} disabled={pending} aria-invalid={touched && view.reasonError}
+                aria-describedby={touched && view.reasonError ? `${titleId}-reason-error` : undefined}
                 onChange={(e) => { setTouched(true); setDraft({ ...draft, reason: e.target.value }) }} />
-              {touched && view.reasonError && <div className="dialog-error">{errorText('bad_reason')}</div>}
+              {touched && view.reasonError && <div className="dialog-error" id={`${titleId}-reason-error`} role="alert">{errorText('bad_reason')}</div>}
             </>
           )}
           {view.showDate && (
             <>
               <label className="dialog-label" htmlFor={`${titleId}-until`}>{view.dateRequired ? DIALOG.until : DIALOG.untilOptional}</label>
               <input id={`${titleId}-until`} className="form-input" type="date" min={today} value={draft.until} disabled={pending} aria-invalid={view.dateError}
-                onChange={(e) => setDraft({ ...draft, until: e.target.value })} />
-              {view.dateError && <div className="dialog-error">{errorText('bad_date')}</div>}
+                aria-describedby={view.dateError ? `${titleId}-until-error` : undefined}
+                onChange={(e) => { setBadDate(e.target.validity?.badInput === true); setDraft({ ...draft, until: e.target.value }) }} />
+              {view.dateError && <div className="dialog-error" id={`${titleId}-until-error`} role="alert">{errorText('bad_date')}</div>}
             </>
           )}
+          {view.note && <p className="home-dialog-note">{view.note}</p>}
           {error && <div className="dialog-error" role="alert">{error}</div>}
         </div>
         <div className="dialog-footer">

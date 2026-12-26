@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeQuestion, HomeQuestionKind, HomeTask } from '../../../shared/home'
-import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, questionText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, LOAD, confirmText, errorText, questionText, resultText } from './homeText'
 import {
-  afterDecision, afterWrite, answerPlan, dialogView, holdNote, holdPlan, initialDraft, targetOfAnswer, validDate, validReason,
+  afterDecision, afterWrite, answerPlan, dialogChanged, dialogView, holdNote, holdPlan, initialDraft, targetOfAnswer, validDate, validReason,
   type DialogTarget,
 } from './homeAnswers'
 
@@ -213,5 +213,78 @@ describe('afterWrite and afterDecision', () => {
     expect(out.toast.text.endsWith('"raw detail"')).toBe(true)
     const failed = afterDecision({ ok: false, code: 'network', message: 'm' }, 'AL-1')
     expect(failed).toMatchObject({ reload: true, toast: { tone: 'error' } })
+  })
+})
+
+describe('fix round 1', () => {
+  const ctx = { tasks: TASKS, timeZone: TZ, today: '2026-12-26' }
+  const q2 = question('general', ['AL-1', 'AL-2'])
+  const yes = targetOfAnswer(q2, TASKS, { id: 'answer', answer: 'yes', ask: 'confirm', label: BUTTON.yes, primary: true })
+
+  it('a task awaiting two grants gets one grant button', () => {
+    const q = question('grant', ['AL-1', 'AL-2'], {
+      grantTargets: [
+        { taskId: 'TASK-AL-1', gate: 'g1', action: 'deploy', pendingReason: null },
+        { taskId: 'TASK-AL-1', gate: 'g2', action: 'migrate', pendingReason: null },
+        { taskId: 'TASK-AL-2', gate: 'g3', action: 'deploy', pendingReason: null },
+      ],
+    })
+    expect(answerPlan(q, TASKS, false).buttons).toEqual([
+      { id: 'grant', taskId: 'TASK-AL-1', label: `${BUTTON.grant} AL-1` },
+      { id: 'grant', taskId: 'TASK-AL-2', label: `${BUTTON.grant} AL-2` },
+    ])
+  })
+
+  it('an open dialog is blocked by a busy member or by stale data, for answers, hold and release', () => {
+    const busyTasks = [task('AL-1'), task('AL-2', { busy: true }), task('AL-3')]
+    const busy = dialogView(yes, initialDraft(yes), { ...ctx, tasks: busyTasks })
+    expect(busy).toMatchObject({ blocked: 'busy', note: BUSY_NOTE, send: null })
+    const stale = dialogView(yes, initialDraft(yes), { ...ctx, stale: true })
+    expect(stale).toMatchObject({ blocked: 'stale', note: LOAD.stale, send: null })
+    expect(dialogView(yes, initialDraft(yes), ctx)).toMatchObject({ blocked: null, note: null })
+    const hold: DialogTarget = { kind: 'hold', taskId: 'TASK-AL-2' }
+    expect(dialogView(hold, { until: '', reason: 'r' }, { ...ctx, tasks: busyTasks }).send).toBeNull()
+    expect(dialogView(hold, { until: '', reason: 'r' }, { ...ctx, stale: true })).toMatchObject({ send: null, blocked: 'stale' })
+    const release: DialogTarget = { kind: 'release', taskId: 'TASK-AL-2' }
+    expect(dialogView(release, initialDraft(release), { ...ctx, tasks: busyTasks })).toMatchObject({ send: null, blocked: 'busy' })
+    expect(dialogView(release, initialDraft(release), { ...ctx, stale: true }).send).toBeNull()
+  })
+
+  it('a half-typed date counts as an invalid date and blocks confirm', () => {
+    const later = targetOfAnswer(question('check_due', ['AL-1']), TASKS, { id: 'answer', answer: 'later', ask: 'date', label: BUTTON.later, primary: false })
+    expect(dialogView(later, { until: '', reason: '' }, { ...ctx, dateUnreadable: true })).toMatchObject({ dateError: true, send: null })
+    const notYet = targetOfAnswer(q2, TASKS, { id: 'answer', answer: 'not_yet', ask: 'reason', label: BUTTON.notYet, primary: false })
+    expect(dialogView(notYet, { until: '', reason: 'r' }, { ...ctx, dateUnreadable: true })).toMatchObject({ dateError: true, send: null })
+  })
+
+  it('a dialog notices when its question or hold changed behind it', () => {
+    const home = (questions: HomeQuestion[], tasks: HomeTask[] = TASKS) => ({ questions, tasks })
+    expect(dialogChanged(yes, home([q2]))).toBe(false)
+    expect(dialogChanged(yes, home([]))).toBe(true)
+    expect(dialogChanged(yes, home([question('general', ['AL-1', 'AL-2', 'AL-3'])]))).toBe(true)
+    expect(dialogChanged(yes, home([question('general', ['AL-2', 'AL-1'], { id: 'TASK-AL-1' })]))).toBe(false)
+    expect(dialogChanged(yes, home([question('general', ['AL-1', 'AL-2'], { text: 'Another question' })]))).toBe(true)
+    expect(dialogChanged(yes, home([question('check_due', ['AL-1', 'AL-2'])]))).toBe(true)
+    const held = task('AL-1', { hold: { reason: 'w', by: 'Dana', at: '2026-12-20T00:00:00Z' } })
+    expect(dialogChanged({ kind: 'hold', taskId: 'TASK-AL-1' }, home([], [task('AL-1')]))).toBe(false)
+    expect(dialogChanged({ kind: 'hold', taskId: 'TASK-AL-1' }, home([], [held]))).toBe(true)
+    expect(dialogChanged({ kind: 'release', taskId: 'TASK-AL-1' }, home([], [held]))).toBe(false)
+    expect(dialogChanged({ kind: 'release', taskId: 'TASK-AL-1' }, home([], [task('AL-1')]))).toBe(true)
+    expect(dialogChanged({ kind: 'release', taskId: 'TASK-AL-1' }, home([], []))).toBe(true)
+  })
+
+  it('a failed task keeps its server detail as quoted data and a lost answer says it is not sure', () => {
+    const short = (id: string) => id.replace('TASK-', '')
+    const out = afterWrite({ ok: true, body: { results: [{ taskId: 'TASK-AL-1', outcome: 'failed', detail: 'hold set; check date not set: boom' }] } }, short)
+    expect(out.toast?.text).toBe(`${resultText({ results: [{ taskId: 'TASK-AL-1', outcome: 'failed', detail: 'hold set; check date not set: boom' }] }, short).text} "hold set; check date not set: boom"`)
+    expect(out.toast?.text).not.toContain('ไม่มีงานที่ถูกบันทึก')
+    expect(afterWrite({ ok: false, code: 'network', message: 'm' }, short).error).toBe(errorText('network'))
+  })
+
+  it('a failed apply after a recorded decision says the decision is recorded and not applied', () => {
+    for (const code of ['network', 'server', 'bad_date'] as const) {
+      const out = afterDecision({ ok: false, code, message: 'm' }, 'AL-1')
+      expect(out).toEqual({ reload: true, toast: { tone: 'error', text: DECISION_NOT_APPLIED } })
+    }
   })
 })

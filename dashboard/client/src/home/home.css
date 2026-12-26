@@ -170,3 +170,4 @@
 .home-dialog .form-button, .home-dialog .form-button-primary { min-height: 32px; }
 .home-dialog .form-input { min-height: 32px; }
 .home-dialog-sentence { margin: 0 0 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.home-dialog-note { margin: 12px 0 0; line-height: 1.5; }

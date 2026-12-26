@@ -7,10 +7,10 @@ import { GrantDialog } from '../views/GrantDialog'
 import { QuickDecisionPanel } from '../views/QuickDecisionPanel'
 import AnswerDialog, { Portal } from './AnswerDialogs'
 import {
-  afterDecision, afterWrite, answerPlan, holdNote, holdPlan, shortOf, targetOfAnswer, type DialogSend, type DialogTarget,
+  afterDecision, afterWrite, answerPlan, dialogChanged, holdNote, holdPlan, shortOf, targetOfAnswer, type DialogSend, type DialogTarget,
 } from './homeAnswers'
 import { fetchReview, postAnswer, postApplyDecision, postHold, postRelease } from './homeApi'
-import { REVIEW_MISSING } from './homeText'
+import { DIALOG_CHANGED, REVIEW_LOAD_FAILED, REVIEW_MISSING } from './homeText'
 import { todayIn } from './homeState'
 
 /** What is open over the page. `trigger` is the button that opened it, so closing can give it the focus back. */
@@ -23,29 +23,36 @@ function focusQuestion() {
   document.querySelector<HTMLElement>('.home-ask h2')?.focus()
 }
 
+const focusIsLost = (): boolean => {
+  const active = document.activeElement
+  return !active || active === document.body || !document.contains(active)
+}
+
 export function useAnswerUi() {
   const [ui, setUi] = useState<AnswerUi | null>(null)
   const current = useRef<AnswerUi | null>(null)
   current.current = ui
-  // Set when something closed: the page reloads next, and the pressed button may be gone by then.
+  // Set when something closed after writing: the page reloads next, and the pressed button may be gone by then.
   const after = useRef<{ trigger: HTMLElement | null } | null>(null)
 
   const open = useCallback((next: AnswerUi) => setUi(next), [])
-  const reset = useCallback(() => setUi(null), [])
-  const close = useCallback(() => {
+  const reset = useCallback(() => { after.current = null; setUi(null) }, [])
+  const isOpen = useCallback((candidate: AnswerUi) => current.current === candidate, [])
+  /** Closes what is open and gives the pressed button the focus back; `afterReload` when the page is about to reload. */
+  const close = useCallback((afterReload: boolean) => {
     const trigger = current.current?.trigger ?? null
     setUi(null)
-    after.current = { trigger }
+    after.current = afterReload ? { trigger } : null
     if (trigger && document.contains(trigger)) trigger.focus()
     else focusQuestion()
   }, [])
-  /** Call when a new answer of the page arrived. */
+  /** Call when a new answer of the page arrived: if the pressed button is gone and focus was lost with it, focus the question. */
   const settle = useCallback(() => {
     const pending = after.current
     after.current = null
-    if (pending && !(pending.trigger && document.contains(pending.trigger))) focusQuestion()
+    if (pending && !(pending.trigger && document.contains(pending.trigger)) && focusIsLost()) focusQuestion()
   }, [])
-  return { ui, open, close, reset, settle }
+  return { ui, open, close, reset, settle, isOpen }
 }
 
 export type OpenAnswerUi = (ui: AnswerUi) => void
@@ -93,8 +100,9 @@ function ReviewPanel({ taskId, onClose, onDecided }: { taskId: string; onClose: 
     let alive = true
     fetchReview(taskId).then((found) => {
       if (!alive) return
-      if (found) setReview(found)
-      else { toast.show(REVIEW_MISSING, 'error'); onClose() }
+      if (found.status === 'found') { setReview(found.review); return }
+      toast.show(found.status === 'missing' ? REVIEW_MISSING : REVIEW_LOAD_FAILED, 'error')
+      onClose()
     })
     return () => { alive = false }
     // The review is read once per opening.
@@ -104,36 +112,62 @@ function ReviewPanel({ taskId, onClose, onDecided }: { taskId: string; onClose: 
   return <Portal><QuickDecisionPanel review={review} onClose={onClose} onDecided={onDecided} /></Portal>
 }
 
+export interface AnswerLayerProps {
+  ui: AnswerUi | null
+  home: HomeResponse
+  stale: boolean
+  isOpen: (ui: AnswerUi) => boolean
+  close: (afterReload: boolean) => void
+  reload: () => void
+}
+
 /** Draws whatever is open and carries out what it asks for. Reloading the page is the only way the screen changes. */
-export function AnswerLayer({ ui, home, close, reload }: { ui: AnswerUi | null; home: HomeResponse; close: () => void; reload: () => void }) {
+export function AnswerLayer({ ui, home, stale, isOpen, close, reload }: AnswerLayerProps) {
   const toast = useToast()
+  const pending = useRef(false)
+  // The question or hold behind an open dialog changed: close it and send nothing (a request in flight decides for itself).
+  useEffect(() => {
+    if (ui?.kind === 'dialog' && !pending.current && dialogChanged(ui.target, home)) {
+      toast.show(DIALOG_CHANGED, 'error')
+      close(false)
+    }
+    // Only a new answer of the page or a newly opened dialog can change what is behind it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home, ui])
+  const cancel = useCallback(() => close(false), [close])
   if (!ui) return null
   const tasks = home.tasks
   const shortIdOf = (id: string) => shortOf(id, tasks)
 
   if (ui.kind === 'grant') {
-    return <Portal><GrantDialog taskId={ui.taskId} onCancel={close} onDone={() => { close(); reload() }} /></Portal>
+    return <Portal><GrantDialog taskId={ui.taskId} onCancel={cancel} onDone={() => { close(true); reload() }} /></Portal>
   }
   if (ui.kind === 'review') {
     const decided = async () => {
-      close()
+      close(true)
       const out = afterDecision(await postApplyDecision(ui.taskId), shortIdOf(ui.taskId))
       toast.show(out.toast.text, out.toast.tone)
       reload()
     }
-    return <ReviewPanel taskId={ui.taskId} onClose={close} onDecided={decided} />
+    return <ReviewPanel taskId={ui.taskId} onClose={cancel} onDecided={decided} />
   }
   const send = async (s: DialogSend) => {
-    const result = s.kind === 'answer' ? await postAnswer(s.body) : s.kind === 'hold' ? await postHold(s.taskId, s.body) : await postRelease(s.taskId)
-    const out = afterWrite(result, shortIdOf)
-    if (out.toast) toast.show(out.toast.text, out.toast.tone)
-    if (out.close) close()
-    if (out.reload) reload()
-    return out
+    pending.current = true
+    try {
+      const result = s.kind === 'answer' ? await postAnswer(s.body) : s.kind === 'hold' ? await postHold(s.taskId, s.body) : await postRelease(s.taskId)
+      const out = afterWrite(result, shortIdOf)
+      // The toast always shows; only the dialog that sent the request may be closed by its answer.
+      if (out.toast) toast.show(out.toast.text, out.toast.tone)
+      if (out.close && isOpen(ui)) close(true)
+      if (out.reload) reload()
+      return out
+    } finally {
+      pending.current = false
+    }
   }
   return (
     <Portal>
-      <AnswerDialog target={ui.target} tasks={tasks} timeZone={home.timezone} today={todayIn(home.timezone, new Date())} onCancel={close} onSend={send} />
+      <AnswerDialog target={ui.target} tasks={tasks} timeZone={home.timezone} today={todayIn(home.timezone, new Date())} stale={stale} onCancel={cancel} onSend={send} />
     </Portal>
   )
 }

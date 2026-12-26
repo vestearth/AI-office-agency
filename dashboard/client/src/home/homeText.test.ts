@@ -22,6 +22,9 @@ import {
   DAYS_TITLE,
   DIALOG,
   REVIEW_MISSING,
+  REVIEW_LOAD_FAILED,
+  DECISION_NOT_APPLIED,
+  DIALOG_CHANGED,
   quoteRaw,
   EMPTY,
   FRAME_LABEL,
@@ -338,7 +341,7 @@ describe('confirm and result sentences', () => {
 
   it('all done is ok, none done is a problem, refused explains itself', () => {
     const done = (n: number) => Array.from({ length: n }, (_, i) => ({ taskId: `TASK-AL-00${i + 1}`, outcome: 'done' as const, detail: null }))
-    expect(resultText({ results: done(2) }, shortOf)).toEqual({ tone: 'ok', text: 'บันทึกแล้ว 2 งาน' })
+    expect(resultText({ results: done(2) }, shortOf)).toEqual({ tone: 'ok', text: 'บันทึกแล้ว 2 งาน', raw: null })
     const refused = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'refused', detail: null }] }, shortOf)
     expect(refused.tone).toBe('problem')
     expect(refused.text).toContain('บันทึกไปก่อนแล้ว หรือไม่มีอะไรให้เปลี่ยน')
@@ -364,7 +367,7 @@ describe('confirm and result sentences', () => {
     expect(errorText('gone')).toBe('คำถามนี้ไม่อยู่แล้ว (มีคนตอบไปก่อน หรือสถานะของงานเปลี่ยน) กำลังโหลดใหม่')
     expect(errorText('bad_date')).toBe('วันที่ต้องเป็นวันนี้หรือหลังจากนี้')
     expect(errorText('bad_reason')).toBe('เหตุผลต้องมี 1 ถึง 200 ตัวอักษร ในบรรทัดเดียว')
-    expect(errorText('network')).toBe('ส่งไม่ถึง server ยังไม่มีอะไรถูกบันทึก')
+    expect(errorText('network')).toBe('ไม่ได้รับคำตอบจาก server จึงไม่แน่ใจว่าบันทึกแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด')
     expect(errorText('not_allowed')).toBe('บันทึกไม่สำเร็จ')
     expect(errorText('server')).toBe('บันทึกไม่สำเร็จ')
   })
@@ -459,9 +462,9 @@ describe('copy pinned whole', () => {
 describe('fix round 1', () => {
   it('a result with nothing saved leads with one clear sentence', () => {
     const refused = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'refused', detail: null }] }, shortOf)
-    expect(refused).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-001 (บันทึกไปก่อนแล้ว หรือไม่มีอะไรให้เปลี่ยน)' })
+    expect(refused).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-001 (บันทึกไปก่อนแล้ว หรือไม่มีอะไรให้เปลี่ยน)', raw: null })
     const busy = resultText({ results: [{ taskId: 'TASK-AL-002', outcome: 'busy', detail: null }] }, shortOf)
-    expect(busy).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-002 (มี AI กำลังทำอยู่)' })
+    expect(busy).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-002 (มี AI กำลังทำอยู่)', raw: null })
   })
 
   it('a decision sentence never carries server text; it comes back as raw', () => {
@@ -542,5 +545,27 @@ describe('dialog labels', () => {
     expect(DIALOG.sending).toBe('กำลังบันทึก')
     expect(REVIEW_MISSING).toBe('หาผลรีวิวของงานนี้ไม่เจอ ลองโหลดหน้าใหม่')
     expect(quoteRaw('x y')).toBe('"x y"')
+  })
+})
+
+describe('fix round 1 sentences', () => {
+  const shortOf2 = (id: string) => id.replace('TASK-', '')
+  it('a failed write is "not complete", carries the server detail as raw, and never says nothing was saved', () => {
+    const out = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'failed', detail: 'hold set; check date not set: boom' }] }, shortOf2)
+    expect(out).toEqual({ tone: 'problem', text: 'บันทึกไม่ครบ: AL-001 (เขียนไม่สำเร็จ)', raw: 'hold set; check date not set: boom' })
+    const two = resultText({ results: [
+      { taskId: 'TASK-AL-001', outcome: 'failed', detail: 'a' }, { taskId: 'TASK-AL-002', outcome: 'busy', detail: null }, { taskId: 'TASK-AL-003', outcome: 'failed', detail: 'b' },
+    ] }, shortOf2)
+    expect(two.text.startsWith('บันทึกไม่ครบ: ')).toBe(true)
+    expect(two.raw).toBe('a; b')
+    const partial = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'done', detail: null }, { taskId: 'TASK-AL-002', outcome: 'failed', detail: 'x' }] }, shortOf2)
+    expect(partial.text).toBe('บันทึกแล้ว 1 งาน ส่วนที่ไม่สำเร็จ: AL-002 (เขียนไม่สำเร็จ)')
+    expect(partial.raw).toBe('x')
+  })
+
+  it('the new fixed sentences', () => {
+    expect(REVIEW_LOAD_FAILED).toBe('โหลดผลรีวิวไม่สำเร็จ ลองอีกครั้ง')
+    expect(DECISION_NOT_APPLIED).toBe('บันทึกคำตัดสินแล้ว แต่ไม่ได้รับคำตอบว่าปรับสถานะงานแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด')
+    expect(DIALOG_CHANGED).toBe('คำถามนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูคำถามอีกครั้งแล้วกดตอบใหม่')
   })
 })

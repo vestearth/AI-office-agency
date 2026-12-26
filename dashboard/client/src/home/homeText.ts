@@ -311,6 +311,11 @@ export const DIALOG = {
 }
 
 export const REVIEW_MISSING = 'หาผลรีวิวของงานนี้ไม่เจอ ลองโหลดหน้าใหม่'
+export const REVIEW_LOAD_FAILED = 'โหลดผลรีวิวไม่สำเร็จ ลองอีกครั้ง'
+/** The decision was recorded, but no readable answer came back from applying it. */
+export const DECISION_NOT_APPLIED = 'บันทึกคำตัดสินแล้ว แต่ไม่ได้รับคำตอบว่าปรับสถานะงานแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด'
+/** Shown when the question or task behind an open dialog changed; nothing was sent. */
+export const DIALOG_CHANGED = 'คำถามนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูคำถามอีกครั้งแล้วกดตอบใหม่'
 
 /** The server's own words, shown after a sentence as quoted data and never merged into it. */
 export const quoteRaw = (raw: string): string => `"${raw}"`
@@ -352,17 +357,19 @@ const NOT_DONE: Record<Exclude<TaskActionOutcome, 'done'>, string> = {
   failed: 'เขียนไม่สำเร็จ',
 }
 
-export function resultText(response: HomeActionResponse, shortIdOf: (taskId: string) => string): { tone: Tone; text: string } {
+export function resultText(response: HomeActionResponse, shortIdOf: (taskId: string) => string): { tone: Tone; text: string; raw: string | null } {
   const done = response.results.filter((r) => r.outcome === 'done').length
   const rest = response.results.filter((r) => r.outcome !== 'done')
-  if (response.results.length === 0) return { tone: 'problem', text: 'บันทึกไม่สำเร็จ' }
-  if (rest.length === 0) return { tone: 'ok', text: `บันทึกแล้ว ${done} งาน` }
+  if (response.results.length === 0) return { tone: 'problem', text: 'บันทึกไม่สำเร็จ', raw: null }
+  const details = rest.filter((r) => r.outcome === 'failed' && r.detail).map((r) => r.detail as string)
+  const raw = details.length > 0 ? details.join('; ') : null
+  if (rest.length === 0) return { tone: 'ok', text: `บันทึกแล้ว ${done} งาน`, raw: null }
   const why = rest
     .map((r) => `${shortIdOf(r.taskId)} (${NOT_DONE[r.outcome as Exclude<TaskActionOutcome, 'done'>]})`)
     .join(', ')
-  return done > 0
-    ? { tone: 'partial', text: `บันทึกแล้ว ${done} งาน ส่วนที่ไม่สำเร็จ: ${why}` }
-    : { tone: 'problem', text: `ไม่มีงานที่ถูกบันทึกในรอบนี้: ${why}` }
+  if (done > 0) return { tone: 'partial', text: `บันทึกแล้ว ${done} งาน ส่วนที่ไม่สำเร็จ: ${why}`, raw }
+  const lead = rest.some((r) => r.outcome === 'failed') ? 'บันทึกไม่ครบ' : 'ไม่มีงานที่ถูกบันทึกในรอบนี้'
+  return { tone: 'problem', text: `${lead}: ${why}`, raw }
 }
 
 /** A gate entry `branch:<name>` is an unresolved branch; a plain name is a gate. */
@@ -391,7 +398,7 @@ export function errorText(code: 'gone' | 'not_allowed' | 'bad_date' | 'bad_reaso
     case 'gone': return 'คำถามนี้ไม่อยู่แล้ว (มีคนตอบไปก่อน หรือสถานะของงานเปลี่ยน) กำลังโหลดใหม่'
     case 'bad_date': return 'วันที่ต้องเป็นวันนี้หรือหลังจากนี้'
     case 'bad_reason': return 'เหตุผลต้องมี 1 ถึง 200 ตัวอักษร ในบรรทัดเดียว'
-    case 'network': return 'ส่งไม่ถึง server ยังไม่มีอะไรถูกบันทึก'
+    case 'network': return 'ไม่ได้รับคำตอบจาก server จึงไม่แน่ใจว่าบันทึกแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด'
     default: return 'บันทึกไม่สำเร็จ'
   }
 }
