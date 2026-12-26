@@ -1,0 +1,223 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { HomeGroup, HomeTask, ReachState, TaskReach } from '@shared/home';
+import type { GateEntry, GateView, WaitsOnEntry } from '@shared/types';
+import { HOME_GROUPS } from '../../../shared/home';
+import { WAIT_KINDS } from '../../../shared/waitKinds';
+import { APPENDIX_NOW, APPENDIX_PROJECTS, appendixFacts, appendixReach } from '../testing/homeAppendix';
+import { classifyOpenTasks, factsFromScan, isOpen, projectNameFor, type HomeFacts } from './homeGroups';
+import { buildReviewSummary, type ReviewScanRow } from './reviewModel';
+
+const DAY_MS = 86_400_000;
+const daysAgo = (n: number) => new Date(APPENDIX_NOW.getTime() - n * DAY_MS).toISOString();
+/** An open task with nothing recorded but a long-past history row: rule 7 unless `over` says otherwise. */
+const facts = (over: Partial<HomeFacts> = {}): HomeFacts => ({
+  taskId: 'TASK-AL-1', title: 'Task 1', project: 'Alpha', phase: 'assigned', unreadable: false, waits: [], isTrain: false,
+  blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false, decisionPending: false, awaitingGrant: [],
+  prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, ...over,
+});
+const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null });
+const one = (over: Partial<HomeFacts>, reach?: ReachState): HomeTask =>
+  classifyOpenTasks([facts(over)], new Map(reach ? [['TASK-AL-1', reachOf(reach)]] : []), APPENDIX_NOW)[0];
+
+const gate = (over: Partial<GateEntry>): GateEntry => ({
+  name: 'deploy_production', status: 'pending', resolved: false, waitsOn: [], requiresAuthorization: 'deploy_production', grant: 'missing',
+  grantValidUntil: null, requiresRecord: false, ran: null, passable: false, unresolvedReason: null, detail: '', ...over,
+});
+const view = (gates: GateEntry[]): GateView => ({
+  readable: true, problem: null, finishedPhase: null, ledgerReadable: true,
+  summary: { total: gates.length, resolved: 0, passable: 0, byStatus: {} }, gates,
+});
+const scanRow = (status: Record<string, any>, over: Partial<ReviewScanRow> = {}, id = 'TASK-AL-1'): ReviewScanRow => ({
+  summary: buildReviewSummary(id, status, null, null, null, over.gateView ?? null, over.statusProblem ?? null),
+  status, statusProblem: null, gateView: null, hasReviewerOutput: false, ...over,
+});
+
+const ids = (tasks: HomeTask[], group: HomeGroup) => tasks.filter((t) => t.group === group).map((t) => t.shortId).sort();
+test('appendix A: the six groups of 26 Dec', () => {
+  const tasks = classifyOpenTasks(appendixFacts(), appendixReach(), APPENDIX_NOW);
+  assert.equal(tasks.length, 28);
+  assert.deepEqual(ids(tasks, 'you'), ['AL-101', 'AL-103', 'AL-107', 'AL-108', 'AL-110', 'AL-111', 'BE-214']);
+  assert.deepEqual(ids(tasks, 'work'), []);
+  assert.deepEqual(ids(tasks, 'other'), ['AL-102', 'AL-104', 'AL-105', 'AL-106', 'AL-109', 'BE-201']);
+  assert.deepEqual(ids(tasks, 'hold'), ['BE-215']);
+  assert.deepEqual(ids(tasks, 'quiet'), ['AL-112', 'AL-113', 'BE-202']);
+  assert.deepEqual(ids(tasks, 'close'), ['BE-203', 'BE-204', 'BE-205', 'BE-206', 'BE-207', 'BE-208', 'BE-209', 'BE-210', 'BE-211', 'BE-212', 'BE-213']);
+  const by = new Map(tasks.map((t) => [t.shortId, t]));
+  assert.deepEqual([by.get('AL-110')!.rule, by.get('AL-110')!.reason.code], [2, 'prod_round']);
+  assert.deepEqual([by.get('AL-111')!.rule, by.get('AL-111')!.reason], [2, { code: 'operator', waitKind: 'operator_approval' }]);
+  assert.deepEqual([by.get('BE-214')!.rule, by.get('BE-214')!.reason], [5, { code: 'grant', gate: 'deploy_staging' }]);
+  assert.deepEqual(by.get('AL-106')!.reason, { code: 'review_wait' });
+  assert.equal(by.get('AL-101')!.idleDays, 72);
+  assert.equal(by.get('BE-208')!.idleDays, 1);
+});
+test('appendix A without the reach check: nothing waits to be closed', () => {
+  const tasks = classifyOpenTasks(appendixFacts(), new Map(), APPENDIX_NOW);
+  assert.deepEqual(ids(tasks, 'close'), []);
+  assert.deepEqual(ids(tasks, 'you'), ['AL-101', 'AL-103', 'AL-107', 'AL-108', 'AL-110', 'AL-111', 'BE-204', 'BE-214']);
+  assert.deepEqual(ids(tasks, 'work'), ['BE-208', 'BE-213']);
+  assert.equal(ids(tasks, 'quiet').length, 11);
+  assert.equal(tasks.length, 28);
+});
+test('a due check brings a task back as a question, held or not', () => {
+  const later = new Date('2026-12-28T04:00:00Z');
+  const tasks = classifyOpenTasks(appendixFacts(), appendixReach(), later);
+  assert.deepEqual(tasks.find((t) => t.shortId === 'BE-207')!.reason, { code: 'check_due' });
+  const held = classifyOpenTasks(appendixFacts(), appendixReach(), new Date('2027-01-25T00:00:00+07:00'));
+  assert.equal(held.find((t) => t.shortId === 'BE-215')!.group, 'you');
+});
+test('a granted prod round waits on someone else', () => {
+  const facts = appendixFacts().map((f) => (f.isTrain ? { ...f, prodGrant: 'granted' as const, awaitingGrant: [] } : f));
+  const tasks = classifyOpenTasks(facts, appendixReach(), APPENDIX_NOW);
+  for (const id of ['AL-101', 'AL-103', 'AL-107', 'AL-108']) assert.equal(tasks.find((t) => t.shortId === id)!.reason.code, 'prod_round_granted');
+  assert.equal(tasks.find((t) => t.shortId === 'AL-110')!.reason.code, 'operator');   // its own approval still waits on the operator
+});
+test('every open task is in exactly one group whatever it combines', () => {
+  const kinds: WaitsOnEntry[][] = [
+    [],
+    ...WAIT_KINDS.map((kind) => [{ kind }]),
+    ...WAIT_KINDS.flatMap((a, i) => WAIT_KINDS.slice(i + 1).map((b) => [{ kind: a }, { kind: b }])),
+  ];
+  const axes: Partial<HomeFacts>[][] = [
+    [null, { reason: 'set aside', by: 'operator', at: daysAgo(5) }].map((hold) => ({ hold })),
+    [null, { at: daysAgo(-2), what: 'check' }, { at: daysAgo(2), what: 'check' }].map((checkAfter) => ({ checkAfter })),
+    kinds.map((waits) => ({ waits })),
+    [{ phase: 'assigned' }, { phase: 'in_review' }],
+    [false, true].map((hasReviewerOutput) => ({ hasReviewerOutput })),
+    [[], [{ gate: 'deploy_staging', action: 'deploy_staging', pendingReason: null }]].map((awaitingGrant) => ({ awaitingGrant })),
+    [false, true].map((decisionPending) => ({ decisionPending })),
+    [null, daysAgo(30), daysAgo(1)].map((lastHistoryAt) => ({ lastHistoryAt })),
+    [false, true].map((unreadable) => ({ unreadable })),
+  ];
+  const combined = axes.reduce<Partial<HomeFacts>[]>((all, axis) => all.flatMap((a) => axis.map((b) => ({ ...a, ...b }))), [{}]);
+  const reach = new Map<string, TaskReach>();
+  const list = (['reached', 'not_reached', 'unknown'] as const).flatMap((state, s) => combined.map((over, i) => {
+    const taskId = `TASK-AL-${s * combined.length + i + 1}`;
+    reach.set(taskId, reachOf(state));
+    return facts({ ...over, taskId });
+  }));
+  // The same tasks in a prod round without its grant, then with it.
+  for (const prodGrant of ['missing', 'granted'] as const) {
+    const all = [...list, facts({ taskId: 'TASK-AL-0', isTrain: true, waits: [{ kind: 'prod_run' }], prodGrant })];
+    const tasks = classifyOpenTasks(all, reach, APPENDIX_NOW);
+    assert.equal(tasks.length, all.length);
+    assert.equal(new Set(tasks.map((t) => t.taskId)).size, all.length);
+    assert.deepEqual([...new Set(tasks.map((t) => t.group))].sort(), [...HOME_GROUPS].sort(), 'each group is used, and no other');
+    assert.ok(tasks.every((t) => !t.unreadable || t.group === 'quiet'));
+  }
+});
+test('blocked_on counts only a task that is still open; an empty list counts for nothing', () => {
+  const blocker = facts({ taskId: 'TASK-BE-7', project: 'Beta' });
+  const classify = (blockedOn: string[]) =>
+    classifyOpenTasks([facts({ blockedOn }), blocker], new Map(), APPENDIX_NOW).find((t) => t.taskId === 'TASK-AL-1')!;
+  const blocked = classify(['TASK-BE-6', 'TASK-BE-7']);
+  assert.deepEqual([blocked.group, blocked.rule, blocked.reason], ['other', 4, { code: 'blocked_on', ref: 'TASK-BE-7' }]);
+  for (const list of [['TASK-BE-6'], []]) {
+    const free = classify(list);
+    assert.deepEqual([free.group, free.rule, free.reason], ['quiet', 7, { code: 'quiet' }]);
+  }
+});
+test('idle days use the latest history row by time and never throw on a missing or Date-typed at', () => {
+  const idle = (status: Record<string, any>) => {
+    const f = factsFromScan(scanRow({ phase: 'assigned', ...status }), APPENDIX_PROJECTS);
+    return [f.lastHistoryAt, classifyOpenTasks([f], new Map(), APPENDIX_NOW)[0].idleDays];
+  };
+  const latest = '2026-12-24T03:00:00.000Z';
+  const others = [{ at: '2026-12-20T03:00:00Z' }, {}, { at: '2026-12-26' }, { at: 'Tuesday' }, { at: new Date(NaN) }, null, 'text'];
+  assert.deepEqual(idle({ history: [{ at: '2026-12-24T03:00:00Z' }, ...others] }), [latest, 2]);
+  assert.deepEqual(idle({ history: [{ at: new Date(latest) }, ...others] }), [latest, 2]);
+  // No row gives a time: updated_at, then created_at, a bare date being office-local midnight.
+  assert.deepEqual(idle({ history: [{}], updated_at: '2026-12-23', created_at: '2026-12-01' }), ['2026-12-22T17:00:00.000Z', 3]);
+  assert.deepEqual(idle({ history: 'none', updated_at: 'soon', created_at: '2026-12-16' }), ['2026-12-15T17:00:00.000Z', 10]);
+  assert.deepEqual(idle({}), [null, null]);
+});
+test('an unreadable status.yaml is an open, quiet task', () => {
+  const problem = 'status.yaml cannot be parsed: duplicated mapping key';
+  const base = scanRow({}, { statusProblem: problem, hasReviewerOutput: true });
+  const row = { ...base, summary: { ...base.summary, decisionPending: true } };
+  assert.equal(isOpen(row), true);
+  const f = factsFromScan(row, APPENDIX_PROJECTS);
+  assert.deepEqual(f, { ...facts(), title: 'TASK-AL-1', phase: null, unreadable: true, lastHistoryAt: null });
+  assert.deepEqual(classifyOpenTasks([f], new Map(), APPENDIX_NOW), [{
+    taskId: 'TASK-AL-1', shortId: 'AL-1', title: 'TASK-AL-1', project: 'Alpha',
+    group: 'quiet', rule: 7, reason: { code: 'quiet' }, idleDays: null, unreadable: true,
+  }]);
+});
+
+test('each rule gives its reason, and the earlier rule wins', () => {
+  const said = (over: Partial<HomeFacts>, reach?: ReachState) => { const t = one(over, reach); return [t.rule, t.group, t.reason]; };
+  const later = { at: '2026-12-27', what: 'check' };
+  const passed = { at: '2026-12-26', what: 'check' };
+  const hold = { reason: 'set aside', by: 'operator', at: daysAgo(5) };
+  const operator: WaitsOnEntry = { kind: 'operator_decision', ref: 'TASK-AL-9' };
+  assert.deepEqual(said({ hold, checkAfter: later, waits: [operator] }), [1, 'hold', { code: 'hold' }]);
+  assert.deepEqual(said({ hold, checkAfter: passed }), [2, 'you', { code: 'check_due' }]);
+  assert.deepEqual(said({ waits: [operator, { kind: 'operator_approval' }], checkAfter: passed }, 'reached'),
+    [2, 'you', { code: 'operator', waitKind: 'operator_decision', ref: 'TASK-AL-9' }]);
+  assert.deepEqual(said({ waits: [{ kind: 'qa' }] }, 'reached'), [3, 'close', { code: 'reached' }]);
+  assert.deepEqual(said({ waits: [{ kind: 'external', ref: 'TASK-AL-9' }, { kind: 'qa' }] }), [4, 'other', { code: 'wait', waitKind: 'qa' }]);
+  assert.deepEqual(said({ phase: 'review' }), [4, 'other', { code: 'review_wait' }]);
+  assert.deepEqual(said({ decisionPending: true, phase: 'review', hasReviewerOutput: true }), [4, 'other', { code: 'answer_recorded' }]);
+  assert.deepEqual(said({ phase: 'review', hasReviewerOutput: true }), [5, 'you', { code: 'review_ready' }]);
+  assert.deepEqual(said({ lastHistoryAt: daysAgo(3) }, 'not_reached'), [6, 'work', { code: 'active' }]);
+  assert.deepEqual(said({ lastHistoryAt: daysAgo(4) }, 'unknown'), [7, 'quiet', { code: 'quiet' }]);
+});
+test('a prod round belongs to one project and leaves out a held train', () => {
+  const wait: WaitsOnEntry[] = [{ kind: 'prod_run' }];
+  const train = facts({ taskId: 'TASK-AL-2', isTrain: true, waits: wait, prodGrant: 'granted' });
+  const codes = (list: HomeFacts[]) =>
+    Object.fromEntries(classifyOpenTasks(list, new Map(), APPENDIX_NOW).map((t) => [t.shortId, t.reason.code]));
+  const beta = facts({ taskId: 'TASK-BE-1', project: 'Beta', waits: wait });
+  assert.deepEqual(codes([facts({ waits: wait }), train, beta]), { 'AL-1': 'prod_round_granted', 'AL-2': 'prod_round_granted', 'BE-1': 'prod_round' });
+  const second = facts({ taskId: 'TASK-AL-3', isTrain: true, waits: wait, prodGrant: 'missing' });
+  assert.equal(codes([facts({ waits: wait }), train, second])['AL-1'], 'prod_round');
+  const hold = { reason: 'set aside', by: 'operator', at: daysAgo(5) };
+  assert.equal(codes([facts({ waits: wait }), train, { ...second, hold }])['AL-1'], 'prod_round_granted');
+  assert.equal(codes([facts({ waits: wait }), { ...train, hold }])['AL-1'], 'prod_round');
+});
+test('hold, check and reach are on a task only when it has them; the list is ordered by group, longest idle, id', () => {
+  const hold = { reason: 'set aside', by: 'operator', at: daysAgo(5) };
+  const held = one({ hold, checkAfter: { at: '2026-12-27', what: 'check' } }, 'unknown');
+  assert.deepEqual([held.hold, held.checkAfter, held.reach], [hold, { at: '2026-12-27', what: 'check', due: false }, reachOf('unknown')]);
+  assert.equal(one({ checkAfter: { at: '2026-12-26', what: 'check' } }).checkAfter!.due, true);
+  assert.deepEqual(Object.keys(one({})).filter((k) => ['hold', 'checkAfter', 'reach'].includes(k)), []);
+  const order = classifyOpenTasks([
+    facts({ taskId: 'TASK-AL-5', lastHistoryAt: null }), facts({ taskId: 'TASK-AL-10' }), facts({ taskId: 'TASK-AL-9' }),
+    facts({ taskId: 'TASK-AL-4', lastHistoryAt: daysAgo(40) }), facts({ taskId: 'TASK-AL-3', phase: 'review', hasReviewerOutput: true }),
+  ], new Map(), APPENDIX_NOW).map((t) => t.shortId);
+  assert.deepEqual(order, ['AL-3', 'AL-4', 'AL-9', 'AL-10', 'AL-5']);
+});
+test('factsFromScan reads every fact from the scan row and leaves the row as it was', () => {
+  const status = {
+    task_label: 'Ship it', phase: 'blocked', waits_on: [{ kind: 'prod_run', ref: 'TASK-AL-2' }], carries: ['TASK-AL-3'],
+    blocked_on: ['TASK-AL-4', 7, ''], hold: { reason: 'set aside', by: 'operator', at: '2026-12-20T00:00:00Z' },
+    check_after: { at: '2026-12-28', what: 'read the logs' }, question: { text: 'Ship today?', at: '2026-12-20T00:00:00Z' },
+    history: [{ at: '2026-12-20T00:00:00Z' }],
+  };
+  const gateView = view([gate({ pendingReason: 'needs a window' }), gate({ name: 'deploy_staging', requiresAuthorization: 'deploy_staging', waitsOn: ['qa (pending)'] })]);
+  const row = scanRow(status, { gateView, hasReviewerOutput: true });
+  const before = structuredClone(row);
+  assert.deepEqual(factsFromScan(row, APPENDIX_PROJECTS), {
+    taskId: 'TASK-AL-1', title: 'Ship it', project: 'Alpha', phase: 'blocked', unreadable: false,
+    waits: [{ kind: 'prod_run', ref: 'TASK-AL-2' }], isTrain: true, blockedOn: ['TASK-AL-4'],
+    hold: { reason: 'set aside', by: 'operator', at: '2026-12-20T00:00:00Z' }, checkAfter: { at: '2026-12-28', what: 'read the logs' },
+    hasReviewerOutput: true, decisionPending: false,
+    awaitingGrant: [{ gate: 'deploy_production', action: 'deploy_production', pendingReason: 'needs a window' }],
+    prodGrant: 'missing', lastHistoryAt: '2026-12-20T00:00:00.000Z', question: { text: 'Ship today?', detail: null },
+  });
+  assert.deepEqual(row, before);
+  const partial = factsFromScan(scanRow({ hold: { reason: ' ', by: 'operator', at: 'x' }, check_after: { at: '2026-12-28' }, question: { detail: 'why' } }), []);
+  assert.deepEqual([partial.hold, partial.checkAfter, partial.question], [null, null, null]);
+});
+test('prodGrant: none without a deploy_production gate, granted only when each one is resolved or has a grant', () => {
+  const grant = (gateView: GateView | null) => factsFromScan(scanRow({}, { gateView }), []).prodGrant;
+  assert.equal(grant(null), 'none');
+  assert.equal(grant(view([gate({ requiresAuthorization: 'deploy_staging' }), gate({ requiresAuthorization: null })])), 'none');
+  assert.equal(grant(view([gate({ status: 'pass', resolved: true, grant: null }), gate({ grant: 'available' })])), 'granted');
+  assert.equal(grant(view([gate({ grant: 'available' }), gate({})])), 'missing');
+  assert.equal(grant(view([gate({ grant: 'unknown' })])), 'missing');
+});
+test('projectNameFor and isOpen', () => {
+  assert.deepEqual(['TASK-AL-1', 'TASK-ZZ-1', 'TASK-1'].map((id) => projectNameFor(id, APPENDIX_PROJECTS)), ['Alpha', 'ZZ', 'TASK']);
+  assert.deepEqual(['assigned', 'no-such-phase', 'done', 'aborted'].map((phase) => isOpen(scanRow({ phase }))), [true, true, false, false]);
+});

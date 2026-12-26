@@ -53,7 +53,7 @@ function maxOrNull(values: (number | null)[]): number | null {
 }
 
 /** A history `at` with a time of day (a bare date says nothing about hours). */
-function timestamp(at: unknown): number {
+export function timestamp(at: unknown): number {
   if (at instanceof Date) return at.getTime();
   return typeof at === 'string' && at.includes('T') ? Date.parse(at) : NaN;
 }
