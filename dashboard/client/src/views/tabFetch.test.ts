@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionKind, GateView, ReleaseLadderResponse, ReleaseLadderTask, ReviewModelResponse, RunSummary } from '../../../shared/types';
 import { RELEASE_LADDER, RUNG_LABEL } from '../../../shared/releaseLadder';
 import App from '../App';
+import { MENU_LABEL } from '../home/homeText';
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream';
 import { ACTION_ORDER } from './actionOrder';
 import { CommandView, resetCommandViewCache } from './CommandView';
@@ -332,7 +333,9 @@ describe('Office settings that could not be loaded', () => {
       expect(issue()).not.toContain('Office settings');
       expect(document.querySelector('.app-health-retry')).toBeNull();
       expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
-      expect(document.querySelector('.app-nav [aria-current="page"]')?.textContent).toBe('Knowledge');
+      // The frame's menu: Knowledge is a child of More, so open the sheet to see the active entry.
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      expect(document.querySelector('.frame-sheet [aria-current="page"]')?.textContent).toBe(MENU_LABEL.knowledge);
 
       act(() => {
         source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));

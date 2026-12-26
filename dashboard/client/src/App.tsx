@@ -19,32 +19,36 @@ import { ReleaseLadderView } from './views/ReleaseLadderView';
 import { ReviewView } from './views/ReviewView';
 import { CommandView } from './views/CommandView';
 import { KnowledgeReviewsView } from './views/knowledge/KnowledgeReviewsView';
+import type { OfficeSettingsView } from '../../shared/officeSettings';
 import { apiFetch, apiEventSourceUrl, apiFetchJson } from './api';
 import { INSIGHTS_REFRESH_EVENT, publishDashboardStream } from './dashboardStream';
 import { ToastProvider } from './components/Toast';
-import { NAV_EVENT, defaultPanel, parseAttentionKind, readUrlState, writeUrlState, type NavDetail } from './navigation';
+import { NAV_EVENT, defaultPanel, parseAttentionKind, readUrlState, writeUrlState, type NavDetail, type UrlState } from './navigation';
 import { distinctTitle } from './views/runTitle';
 import { filterRuns, formatMoved, groupByMonth, inScope, prefixCounts, searchElsewhere, type RunScope } from './views/monitorList';
 import { idleLabel } from './views/monitorDetail';
 import { launchSummary } from './views/officeLaunch';
 import { runStatusClass, runStatusLabel } from '../../shared/statusLabels';
 import { agentGlyph } from './views/agentDisplay';
-import { Activity, Search, Clock, Loader2, ExternalLink } from 'lucide-react';
+import { Search, Clock, Loader2 } from 'lucide-react';
 import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
 import { useOfficeSettings } from './hooks/useOfficeSettings';
-import { allowedState, insightsOptions, visibleSections } from './officeMenu';
+import { activeMenuId, allowedState, frameMenu, insightsOptions, NO_OFFICE, type MenuEntry } from './officeMenu';
+import Frame from './frame/Frame';
+import type { FrameCount, FrameHome, FrameMenuItem } from './home/frameContract';
+import { HOME_GROUPS } from '../../shared/home';
+import { useHome } from './home/useHome';
+import { INITIAL_VIEW, visibleCounts, visibleQuestions } from './home/homeState';
+import { COUNT_LABEL, FRAME_LABEL, MENU_LABEL, countSub } from './home/homeText';
 import { healthIssues } from './healthIssues';
 
 const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
 
-// Task 10 replaces this: until the frame draws the home page, home shows what Command shows.
-const shownSection = (tab: DashboardSection): DashboardSection => (tab === 'home' ? 'command' : tab);
-
 const App: React.FC = () => {
   // Hydrate tab + selected run from the URL once so deep links / refresh restore state.
   const initialUrl = readUrlState();
-  const [activeSection, setActiveSection] = useState<DashboardSection>(shownSection(initialUrl.tab));
-  const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(shownSection(initialUrl.tab)));
+  const [activeSection, setActiveSection] = useState<DashboardSection>(initialUrl.tab);
+  const [activePanel, setActivePanel] = useState<DashboardPanel>(initialUrl.panel ?? defaultPanel(initialUrl.tab));
   // null until the office answers; the menu then shows only what this office has.
   const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
   const menu = office?.menu ?? null;
@@ -109,9 +113,9 @@ const App: React.FC = () => {
       const detail = (e as CustomEvent<NavDetail>).detail;
       if (!detail) return;
       const allowed = allowedState({ tab: detail.tab, run: detail.run, panel: detail.panel }, menuRef.current);
-      setActiveSection(shownSection(allowed.tab));
+      setActiveSection(allowed.tab);
       setSelectedRunId(allowed.run);
-      setActivePanel(allowed.tab === 'home' ? defaultPanel('command') : allowed.panel);
+      setActivePanel(allowed.panel);
       setAttentionKind(detail.kind ?? null);
     };
     window.addEventListener(NAV_EVENT, onNav);
@@ -122,9 +126,9 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!office) return;
     const allowed = allowedState({ tab: activeSection, run: selectedRunId, panel: activePanel }, office.menu);
-    if (allowed.tab === 'home') {
-      setActiveSection('command');
-      setActivePanel(defaultPanel('command'));
+    if (allowed.tab !== activeSection) {
+      setActiveSection(allowed.tab);
+      setActivePanel(allowed.panel);
     } else if (allowed.panel !== activePanel) {
       setActivePanel(allowed.panel);
     }
@@ -333,13 +337,24 @@ const App: React.FC = () => {
     ? [{ key: 'active', label: null as string | null, runs: filteredRuns }]
     : groupByMonth(filteredRuns);
 
-  const primarySections = visibleSections(menu).filter((section) => section.placement === 'primary');
-  const secondarySections = visibleSections(menu).filter((section) => section.placement === 'secondary');
-  const selectSection = (section: DashboardSection) => {
-    setActiveSection(section);
-    setActivePanel(defaultPanel(section));
-    setAttentionKind(null);
-  };
+  const officeName = office?.name ?? NO_OFFICE.name;
+  // The tab title is the office's name once the office answers; until then the page keeps its own.
+  const firstTitle = useRef(document.title);
+  useEffect(() => {
+    document.title = office ? office.name : firstTitle.current;
+  }, [office]);
+
+  const frameMenuItems = toFrameMenu(
+    frameMenu(office ?? NO_OFFICE),
+    activeMenuId({ tab: activeSection, run: selectedRunId, panel: activePanel }),
+    office,
+    // Like the old section tabs: the open run stays selected.
+    (target) => {
+      setActiveSection(target.tab);
+      setActivePanel(target.panel ?? defaultPanel(target.tab));
+      setAttentionKind(null);
+    },
+  );
   const sidebarSummaryLabel = loading
     ? 'Loading runs...'
     : `${filteredRuns.length} of ${runs.length} runs visible`;
@@ -380,44 +395,30 @@ const App: React.FC = () => {
     return `${s}s`;
   };
 
+  // ---- home areas (task 11 replaces this block with useHomePage(): { home: FrameHome; notice: ReactNode }) ----
+  const { load: homeLoad } = useHome();
+  const pending = <div aria-busy="true" />;
+  const counts = homeCounts(homeLoad);
+  const home: FrameHome = {
+    counts,
+    search: pending,
+    projectPicker: pending,
+    questions: pending,
+    tasks: pending,
+    days: pending,
+    agents: pending,
+    foot: pending,
+  };
+  // ---- end of the home block ----
+
   return (
     <ToastProvider>
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-      <header className="app-header">
-        <Activity className="app-header-icon" color="var(--accent-color)" size={20} />
-        <span className="app-title">AI Dev Dashboard</span>
-        <nav className="app-nav" aria-label="Dashboard sections">
-          {primarySections.map((section) => (
-            <button key={section.id} type="button"
-              onClick={() => selectSection(section.id)}
-              aria-current={activeSection === section.id ? 'page' : undefined}
-              className={`section-tab ${activeSection === section.id ? 'active' : ''}`}>
-              {section.label}
-            </button>
-          ))}
-          {secondarySections.length > 0 && (
-            <span className="app-nav-divider" aria-hidden="true" />
-          )}
-          {secondarySections.map((section) => (
-            <button key={section.id} type="button"
-              onClick={() => selectSection(section.id)}
-              aria-current={activeSection === section.id ? 'page' : undefined}
-              className={`section-tab ${activeSection === section.id ? 'active' : ''}`}>
-              {section.label}
-            </button>
-          ))}
-          {(office?.links ?? []).length > 0 && (
-            <span className="app-nav-divider" aria-hidden="true" />
-          )}
-          {(office?.links ?? []).map((link) => (
-            <a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer"
-              title={link.title} aria-label={`${link.label} (opens in a new tab)`}
-              className="section-tab external-link">
-              {link.label}
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          ))}
-        </nav>
+    <Frame
+      officeName={officeName}
+      menu={frameMenuItems}
+      labels={FRAME_LABEL}
+      notice={null}
+      tools={
         <div className="app-health" role="status" aria-live="polite" title={issues.join(' · ') || undefined}>
           <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', backgroundColor: healthAccent }} />
           <strong style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Backend {healthLabel}</strong>
@@ -427,8 +428,9 @@ const App: React.FC = () => {
             <button type="button" className="app-health-retry" onClick={() => { fetchInitialData(); reloadOffice(); }}>Retry</button>
           )}
         </div>
-      </header>
-
+      }
+      home={activeSection === 'home' ? home : null}
+      page={activeSection === 'home' ? null : (
       <div className="app-container" style={{ flex: 1, minHeight: 0, height: 'auto' }}>
         {activeSection === 'monitor' && (
         <div className="sidebar">
@@ -626,12 +628,57 @@ const App: React.FC = () => {
         )}
       </div>
       </div>
-    </div>
+      )}
+    />
     </ToastProvider>
   );
 };
 
 export default App;
+
+type MenuActive = ReturnType<typeof activeMenuId>;
+
+/** Turns the menu's ids into what the frame draws: labels, the active entry, and what a choice does. */
+function toFrameMenu(entries: MenuEntry[], active: MenuActive, office: OfficeSettingsView | null, go: (target: UrlState) => void): FrameMenuItem[] {
+  const linkOf = (id: string) => {
+    const at = id.match(/^link:(\d+)$/);
+    return at ? office?.links[Number(at[1])] ?? null : null;
+  };
+  const convert = (entry: MenuEntry, isChild: boolean): FrameMenuItem[] => {
+    const link = linkOf(entry.id);
+    if (entry.id.startsWith('link:')) {
+      // A link opens by its address, and only an https address is drawn.
+      if (!link || !link.href.startsWith('https://')) return [];
+      return [{ id: entry.id, label: link.label, active: false, onSelect: null, href: link.href, children: [] }];
+    }
+    const children = entry.children.flatMap((child) => convert(child, true));
+    const target = entry.target;
+    const isActive = isChild ? active.child === entry.id : active.top === entry.id;
+    return [{
+      id: entry.id,
+      label: MENU_LABEL[entry.id] ?? entry.id,
+      active: children.length > 0 ? children.some((c) => c.active) : isActive,
+      onSelect: target ? () => go(target) : null,
+      href: null,
+      children,
+    }];
+  };
+  return entries.flatMap((entry) => convert(entry, false));
+}
+
+/** All six groups, as the frame's count cards; null values while the home page loads or has failed. */
+function homeCounts(load: ReturnType<typeof useHome>['load']): FrameCount[] {
+  const ready = load.status === 'ready' ? load.home : null;
+  const shown = ready ? visibleCounts(ready, INITIAL_VIEW) : null;
+  const questions = ready ? visibleQuestions(ready, INITIAL_VIEW).length : null;
+  return HOME_GROUPS.map((group): FrameCount => ({
+    group,
+    label: COUNT_LABEL[group],
+    value: shown ? (group === 'you' ? questions : shown[group].tasks) : null,
+    sub: shown ? countSub(group, shown[group].tasks, shown[group].oldestDays) : '',
+    onSelect: () => {},
+  }));
+}
 
 function WorkspaceTabs({
   label,
