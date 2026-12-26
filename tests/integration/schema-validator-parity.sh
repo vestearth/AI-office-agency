@@ -269,6 +269,21 @@ url_samples = ["https://github.com/x/y/pull/1", "http://x", "https://", "https:/
 checks << ["status.completion_gates.ran.url grammar", url_samples.map { |s| CompletionGuard::RAN_URL_PATTERN.match?(s) },
            url_samples.map { |s| Regexp.new(gate_props.fetch("ran")["properties"]["url"]["pattern"]).match?(s) }]
 checks << ["status.completion_gates.requires_record", [true], [gate_props.fetch("requires_record")["const"]]]
+# --- hold / question timestamps -------------------------------------------------
+# validate_hold and validate_question share HOLD_AT_PATTERN (UTC, Z only); both
+# schema fields must behave the same. A missing schema pattern is a failing
+# check (matches nothing), not a crash.
+hold_at_re = Regexp.new(src.match(/^HOLD_AT_PATTERN\s*=\s*\/(.+?)\/\.freeze/)[1])
+hold_at_samples = ["2026-12-26T01:02:03Z", "2026-12-26T01:02:03+07:00", "2026-12-26", "2026-12-26 01:02:03", "2026-12-26T01:02Z", "2026-12-26T01:02:03.5Z", ""]
+hold_at_validator = hold_at_samples.map { |s| hold_at_re.match?(s) }
+status_props = YAML.load_file("schemas/status.schema.yaml")["properties"]
+%w[hold question].each do |field|
+  pat = status_props.dig(field, "properties", "at", "pattern")
+  checks << ["status.#{field}.at grammar", hold_at_validator,
+             hold_at_samples.map { |s| pat ? Regexp.new(pat).match?(s) : :no_schema_pattern }]
+end
+# --- end hold / question timestamps block ---------------------------------------
+
 # --- end gate run records block -------------------------------------------------
 
 # --- PM gate plan (issue #28 Phase 2E) ------------------------------------------
