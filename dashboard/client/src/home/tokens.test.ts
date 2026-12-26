@@ -92,6 +92,10 @@ describe('frame tokens', () => {
     for (const [name, value] of Object.entries(FRAME_B)) expect(tokens.get(name), name).toBe(value)
   })
 
+  it('the frame says it is dark, so the browser draws its own controls and scrollbars dark', () => {
+    expect(rootBlock(read('../frame/tokens.css'))).toMatch(/(?:^|[;\s])color-scheme:\s*dark;/)
+  })
+
   it('contrastRatio matches known pairs', () => {
     expect(contrastRatio(parseColor('#ffffff'), parseColor('#000000'))).toBeCloseTo(21, 2)
     expect(Number(contrastRatio(parseColor('#777777'), parseColor('#ffffff')).toFixed(2))).toBe(4.48)

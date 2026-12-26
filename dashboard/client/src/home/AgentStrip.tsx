@@ -7,7 +7,7 @@ export interface AgentStripProps {
   onOpen: (move: HomeAgentMove) => void
 }
 
-/** One lane per AI tool, from . */
+/** One lane per AI tool, from its recorded history rows. */
 export default function AgentStrip({ agents, timeZone, onOpen }: AgentStripProps) {
   if (agents.length === 0) return null
   return (

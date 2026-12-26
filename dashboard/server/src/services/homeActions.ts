@@ -149,6 +149,8 @@ export class HomeActions {
     const until = this.checkDate(input.until, false);
     if (typeof until === 'object') return until;
     if (this.isBusy(taskId)) return { ok: true, body: { results: [{ taskId, outcome: 'busy', detail: null }] } };
+    // update-hold.rb replaces a hold that is there: the first one's reason, name and time would be lost.
+    if (await this.hasField(taskId, 'hold')) return { ok: true, body: { results: [{ taskId, outcome: 'refused', detail: `${taskId} is already on hold` }] } };
 
     const by = await this.deps.by();
     const held = await this.run('scripts/update-hold.rb', [taskId, 'set', '--reason', reason, '--actor', by, '--by', by]);
@@ -167,7 +169,7 @@ export class HomeActions {
     const by = await this.deps.by();
     const cleared = await this.run('scripts/update-hold.rb', [taskId, 'clear', '--actor', by, '--reason', 'Hold released from the dashboard home']);
     let result = resultOf(taskId, cleared);
-    if (cleared.code === 0 && await this.hasCheckAfter(taskId)) {
+    if (cleared.code === 0 && await this.hasField(taskId, 'check_after')) {
       const check = await this.run('scripts/update-check-after.rb', [
         taskId, 'clear', '--actor', by, '--reason', 'Check date cleared with the hold from the dashboard home',
       ]);
@@ -193,10 +195,10 @@ export class HomeActions {
     return { outcome: 'failed', ...empty, detail: firstLine(result.stdout) || 'reconcile-decision.rb printed nothing' };
   }
 
-  private async hasCheckAfter(taskId: string): Promise<boolean> {
+  private async hasField(taskId: string, field: 'hold' | 'check_after'): Promise<boolean> {
     try {
       const status = yaml.load(await fs.readFile(path.join(this.deps.runsDir, taskId, 'status.yaml'), 'utf8'));
-      return !!status && typeof status === 'object' && 'check_after' in status;
+      return !!status && typeof status === 'object' && field in status;
     } catch {
       return false;
     }
@@ -220,8 +222,10 @@ function sameText(a: string | null, b: string | null): boolean {
   return a === null || b === null ? a === b : oneLine(a) === oneLine(b);
 }
 
+/** Control characters that are not white space are dropped (a NUL cannot be passed to a script at all), then white space collapses to one space. */
 function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/(?!\s)[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function questionLine(question: HomeQuestion): string {

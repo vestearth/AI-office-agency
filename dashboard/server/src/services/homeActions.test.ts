@@ -249,6 +249,17 @@ test('a hold reason must be one line of 1 to 200 characters', async (t) => {
   assert.equal(runs.read('TASK-AL-1').hold.reason, thai);
 });
 
+test('a task that is already on hold refuses a second hold and keeps the first one', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { hold: { reason: 'Parked', by: 'Lee', at: '2026-12-01T00:00:00Z' } });
+  const before = runs.bytes();
+  for (const until of [undefined, '2027-01-15']) {
+    const out = await make(runs, homeView([])).hold('TASK-AL-1', { reason: 'Waiting for Dana', until });
+    assert.deepEqual(out, { ok: true, body: { results: [{ taskId: 'TASK-AL-1', outcome: 'refused', detail: 'TASK-AL-1 is already on hold' }] } });
+  }
+  assert.deepEqual(runs.bytes(), before);
+});
+
 test('hold then release leaves no hold and no check date', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1');
@@ -302,6 +313,15 @@ test('the recorded question is part of the yes reason, one line, or says there i
   const reason = (id: string) => runs.read(id).history.at(-1).reason;
   assert.equal(reason('TASK-AL-1'), 'Operator answered yes from the dashboard home: "Ship the change?"');
   assert.equal(reason('TASK-AL-2'), 'Operator answered yes from the dashboard home: "no recorded question"');
+});
+
+test('control characters in the recorded question are left out of the yes reason', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
+  const text = '\u0000Ship\tthe \u0007 cha\u001bnge\u007f?\u0000';
+  const out = await make(runs, homeView([question('q', 'general', ['TASK-AL-1'], { text })])).answer({ questionId: 'q', answer: 'yes', taskIds: ['TASK-AL-1'], text });
+  assert.deepEqual(out.ok && out.body.results, [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }]);
+  assert.equal(runs.read('TASK-AL-1').history.at(-1).reason, 'Operator answered yes from the dashboard home: "Ship the change?"');
 });
 
 /** Runs the real script unless `fake` answers for it: a stand-in only for the outcome under test. */
