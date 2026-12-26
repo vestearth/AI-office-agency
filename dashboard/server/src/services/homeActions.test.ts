@@ -21,11 +21,13 @@ function make(runs: ScratchRuns, home: HomeResponse, over: Partial<HomeActionDep
 }
 
 const general = (home = ['TASK-AL-1', 'TASK-AL-2']) => question('ref:TASK-AL-1', 'general', home, { text: 'Ship the Alpha change?' });
+/** What a dialog opened on `general()` sends besides the answer. */
+const SHOWN = { questionId: 'ref:TASK-AL-1', taskIds: ['TASK-AL-1', 'TASK-AL-2'], text: 'Ship the Alpha change?' };
 
 test('yes on a general question removes the operator waits of every task in it', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   for (const id of ['TASK-AL-1', 'TASK-AL-2']) runs.task(id, { waits_on: [operatorWait()], question: { text: 'Ship the Alpha change?' } });
-  const out = await make(runs, homeView([general()])).answer({ questionId: 'ref:TASK-AL-1', answer: 'yes' });
+  const out = await make(runs, homeView([general()])).answer({ ...SHOWN, answer: 'yes' });
   assert.ok(out.ok);
   assert.deepEqual(out.body.results.map((r) => [r.taskId, r.outcome]), [['TASK-AL-1', 'done'], ['TASK-AL-2', 'done']]);
   for (const id of ['TASK-AL-1', 'TASK-AL-2']) {
@@ -41,7 +43,7 @@ test('the answer is refused whole when the question is gone', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
   const before = runs.bytes();
-  const out = await make(runs, homeView([general(['TASK-AL-1'])])).answer({ questionId: 'ref:TASK-AL-9', answer: 'yes' });
+  const out = await make(runs, homeView([general(['TASK-AL-1'])])).answer({ ...SHOWN, taskIds: ['TASK-AL-1'], questionId: 'ref:TASK-AL-9', answer: 'yes' });
   assert.deepEqual(out, { ok: false, status: 409, body: { error: 'This question is no longer open', code: 'gone' } });
   assert.deepEqual(runs.bytes(), before);
 });
@@ -65,11 +67,94 @@ test("an answer that does not fit the question's kind is refused", async (t) => 
   assert.deepEqual(runs.bytes(), before);
 });
 
+/** Runs one answer against the view the server has now and proves that it was refused as gone with no script run and no byte written. */
+async function assertGone(runs: ScratchRuns, home: HomeResponse, input: Parameters<HomeActions['answer']>[0], label?: string) {
+  const before = runs.bytes();
+  const calls: string[] = [];
+  const run = async (script: string): Promise<ScriptResult> => { calls.push(script); return { code: 0, stdout: '', stderr: '' }; };
+  for (const over of [{}, { run }]) {
+    const out = await make(runs, home, over).answer(input);
+    assert.deepEqual(out.ok ? out.body : [out.status, out.body.code], [409, 'gone'], label);
+  }
+  assert.deepEqual(calls, [], label);
+  assert.deepEqual(runs.bytes(), before, label);
+}
+
+test('an answer is refused as gone when the tasks of the question are not the ones the dialog named', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  for (const id of ['TASK-AL-1', 'TASK-AL-2', 'TASK-AL-3']) runs.task(id, { waits_on: [operatorWait()] });
+  // One joined, one left, one was swapped for another.
+  for (const now of [['TASK-AL-1', 'TASK-AL-2', 'TASK-AL-3'], ['TASK-AL-1'], ['TASK-AL-1', 'TASK-AL-3']]) {
+    await assertGone(runs, homeView([general(now)]), { ...SHOWN, answer: 'yes' }, now.join());
+  }
+  // The order does not matter and a repeated id does not count, either as a difference or to hide one.
+  await assertGone(runs, homeView([general()]), { ...SHOWN, taskIds: ['TASK-AL-1', 'TASK-AL-1'], answer: 'yes' });
+  const out = await make(runs, homeView([general()])).answer({ ...SHOWN, taskIds: ['TASK-AL-2', 'TASK-AL-1', 'TASK-AL-2'], answer: 'yes' });
+  assert.deepEqual(out.ok && out.body.results.map((r) => r.outcome), ['done', 'done']);
+});
+
+test('later on a grant question is refused as gone when another of its tasks came due after the dialog opened', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  const hold = { reason: 'Parked', by: 'Dana', at: '2026-12-01T00:00:00Z' };
+  const check = { at: '2026-12-20', what: 'Look' };
+  const ids = ['TASK-AL-1', 'TASK-AL-2'];
+  for (const id of ids) runs.task(id, { hold, check_after: check });
+  const home = homeView([question('g', 'grant', ids, { due: check })], ids.map((taskId) => ({ taskId, checkAfter: { ...check, due: true } })));
+  await assertGone(runs, home, { questionId: 'g', answer: 'later', until: '2027-01-15', taskIds: ['TASK-AL-1'], text: null });
+});
+
+test('an answer is refused as gone when the text of the question is not the one the dialog showed', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  for (const id of ['TASK-AL-1', 'TASK-AL-2']) runs.task(id, { waits_on: [operatorWait()] });
+  const long = 'Ship the Alpha change? '.repeat(30);
+  const cases: Array<[string | null, string | null]> = [
+    ['Ship the Alpha change?', 'Delete the Alpha data?'], [null, 'Ship the Alpha change?'], ['Ship the Alpha change?', null], [`${long}today?`, `${long}tomorrow?`],
+  ];
+  for (const [shown, now] of cases) {
+    await assertGone(runs, homeView([{ ...general(), text: now }]), { ...SHOWN, text: shown, answer: 'yes' }, `${shown} -> ${now}`);
+  }
+  // Only the white space differs: it is the same question.
+  const out = await make(runs, homeView([{ ...general(), text: ' Ship\nthe  Alpha change?' }])).answer({ ...SHOWN, answer: 'yes' });
+  assert.deepEqual(out.ok && out.body.results.map((r) => r.outcome), ['done', 'done']);
+});
+
+test('an answer is refused as gone when the question is now of a kind that does not take it', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
+  const home = homeView([
+    question('a', 'general', ['TASK-AL-1']), question('b', 'check_due', ['TASK-AL-1']), question('c', 'grant', ['TASK-AL-1']),
+    question('d', 'review', ['TASK-AL-1']), question('e', 'prod_round_no_train', ['TASK-AL-1']),
+  ]);
+  const cases: Array<[string, 'yes' | 'not_yet' | 'continue' | 'later']> = [
+    ['b', 'yes'], ['a', 'continue'], ['a', 'later'], ['c', 'later'], ['c', 'yes'], ['d', 'yes'], ['d', 'continue'], ['e', 'not_yet'],
+  ];
+  for (const [id, answer] of cases) {
+    await assertGone(runs, home, { questionId: id, answer, until: '2027-01-15', reason: 'Waiting', taskIds: ['TASK-AL-1'], text: null }, `${id} ${answer}`);
+  }
+});
+
+test('a body without a proper taskIds or text, or with an answer no question takes, is a bad request', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  for (const id of ['TASK-AL-1', 'TASK-AL-2']) runs.task(id, { waits_on: [operatorWait()] });
+  const before = runs.bytes();
+  const service = make(runs, homeView([general()]));
+  const good = { ...SHOWN, answer: 'yes' };
+  const bad: Array<Record<string, unknown>> = [
+    { ...good, taskIds: undefined }, { ...good, taskIds: null }, { ...good, taskIds: 'TASK-AL-1' }, { ...good, taskIds: ['TASK-AL-1', 2] },
+    { ...good, text: undefined }, { ...good, text: 7 }, { ...good, answer: 'maybe' },
+  ];
+  for (const body of bad) {
+    const out = await service.answer(body as never);
+    assert.deepEqual(out.ok ? out.body : [out.status, out.body.code], [400, 'not_allowed'], JSON.stringify(body));
+  }
+  assert.deepEqual(runs.bytes(), before);
+});
+
 test('a busy task is skipped and the others are written', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   for (const id of ['TASK-AL-1', 'TASK-AL-2']) runs.task(id, { waits_on: [operatorWait()] });
   const busyBefore = runs.bytes()['TASK-AL-1'];
-  const out = await make(runs, homeView([general()]), { busy: () => new Set(['TASK-AL-1']) }).answer({ questionId: 'ref:TASK-AL-1', answer: 'yes' });
+  const out = await make(runs, homeView([general()]), { busy: () => new Set(['TASK-AL-1']) }).answer({ ...SHOWN, answer: 'yes' });
   assert.ok(out.ok);
   assert.deepEqual(out.body.results.map((r) => [r.taskId, r.outcome]), [['TASK-AL-1', 'busy'], ['TASK-AL-2', 'done']]);
   assert.equal(runs.bytes()['TASK-AL-1'], busyBefore);
@@ -80,8 +165,8 @@ test('answering twice writes one history row', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
   const service = make(runs, homeView([general(['TASK-AL-1'])]));
-  const first = await service.answer({ questionId: 'ref:TASK-AL-1', answer: 'yes' });
-  const second = await service.answer({ questionId: 'ref:TASK-AL-1', answer: 'yes' });
+  const first = await service.answer({ ...SHOWN, taskIds: ['TASK-AL-1'], answer: 'yes' });
+  const second = await service.answer({ ...SHOWN, taskIds: ['TASK-AL-1'], answer: 'yes' });
   assert.ok(first.ok && second.ok);
   assert.equal(first.body.results[0].outcome, 'done');
   assert.equal(second.body.results[0].outcome, 'refused');
@@ -90,7 +175,7 @@ test('answering twice writes one history row', async (t) => {
 
   runs.task('TASK-AL-2', { waits_on: [operatorWait()] });
   const race = make(runs, homeView([question('ref:TASK-AL-2', 'general', ['TASK-AL-2'])]));
-  const both = await Promise.all([1, 2].map(() => race.answer({ questionId: 'ref:TASK-AL-2', answer: 'yes' })));
+  const both = await Promise.all([1, 2].map(() => race.answer({ questionId: 'ref:TASK-AL-2', answer: 'yes', taskIds: ['TASK-AL-2'], text: null })));
   const outcomes = both.map((o) => (o.ok ? o.body.results[0].outcome : 'error')).sort();
   assert.deepEqual(outcomes, ['done', 'refused']);
   assert.deepEqual(answerRows(runs.read('TASK-AL-2')), ['answer: yes']);
@@ -100,13 +185,13 @@ test('not_yet holds the task and sets the date when given', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   for (const id of ['TASK-AL-1', 'TASK-AL-2']) runs.task(id, { waits_on: [operatorWait()] });
   const service = make(runs, homeView([question('ref:TASK-AL-1', 'general', ['TASK-AL-1']), question('t2', 'general', ['TASK-AL-2'])]));
-  const dated = await service.answer({ questionId: 'ref:TASK-AL-1', answer: 'not_yet', reason: 'Waiting for Dana', until: '2027-01-15' });
+  const dated = await service.answer({ questionId: 'ref:TASK-AL-1', answer: 'not_yet', reason: 'Waiting for Dana', until: '2027-01-15', taskIds: ['TASK-AL-1'], text: null });
   assert.ok(dated.ok && dated.body.results[0].outcome === 'done');
   const one = runs.read('TASK-AL-1');
   assert.equal(one.hold.reason, 'Waiting for Dana');
   assert.equal(one.hold.by, 'Dana');
   assert.deepEqual(one.check_after, { at: '2027-01-15', what: 'Waiting for Dana' });
-  const undated = await service.answer({ questionId: 't2', answer: 'not_yet', reason: 'Not now' });
+  const undated = await service.answer({ questionId: 't2', answer: 'not_yet', reason: 'Not now', taskIds: ['TASK-AL-2'], text: null });
   assert.ok(undated.ok && undated.body.results[0].outcome === 'done');
   assert.equal(runs.read('TASK-AL-2').hold.reason, 'Not now');
   assert.equal(runs.read('TASK-AL-2').check_after, undefined);
@@ -119,13 +204,13 @@ test('later needs a date that is not in the past', async (t) => {
   const before = runs.bytes();
   const service = make(runs, homeView([question('q', 'check_due', ['TASK-AL-1'])]));
   for (const until of ['2026-12-25', '2027-02-30', 'tomorrow', undefined]) {
-    const out = await service.answer({ questionId: 'q', answer: 'later', until });
+    const out = await service.answer({ questionId: 'q', answer: 'later', until, taskIds: ['TASK-AL-1'], text: null });
     assert.deepEqual(out.ok ? null : [out.status, out.body.code], [400, 'bad_date'], String(until));
   }
   const hold = await make(runs, homeView([])).hold('TASK-AL-1', { reason: 'Parked', until: '2026-12-25' });
   assert.deepEqual(hold.ok ? null : hold.body.code, 'bad_date');
   assert.deepEqual(runs.bytes(), before);
-  const ok = await service.answer({ questionId: 'q', answer: 'later', until: TODAY });
+  const ok = await service.answer({ questionId: 'q', answer: 'later', until: TODAY, taskIds: ['TASK-AL-1'], text: null });
   assert.ok(ok.ok && ok.body.results[0].outcome === 'done');
   assert.deepEqual(runs.read('TASK-AL-1').check_after, { at: TODAY, what: 'Look again' });
 });
@@ -140,7 +225,7 @@ test('later on a grant question writes only the tasks whose date has come', asyn
     [{ taskId: 'TASK-AL-1', checkAfter: { at: '2026-12-20', what: 'Look', due: true } }, { taskId: 'TASK-AL-2', checkAfter: { at: '2027-03-01', what: 'Look', due: false } }],
   );
   const untouched = runs.bytes()['TASK-AL-2'];
-  const out = await make(runs, home).answer({ questionId: 'g', answer: 'later', until: '2027-01-15' });
+  const out = await make(runs, home).answer({ questionId: 'g', answer: 'later', until: '2027-01-15', taskIds: ['TASK-AL-1'], text: null });
   assert.ok(out.ok);
   assert.deepEqual(out.body.results.map((r) => r.taskId), ['TASK-AL-1']);
   assert.equal(runs.read('TASK-AL-1').check_after.at, '2027-01-15');
@@ -212,8 +297,8 @@ test('the recorded question is part of the yes reason, one line, or says there i
     question('q1', 'general', ['TASK-AL-1'], { text: 'Ship\nthe  change?' }), question('q2', 'general', ['TASK-AL-2']),
   ]);
   const service = make(runs, home);
-  await service.answer({ questionId: 'q1', answer: 'yes' });
-  await service.answer({ questionId: 'q2', answer: 'yes' });
+  await service.answer({ questionId: 'q1', answer: 'yes', taskIds: ['TASK-AL-1'], text: 'Ship\nthe  change?' });
+  await service.answer({ questionId: 'q2', answer: 'yes', taskIds: ['TASK-AL-2'], text: null });
   const reason = (id: string) => runs.read(id).history.at(-1).reason;
   assert.equal(reason('TASK-AL-1'), 'Operator answered yes from the dashboard home: "Ship the change?"');
   assert.equal(reason('TASK-AL-2'), 'Operator answered yes from the dashboard home: "no recorded question"');
@@ -227,7 +312,7 @@ const exit = (code: number, stderr = '', stdout = ''): ScriptResult => ({ code, 
 test('continue on a check_due question clears the hold and the check date and records why (real scripts)', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1', { hold: { reason: 'Parked', by: 'Dana', at: '2026-12-01T00:00:00Z' }, check_after: { at: '2026-12-20', what: 'Look' } });
-  const out = await make(runs, homeView([question('q', 'check_due', ['TASK-AL-1'])])).answer({ questionId: 'q', answer: 'continue' });
+  const out = await make(runs, homeView([question('q', 'check_due', ['TASK-AL-1'])])).answer({ questionId: 'q', answer: 'continue', taskIds: ['TASK-AL-1'], text: null });
   assert.ok(out.ok && out.body.results[0].outcome === 'done');
   const status = runs.read('TASK-AL-1');
   assert.deepEqual([status.hold, status.check_after], [undefined, undefined]);
@@ -292,7 +377,7 @@ test('the answer skips a task id that resolveRunDir refuses and runs no script f
   runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
   const calls: string[][] = [];
   const run = async (script: string, args: string[]) => { calls.push([script, ...args]); return exit(0); };
-  const out = await make(runs, homeView([question('q', 'general', ['../evil', 'TASK-AL-1'])]), { run }).answer({ questionId: 'q', answer: 'yes' });
+  const out = await make(runs, homeView([question('q', 'general', ['../evil', 'TASK-AL-1'])]), { run }).answer({ questionId: 'q', answer: 'yes', taskIds: ['../evil', 'TASK-AL-1'], text: null });
   assert.ok(out.ok);
   assert.deepEqual(out.body.results.map((r) => [r.taskId, r.outcome]), [['../evil', 'refused'], ['TASK-AL-1', 'done']]);
   assert.equal(out.body.results[0].detail, 'Invalid taskId');

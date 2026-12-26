@@ -33,7 +33,7 @@ describe('the post helpers', () => {
   it('a request that never reaches the server is a network failure', async () => {
     localStorage.setItem('dashboard_token', '')
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
-    expect(await postAnswer({ questionId: 'q', answer: 'yes' })).toEqual({ ok: false, code: 'network', message: 'Failed to fetch' })
+    expect(await postAnswer({ questionId: 'q', answer: 'yes', taskIds: ['TASK-AL-1'], text: null })).toEqual({ ok: false, code: 'network', message: 'Failed to fetch' })
     expect(await postHold('TASK-AL-1', { reason: 'r' })).toMatchObject({ ok: false, code: 'network' })
     expect(await postRelease('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })
     expect(await postApplyDecision('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })
@@ -46,14 +46,14 @@ describe('the post helpers', () => {
       seen.push({ url, method: init.method, body: init.body })
       return Promise.resolve(new Response(JSON.stringify({ results: [] }), { status: 200 }))
     })
-    await postAnswer({ questionId: 'TASK-AL-1', answer: 'yes' })
+    await postAnswer({ questionId: 'TASK-AL-1', answer: 'yes', taskIds: ['TASK-AL-1'], text: null })
     await postHold('TASK-AL-1', { reason: 'r', until: '2027-01-15' })
     await postRelease('TASK-AL-1')
     await postApplyDecision('TASK-AL-1')
     expect(seen.map((s) => `${s.method} ${s.url}`)).toEqual([
       'POST /api/home/answer', 'POST /api/home/tasks/TASK-AL-1/hold', 'POST /api/home/tasks/TASK-AL-1/release', 'POST /api/home/tasks/TASK-AL-1/apply-decision',
     ])
-    expect(JSON.parse(String(seen[0].body))).toEqual({ questionId: 'TASK-AL-1', answer: 'yes' })
+    expect(JSON.parse(String(seen[0].body))).toEqual({ questionId: 'TASK-AL-1', answer: 'yes', taskIds: ['TASK-AL-1'], text: null })
     expect(JSON.parse(String(seen[1].body))).toEqual({ reason: 'r', until: '2027-01-15' })
   })
 })
@@ -72,7 +72,7 @@ describe('a 2xx that is not the route\'s shape is not a readable answer', () => 
   it('a 200 with the wrong shape is a network failure for each helper', async () => {
     localStorage.setItem('dashboard_token', '')
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({}), { status: 200 })))
-    expect(await postAnswer({ questionId: 'q', answer: 'yes' })).toMatchObject({ ok: false, code: 'network' })
+    expect(await postAnswer({ questionId: 'q', answer: 'yes', taskIds: ['TASK-AL-1'], text: null })).toMatchObject({ ok: false, code: 'network' })
     expect(await postHold('TASK-AL-1', { reason: 'r' })).toMatchObject({ ok: false, code: 'network' })
     expect(await postRelease('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })
     expect(await postApplyDecision('TASK-AL-1')).toMatchObject({ ok: false, code: 'network' })

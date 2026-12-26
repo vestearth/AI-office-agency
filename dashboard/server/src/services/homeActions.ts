@@ -96,13 +96,20 @@ export class HomeActions {
     if (typeof questionId !== 'string' || !questionId || typeof answer !== 'string' || !ANSWERS.includes(answer)) {
       return refuse(400, 'not_allowed', 'questionId and an answer (yes, not_yet, continue or later) are required');
     }
+    const shown = shownIn(input);
+    if (!shown) return refuse(400, 'not_allowed', 'taskIds (a list of task ids) and text (a string or null) are required');
     const home = await this.deps.home();
     const question = home.questions.find((q) => q.id === questionId);
     if (!question) return refuse(409, 'gone', 'This question is no longer open');
 
     const dueGrant = question.kind === 'grant' && question.due !== null;
     const allowed = dueGrant ? ['later'] : ALLOWED[question.kind] ?? [];
-    if (!allowed.includes(answer)) return refuse(400, 'not_allowed', `${answer} does not fit a ${question.kind} question`);
+    const due = new Set(home.tasks.filter((t) => t.checkAfter?.due).map((t) => t.taskId));
+    const taskIds = dueGrant ? question.taskIds.filter((id) => due.has(id)) : question.taskIds;
+    // The id outlives what it names: tasks join and leave, the text is replaced, the kind changes. The answer is only for what the dialog showed.
+    if (!allowed.includes(answer) || !sameTasks(taskIds, shown.taskIds) || !sameText(question.text, shown.text)) {
+      return refuse(409, 'gone', 'This question is not what the dialog showed');
+    }
 
     let until: string | undefined;
     let reason: string;
@@ -124,8 +131,6 @@ export class HomeActions {
       reason = `Operator answered yes from the dashboard home: "${questionLine(question)}"`;
     }
 
-    const due = new Set(home.tasks.filter((t) => t.checkAfter?.due).map((t) => t.taskId));
-    const taskIds = dueGrant ? question.taskIds.filter((id) => due.has(id)) : question.taskIds;
     const by = await this.deps.by();
     const results: TaskActionResult[] = [];
     for (const taskId of taskIds) {
@@ -198,8 +203,29 @@ export class HomeActions {
   }
 }
 
+/** What the request says the dialog showed; null when either field is missing or malformed. */
+function shownIn(input: Partial<HomeAnswerRequest>): { taskIds: string[]; text: string | null } | null {
+  const { taskIds, text } = input as { taskIds?: unknown; text?: unknown };
+  if (!Array.isArray(taskIds) || !taskIds.every((id) => typeof id === 'string')) return null;
+  return text === null || typeof text === 'string' ? { taskIds, text } : null;
+}
+
+/** The same set of ids: order and repeats do not count. */
+function sameTasks(a: string[], b: string[]): boolean {
+  const [x, y] = [new Set(a), new Set(b)];
+  return x.size === y.size && [...x].every((id) => y.has(id));
+}
+
+function sameText(a: string | null, b: string | null): boolean {
+  return a === null || b === null ? a === b : oneLine(a) === oneLine(b);
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 function questionLine(question: HomeQuestion): string {
   // One line, and short enough for record-answer.rb's 500 character reason.
-  const text = (question.text ?? '').replace(/\s+/g, ' ').trim();
+  const text = oneLine(question.text ?? '');
   return text ? Array.from(text).slice(0, 400).join('') : 'no recorded question';
 }

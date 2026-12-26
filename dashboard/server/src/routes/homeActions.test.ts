@@ -47,11 +47,11 @@ test('POST /answer records yes for every task of the question', async (t) => {
   const runs = scratchRuns(); t.after(runs.cleanup);
   runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
   const { post } = await serve(t, runs, { home: homeView([question('ref:TASK-AL-1', 'general', ['TASK-AL-1'])]) });
-  const reply = await post('/api/home/answer', { questionId: 'ref:TASK-AL-1', answer: 'yes' });
+  const reply = await post('/api/home/answer', { questionId: 'ref:TASK-AL-1', answer: 'yes', taskIds: ['TASK-AL-1'], text: null });
   assert.equal(reply.status, 200);
   assert.deepEqual(reply.body, { results: [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }] });
   assert.deepEqual(answerRows(runs.read('TASK-AL-1')), ['answer: yes']);
-  const gone = await post('/api/home/answer', { questionId: 'nope', answer: 'yes' });
+  const gone = await post('/api/home/answer', { questionId: 'nope', answer: 'yes', taskIds: ['TASK-AL-1'], text: null });
   assert.equal(gone.status, 409);
   assert.equal(gone.body.code, 'gone');
 });
@@ -153,9 +153,9 @@ test('the review model is invalidated once after a route that ran a script, and 
   const { post } = await serve(t, runs, { home: homeView([question('q', 'general', ['TASK-AL-1'])]), busy: ['TASK-AL-2'] });
   const count = () => invalidate.mock.callCount();
 
-  await post('/api/home/answer', { questionId: 'gone', answer: 'yes' });
+  await post('/api/home/answer', { questionId: 'gone', answer: 'yes', taskIds: ['TASK-AL-1'], text: null });
   await post('/api/home/answer', { answer: 'yes' });
-  await post('/api/home/answer', { questionId: 'q', answer: 'later' });
+  await post('/api/home/answer', { questionId: 'q', answer: 'later', taskIds: ['TASK-AL-1'], text: null });
   await post('/api/home/tasks/TASK-AL-1/hold', { reason: '' });
   await post('/api/home/tasks/TASK-AL-9/release', {});
   await post('/api/home/tasks/TASK-AL-2/hold', { reason: 'x' });
@@ -163,7 +163,7 @@ test('the review model is invalidated once after a route that ran a script, and 
   await post('/api/home/tasks/TASK-AL-2/apply-decision', {});
   assert.equal(count(), 0);
 
-  await post('/api/home/answer', { questionId: 'q', answer: 'yes' });
+  await post('/api/home/answer', { questionId: 'q', answer: 'yes', taskIds: ['TASK-AL-1'], text: null });
   assert.equal(count(), 1);
   await post('/api/home/tasks/TASK-AL-1/hold', { reason: 'Waiting', until: '2027-01-15' });
   assert.equal(count(), 2);

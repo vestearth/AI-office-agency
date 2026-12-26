@@ -138,18 +138,18 @@ describe('dialogView', () => {
     expect(view.sentence).toBe(confirmText('yes', ['AL-1', 'AL-2'], { timeZone: TZ }))
     expect(view.showReason).toBe(false)
     expect(view.showDate).toBe(false)
-    expect(view.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'yes' } })
+    expect(view.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'yes', taskIds: ['TASK-AL-1', 'TASK-AL-2'], text: 'Recorded question' } })
   })
 
   it('"not yet" starts with its own word as the reason, needs a reason and rejects yesterday', () => {
     const draft = initialDraft(notYet)
     expect(draft).toEqual({ until: '', reason: BUTTON.notYet })
-    expect(dialogView(notYet, draft, ctx).send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'not_yet', reason: BUTTON.notYet } })
+    expect(dialogView(notYet, draft, ctx).send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'not_yet', reason: BUTTON.notYet, taskIds: ['TASK-AL-1', 'TASK-AL-2'], text: 'Recorded question' } })
     expect(dialogView(notYet, { ...draft, reason: '  ' }, ctx)).toMatchObject({ send: null, reasonError: true })
     const yesterday = dialogView(notYet, { until: '2026-12-25', reason: 'x' }, ctx)
     expect(yesterday).toMatchObject({ send: null, dateError: true })
     const dated = dialogView(notYet, { until: '2027-01-15', reason: ' later ' }, ctx)
-    expect(dated.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'not_yet', reason: 'later', until: '2027-01-15' } })
+    expect(dated.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'not_yet', reason: 'later', until: '2027-01-15', taskIds: ['TASK-AL-1', 'TASK-AL-2'], text: 'Recorded question' } })
     expect(dated.sentence).toBe(confirmText('not_yet', ['AL-1', 'AL-2'], { until: '2027-01-15', timeZone: TZ }))
   })
 
@@ -159,7 +159,7 @@ describe('dialogView', () => {
     expect(dialogView(later, { until: '2026-12-25', reason: '' }, ctx)).toMatchObject({ send: null, dateError: true })
     const ok = dialogView(later, { until: '2027-01-15', reason: '' }, ctx)
     expect(ok.sentence).toBe(confirmText('later', ['AL-1'], { until: '2027-01-15', timeZone: TZ }))
-    expect(ok.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'later', until: '2027-01-15' } })
+    expect(ok.send).toEqual({ kind: 'answer', body: { questionId: 'TASK-AL-1', answer: 'later', until: '2027-01-15', taskIds: ['TASK-AL-1'], text: 'Recorded question' } })
   })
 
   it('keeping a due gate hold names only the tasks whose date is due', () => {
@@ -167,6 +167,16 @@ describe('dialogView', () => {
     const q = question('grant', ['AL-1', 'AL-2'], { due: { at: '2026-12-20', what: 'x' } })
     const target = targetOfAnswer(q, tasks, { id: 'answer', answer: 'later', ask: 'date', label: BUTTON.keepHold, primary: false })
     expect(target).toMatchObject({ kind: 'answer', taskIds: ['TASK-AL-1'] })
+  })
+
+  it('an answer carries what the dialog showed: the tasks of its sentence and the recorded text, null when there is none', () => {
+    const tasks = [task('AL-1', { checkAfter: { at: '2026-12-20', what: 'x', due: true } }), task('AL-2')]
+    const q = question('grant', ['AL-1', 'AL-2'], { due: { at: '2026-12-20', what: 'x' }, text: null })
+    const target = targetOfAnswer(q, tasks, { id: 'answer', answer: 'later', ask: 'date', label: BUTTON.keepHold, primary: false })
+    const body = { questionId: 'TASK-AL-1', answer: 'later', until: '2027-01-15', taskIds: ['TASK-AL-1'], text: null }
+    expect(dialogView(target, { until: '2027-01-15', reason: '' }, { ...ctx, tasks }).send).toEqual({ kind: 'answer', body })
+    // The page may load again before the press: what is sent stays what the dialog opened with.
+    expect(dialogView(target, { until: '2027-01-15', reason: '' }, { ...ctx, tasks: TASKS }).send).toEqual({ kind: 'answer', body })
   })
 
   it('hold needs a reason (empty to start) and takes an optional date; release is a plain confirm', () => {

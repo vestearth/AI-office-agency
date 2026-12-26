@@ -82,7 +82,11 @@ export interface HomeResponse {
 // The home screen's write routes (POST /api/home/answer, /tasks/:id/hold, /tasks/:id/release, /tasks/:id/apply-decision).
 // None of them starts an AI run: they record an answer or a hold, or apply a review decision that is already recorded.
 export type HomeAnswer = 'yes' | 'not_yet' | 'continue' | 'later';
-export interface HomeAnswerRequest { questionId: string; answer: HomeAnswer; until?: string; reason?: string }
+export interface HomeAnswerRequest {
+  questionId: string; answer: HomeAnswer; until?: string; reason?: string;
+  /** What the dialog showed: the tasks its sentence named, and the question's recorded text (null when none). The server answers `gone` and writes nothing when either is no longer so. */
+  taskIds: string[]; text: string | null;
+}
 export interface HomeHoldRequest { reason: string; until?: string }
 /** done: written; busy: a step is running on the task or another writer owns it; refused: the office script refused; failed: anything else. */
 export type TaskActionOutcome = 'done' | 'busy' | 'refused' | 'failed';

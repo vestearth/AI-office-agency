@@ -163,7 +163,7 @@ export function dialogView(
     if (target.kind === 'release') send = { kind: 'release', taskId: target.taskId }
     else if (target.kind === 'hold') send = { kind: 'hold', taskId: target.taskId, body: { reason: draft.reason.trim(), ...(until ? { until } : {}) } }
     else {
-      const body: HomeAnswerRequest = { questionId: target.questionId, answer: target.answer }
+      const body: HomeAnswerRequest = { questionId: target.questionId, answer: target.answer, taskIds: target.taskIds, text: target.question.text }
       if (target.answer === 'not_yet') body.reason = draft.reason.trim()
       if (until && (target.answer === 'not_yet' || target.answer === 'later')) body.until = until
       send = { kind: 'answer', body }
