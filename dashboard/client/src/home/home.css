@@ -1,0 +1,173 @@
+/* Read-only pieces of the home page. Spacing and type follow cockpit-glass.html; colours, fonts and
+   rim lines come only from the frame's tokens (var(--...)), never from a value written here. */
+
+/* Banners above the content. They sit outside the frame's font rule, so they set their own. */
+.home-notice { display: flex; flex-direction: column; gap: 8px; color: var(--text-1); font: 14px/1.5 var(--font-sans); }
+.home-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 6px 14px; border-radius: 12px;
+  background: var(--surface-glass); border: 1px solid var(--rim);
+}
+.home-note[data-tone="problem"] { border-color: var(--tone-problem); }
+.home-notice :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
+
+/* Buttons and links. */
+.home-btn {
+  min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--rim-strong); background: var(--rim);
+  color: var(--text-1); font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer;
+}
+.home-btn:hover { border-color: var(--text-2); }
+.home-link {
+  min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--tone-pick); font: inherit; font-size: inherit;
+  text-align: left; text-decoration: underline; cursor: pointer;
+}
+.home-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.home-h { margin: 0; padding: 11px 14px 7px; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: var(--text-2); }
+.home-num { margin-left: 4px; color: var(--text-1); }
+
+/* Top bar: the search box. */
+.home-find {
+  display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 12px;
+  background: var(--surface-solid); border: 1px solid var(--rim);
+}
+.home-find:focus-within { border-color: var(--tone-pick); outline: 2px solid var(--tone-pick); outline-offset: 2px; }
+.home-find input {
+  flex: 1; min-width: 0; min-height: 32px; border: 0; background: none; color: var(--text-1); font: inherit; font-size: 15px;
+}
+.home-find input:focus-visible { outline: none; }
+.home-find input::placeholder { color: var(--text-3); }
+.home-find-result { font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.home-find-result:empty { display: none; }
+.home-find kbd { padding: 0 6px; border: 1px solid var(--rim); border-radius: 5px; font: 12px var(--font-mono); color: var(--text-2); }
+
+/* Left: projects. */
+.home-projects { display: flex; flex-direction: column; padding: 0 6px 4px; }
+.home-project {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; width: 100%; min-height: 32px;
+  padding: 5px 10px 6px; border: 0; border-radius: 10px; background: none; color: var(--text-1); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+}
+.home-project:hover { background: var(--rim); }
+.home-project[aria-pressed="true"] { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--tone-pick); }
+.home-project[data-zero="true"] { color: var(--text-3); }
+.home-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-project-num { font-size: 13px; color: var(--text-2); }
+
+/* Left: the day grid. A cell fills through its ::before, so a focus ring is never faded. */
+.home-days { padding: 0 14px 12px; }
+.home-days .home-days-title { padding: 10px 0 0; }
+.home-cells {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; margin: 9px 0 8px;
+}
+.home-cell, .home-swatch { position: relative; display: block; width: 12px; height: 12px; border-radius: 3px; background: var(--rim); }
+.home-cell::before, .home-swatch::before {
+  content: ""; position: absolute; inset: 0; border-radius: 3px; background: var(--tone-done); opacity: var(--lvl, 0);
+}
+.home-cell[data-level="1"], .home-swatch[data-level="1"] { --lvl: .28; }
+.home-cell[data-level="2"], .home-swatch[data-level="2"] { --lvl: .5; }
+.home-cell[data-level="3"], .home-swatch[data-level="3"] { --lvl: .76; }
+.home-cell[data-level="4"], .home-swatch[data-level="4"] { --lvl: 1; }
+.home-cell[data-today="true"] { box-shadow: 0 0 0 1px var(--text-1); }
+.home-days-text { min-height: 21px; margin: 0; font-size: 13px; color: var(--text-3); }
+.home-legend { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; padding: 2px 0 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.home-legend li { display: flex; align-items: center; gap: 6px; }
+.home-legend .home-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.home-legend .home-swatch::before { border-radius: 2px; }
+
+/* Centre: the main question, the queue behind it, and the empty and failed cards. */
+.home-questions { display: flex; flex-direction: column; gap: 10px; }
+.home-ask {
+  padding: 20px 22px; border-radius: 20px; background: var(--surface-glass); border: 1px solid var(--rim-strong);
+}
+.home-ask p { margin: 0; }
+.home-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13.5px; color: var(--text-2); }
+.home-ask h2 { max-width: 34em; margin: 6px 0 8px; font-size: 21px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.home-detail-text { max-width: 38em; color: var(--text-2); overflow-wrap: anywhere; }
+.home-facts { margin-top: 6px; color: var(--text-1); }
+.home-ask .home-btns { margin-top: 16px; }
+.home-queue { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.home-q {
+  display: flex; gap: 12px; align-items: baseline; justify-content: space-between; width: 100%; min-height: 40px; padding: 10px 16px;
+  border-radius: 14px; background: var(--surface-glass); border: 1px solid var(--rim); color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
+}
+.home-q:hover { border-color: var(--rim-strong); }
+.home-q-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-wait { flex: none; font-size: 13px; color: var(--tone-you); }
+.home-empty, .home-failed {
+  padding: 26px 22px; border-radius: 20px; border: 1px dashed var(--rim-strong); background: var(--surface-glass); color: var(--text-2);
+}
+.home-empty p, .home-failed p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.home-failed > p:first-child { font-size: 17px; font-weight: 600; color: var(--text-1); }
+.home-failed .home-btn { margin-top: 8px; }
+
+/* Right: the task list with the selected task's detail under it. */
+.home-tasks { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.home-list-box { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.home-narrow { padding: 0 10px 4px; }
+.home-list { flex: 1 1 auto; min-height: 0; overflow: auto; scroll-padding-top: 34px; scrollbar-width: thin; scrollbar-color: var(--rim-strong) transparent; }
+.home-grp {
+  position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; height: 34px; margin: 0; padding: 0 14px; font-size: 13px; font-weight: 400;
+  color: var(--text-2); background: var(--surface-solid); border-block: 1px solid var(--rim);
+}
+.home-grp[data-group="you"] { color: var(--g-you); }
+.home-grp[data-group="work"] { color: var(--g-work); }
+.home-grp[data-group="other"] { color: var(--g-other); }
+.home-grp[data-group="hold"] { color: var(--g-hold); }
+.home-grp[data-group="quiet"] { color: var(--g-quiet); }
+.home-grp[data-group="close"] { color: var(--g-close); }
+.home-rows { margin: 0; padding: 0; list-style: none; }
+.home-row {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline; width: 100%; min-height: 32px;
+  padding: 6px 14px; border: 0; background: none; color: var(--text-1); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer;
+}
+.frame-home .home-row:focus-visible { outline-offset: -2px; border-radius: 0; }
+.home-row:hover { background: var(--rim); }
+.home-row[aria-pressed="true"] { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--tone-pick); }
+.home-id { font: 12.5px var(--font-mono); color: var(--text-2); }
+.home-title, .home-reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-age { font: 12.5px var(--font-mono); color: var(--text-3); }
+.home-reason { grid-column: 2 / -1; font-size: 13px; color: var(--text-2); }
+.home-busy { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--rim-strong); border-radius: 6px; font: 11px/1.5 var(--font-mono); color: var(--tone-pick); }
+.home-none { margin: 0; padding: 8px 14px; font-size: 13.5px; color: var(--text-3); }
+.home-detail { flex: none; max-height: 55%; overflow: auto; padding: 12px 14px 14px; border-top: 1px solid var(--rim-strong); background: var(--surface-raised); }
+.home-detail h3 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.home-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-size: 13.5px; }
+.home-detail dt { color: var(--text-3); }
+.home-detail dd { margin: 0; overflow-wrap: anywhere; }
+.home-detail p { margin: 8px 0 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+
+/* Bottom: the AI strip. */
+.home-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.home-lane { min-width: 0; overflow: hidden; border-radius: 16px; background: var(--surface-panel); border: 1px solid var(--rim); }
+.home-lane-head {
+  display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin: 0; padding: 8px 14px; font-weight: 400;
+  color: var(--text-1); background: var(--surface-raised); border-bottom: 1px solid var(--rim);
+}
+.home-lane-head b { font: 500 14px var(--font-mono); }
+.home-lane-head span { font-size: 12.5px; color: var(--text-2); }
+.home-lane-rows { margin: 0; padding: 5px 0 7px; list-style: none; }
+.home-lane-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 0 14px; font-size: 13.5px; line-height: 1.5; }
+.home-lane-rows time { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.home-lane-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-lane-id { font: 12.5px var(--font-mono); }
+
+/* Tablet: the projects wrap into a row of chips. */
+@media (max-width: 1180px) {
+  .home-projects { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; }
+  .home-project { display: flex; width: auto; gap: 10px; padding: 6px 10px; border: 1px solid var(--rim); }
+  .home-project[aria-pressed="true"] { box-shadow: none; border-color: var(--tone-pick); }
+  .home-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .home-lanes { grid-template-columns: minmax(0, 1fr); }
+  .home-ask { padding: 16px; }
+  .home-ask h2 { font-size: 19px; }
+}
+
+/* Answer and hold buttons, their notes and dialogs. Colours come from the tokens, or from the old dialog's own classes. */
+.home-btn[data-primary="true"] { border-color: var(--tone-pick); font-weight: 600; }
+.home-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.home-btns .home-answer-note { flex-basis: 100%; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.home-dialog .form-button, .home-dialog .form-button-primary { min-height: 32px; }
+.home-dialog .form-input { min-height: 32px; }
+.home-dialog-sentence { margin: 0 0 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.home-dialog-note { margin: 12px 0 0; line-height: 1.5; }

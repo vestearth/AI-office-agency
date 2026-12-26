@@ -7,6 +7,13 @@ import { isDashboardSection, type DashboardPanel, type DashboardSection } from '
 
 export const NAV_EVENT = 'dashboard:navigate';
 
+/** The page the URL names: a section, a run, and a panel inside the section. */
+export interface UrlState {
+  tab: DashboardSection;
+  run: string | null;
+  panel: DashboardPanel;
+}
+
 export interface NavDetail {
   tab: DashboardSection;
   run: string | null;
@@ -44,11 +51,8 @@ export function navigateTo(
   window.dispatchEvent(new CustomEvent<NavDetail>(NAV_EVENT, { detail }));
 }
 
-export function parseUrlState(search: string): {
-  tab: DashboardSection | null;
-  run: string | null;
-  panel: DashboardPanel;
-} {
+/** No tab, or a tab nobody knows, opens the home page. */
+export function parseUrlState(search: string): UrlState {
   const params = new URLSearchParams(search);
   // The Insights tab's section key is analytics; accept the name it shows as well.
   const tabRaw = params.get('tab') === 'insights' ? 'analytics' : params.get('tab');
@@ -57,7 +61,7 @@ export function parseUrlState(search: string): {
     return { ...legacy, run: params.get('run') };
   }
 
-  const tab = isDashboardSection(tabRaw) ? tabRaw : null;
+  const tab: DashboardSection = isDashboardSection(tabRaw) ? tabRaw : 'home';
   const run = params.get('run');
   const view = params.get('view');
   // Before Attention became the default, ?tab=command&run=<id> opened the task
@@ -68,7 +72,7 @@ export function parseUrlState(search: string): {
   return {
     tab,
     run,
-    panel: tab ? normalizePanel(tab, view) : null,
+    panel: normalizePanel(tab, view),
   };
 }
 
@@ -79,7 +83,7 @@ export function parseAttentionKind(search: string): string | null {
   return state.tab === 'command' && state.panel === 'attention' ? params.get('kind') : null;
 }
 
-/** Read the initial tab/run from the URL once on load (invalid tab → null). */
+/** Read the initial tab/run from the URL once on load (invalid tab → home). */
 export function readUrlState(): ReturnType<typeof parseUrlState> {
   return parseUrlState(window.location.search);
 }
@@ -87,7 +91,9 @@ export function readUrlState(): ReturnType<typeof parseUrlState> {
 /** Reflect current state into the URL without growing the history stack. */
 export function writeUrlState(tab: DashboardSection, run: string | null, panel: DashboardPanel = null, kind: string | null = null): void {
   const params = new URLSearchParams(window.location.search);
-  params.set('tab', tab);
+  // The start page needs no tab in its address.
+  if (tab === 'home') params.delete('tab');
+  else params.set('tab', tab);
   if (run) params.set('run', run);
   else params.delete('run');
   const normalizedPanel = normalizePanel(tab, panel);

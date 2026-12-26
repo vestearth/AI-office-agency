@@ -1,4 +1,5 @@
 export const DASHBOARD_SECTIONS = [
+  { id: 'home', label: 'Home', placement: 'primary' },
   { id: 'command', label: 'Command', placement: 'primary' },
   { id: 'monitor', label: 'Monitor', placement: 'primary' },
   { id: 'analytics', label: 'Insights', placement: 'primary' },

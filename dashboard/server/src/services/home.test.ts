@@ -8,7 +8,7 @@ import type { GateView, RunPhase } from '@shared/types';
 import { HOME_GROUPS } from '../../../shared/home';
 import { APPENDIX_NOW, APPENDIX_PROJECTS, appendixFacts, appendixReach, appendixScanRows } from '../testing/homeAppendix';
 import { makeOffice } from '../testing/officeFixture';
-import { HomeService, buildHome, type ReachLookup } from './home';
+import { HomeService, REACH_TIME_LIMIT_MS, buildHome, type ReachLookup } from './home';
 import { factsFromScan, isOpen } from './homeGroups';
 import { officeTimeZone } from './officeTime';
 import { ReviewModelService, type ReviewScanRow } from './reviewModel';
@@ -124,7 +124,7 @@ test('HomeService reads the runs once for everything it returns', async (t) => {
   office.task('TASK-BE-2', { completion_gates, phase: 'done', state: 'completed' });
   const gateReads: string[] = [];
   const asked: Parameters<ReachLookup>[0][] = [];
-  const reached: TaskReach = { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null };
+  const reached: TaskReach = { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } };
   const service = new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, async (open) => {
     asked.push(open);
     return new Map([['TASK-BE-1', reached]]);
@@ -180,4 +180,98 @@ test('a task whose status.yaml cannot be read is listed as open and unreadable',
   const home = await new HomeService(new ReviewModelService(office.runs), APPENDIX_PROJECTS).get();
   assert.equal(home.openTotal, 1);
   assert.deepEqual(home.tasks.map((x) => [x.taskId, x.unreadable, x.group]), [['TASK-AL-1', true, 'quiet']]);
+});
+
+test('the home view answers without reach when the lookup is slower than the limit', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  for (const id of ['TASK-BE-1', 'TASK-BE-2', 'TASK-AL-1']) office.task(id, { completion_gates: '{ implementation_verification: { status: pending } }' });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let asked = 0;
+  const service = new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, () => { asked++; return new Promise(() => {}); }, clock);
+
+  const pending = service.get(async () => NO_GATES);
+  while (asked === 0) await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(REACH_TIME_LIMIT_MS);
+  const home = await pending;
+
+  assert.equal(home.reachProblem, 'timeout');
+  assert.equal(home.openTotal, 3);
+  assert.deepEqual(home.tasks.filter((x) => 'reach' in x), []);
+  assert.equal(home.counts.close.tasks, 0);
+  assert.equal(HOME_GROUPS.reduce((sum, group) => sum + home.counts[group].tasks, 0), home.openTotal);
+});
+
+test('a lookup that runs past the limit keeps going and its answer is there for the next request', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  office.task('TASK-BE-1', { completion_gates: '{ implementation_verification: { status: pending } }' });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reached: TaskReach = { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } };
+  let finish!: (found: Map<string, TaskReach>) => void;
+  let asked = 0;
+  const slow = new Promise<Map<string, TaskReach>>((resolve) => { finish = resolve; });
+  const service = new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, () => { asked++; return slow; }, clock);
+
+  const pending = service.get(async () => NO_GATES);
+  while (asked === 0) await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(REACH_TIME_LIMIT_MS);
+  assert.equal((await pending).reachProblem, 'timeout');
+
+  finish(new Map([['TASK-BE-1', reached]]));
+  const next = await service.get(async () => NO_GATES);
+  assert.equal(next.reachProblem, null);
+  assert.deepEqual(next.tasks.map((x) => x.reach), [reached]);
+});
+
+test('the home view says the reach lookup failed', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  office.task('TASK-BE-1');
+  const logged = t.mock.method(console, 'error', () => {});
+  const service = new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, async () => { throw new Error('lookup exploded'); }, clock);
+
+  const home = await service.get();
+
+  assert.equal(home.reachProblem, 'failed');
+  assert.deepEqual(home.tasks.filter((x) => 'reach' in x), []);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test('the home view has no reach problem when the lookup answers in time', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  office.task('TASK-BE-1');
+  const home = await new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, async () => new Map(), clock).get();
+  assert.equal(home.reachProblem, null);
+});
+
+test("projects[].open counts by the entry's prefixes", () => {
+  const twin: ProjectSettings[] = [
+    { name: 'Alpha', prefixes: ['AL'], repos: [], readOnlyRepos: [], releaseBranches: [] },
+    { name: 'Alpha', prefixes: ['AX'], repos: [], readOnlyRepos: [], releaseBranches: [] },
+  ];
+  const home = build([rowLike('TASK-AL-1'), rowLike('TASK-AX-1'), rowLike('TASK-AX-2'), rowLike('TASK-ZZ-1'), rowLike('TASK-7')], twin);
+  assert.deepEqual(home.projects.map((p) => [p.name, p.prefixes, p.open]), [
+    ['Alpha', ['AL'], 1], ['Alpha', ['AX'], 2], ['TASK', [], 1], ['ZZ', ['ZZ'], 1],
+  ]);
+});
+
+test('the agent strip skips bookkeeping rows', () => {
+  const at = (days: number) => new Date(APPENDIX_NOW.getTime() - days * 86_400_000).toISOString();
+  const row = rowLike('TASK-AL-1');
+  row.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'claude', phase: 'pending -> assigned', at: at(5) },
+    { agent: 'dev', operator: 'claude', phase: 'carries: +TASK-AL-9', at: at(0) },
+    { agent: 'dev', operator: 'claude', phase: 'gate review: after += qa', at: at(0) },
+  ] };
+  const [claude] = buildHome([row], APPENDIX_PROJECTS, new Map(), APPENDIX_NOW, ZONE).agents;
+  assert.deepEqual([claude.recent.map((m) => [m.action, m.at]), claude.last30.rows], [[['moved', at(5)]], 1]);
+});
+
+test('busy task ids reach the tasks, and a missing set means none are busy', () => {
+  const rows = [rowLike('TASK-AL-1'), rowLike('TASK-AL-2')];
+  const busy = (set?: ReadonlySet<string>) => buildHome(rows, APPENDIX_PROJECTS, new Map(), APPENDIX_NOW, ZONE, null, set).tasks.map((t) => [t.taskId, t.busy]);
+  assert.deepEqual(busy(new Set(['TASK-AL-2'])), [['TASK-AL-1', false], ['TASK-AL-2', true]]);
+  assert.deepEqual(busy(), [['TASK-AL-1', false], ['TASK-AL-2', false]]);
 });

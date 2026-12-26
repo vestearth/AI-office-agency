@@ -10,6 +10,8 @@
     "test": "TZ=UTC vitest run"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/ibm-plex-sans-thai": "6.0.0",
     "@react-three/fiber": "^8.18.0",
     "lucide-react": "^0.363.0",
     "react": "^18.2.0",

@@ -112,12 +112,16 @@ read-only, every worktree starts from the repository's default branch (unless
 The top-level keys, all optional:
 
 - `projects`: a list of `name` (required), `prefixes`, `repos` (a list of
-  `match` and `start_branch`, both required, and `why`) and `read_only_repos`.
+  `match` and `start_branch`, both required, `why`, and an optional
+  `release_branches` that follows the same rules as the project's and wins for
+  the repositories that group matches) and `read_only_repos`.
   `start_branch` is a branch on origin, written with or without `origin/`.
   `release_branches` is the list of branches a change passes through, in order
   (the last is the destination), written with or without `origin/`; one bad
   entry drops the whole list.
-- `office`: `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
+- `office`: `name`, the office's display name (one line, 1-40 characters;
+  default AI Dev Office; a bad value is noted and the default is used), and
+  `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
   Asia/Bangkok).
 - `menu`: `release`, `knowledge_dir`, `knowledge_scope`.
 - `links`: a list of `label`, `href` (https), `title`.
@@ -208,6 +212,18 @@ fails instead of downgrading every audit to a malformed file.
   the task waits for. Localhost only: `GET /api/authorizations/:taskId` and
   `POST /api/authorizations/:taskId/grant`. See
   `docs/authorization-ledger.md` ("Recording a grant from the dashboard").
+- **Home write routes** (all `POST`, localhost only, behind the token) record
+  what the person decided on the home page and change a task's status through
+  office scripts, never by writing `status.yaml` themselves: `/api/home/answer`
+  (`scripts/record-answer.rb`, once per task of the question, skipping a task
+  whose step is in flight), `/api/home/tasks/:id/hold` (`update-hold.rb`, then
+  `update-check-after.rb` when a date is given), `/api/home/tasks/:id/release`
+  (the same two scripts, clearing) and `/api/home/tasks/:id/apply-decision`
+  (`reconcile-decision.rb`). The writer is the `office.team.yaml` owner, else
+  `operator`; a name sent by the client is ignored. None of them starts an AI
+  step or a deploy. A grant recorded from the Action Center also clears the
+  task's question, hold and check date and adds an `answer: granted` history
+  row, also when there was nothing to clear (`record-answer.rb … granted`).
 - Recommended next actions remain previews. Task details offer **Start or open
   task** (slice 4 of `docs/start-task-redesign-spec.md`, D1/D15): two actions,
   **Run** (the default) and **Open**, sharing the role (defaulted from
@@ -783,6 +799,66 @@ answers "what is failing in a running service that no run owns yet?".
 
 ## Home: open tasks in six groups
 
+### The page and the menu
+
+- The bare URL opens the home page. The frame (side rail and top bar) is drawn around every page, the older ones included; only the area under the top bar changes
+- The home page shows, one area each:
+  - four count cards (`เรื่องรอคุณ` counts questions, `กำลังทำ`, `รอคนอื่น` and `เสร็จ รอปิด` count tasks); a card selects the first task of its group
+  - the question area: the main question with its answer buttons and a queue of the others
+  - the task list in groups, with a detail panel for the selected task
+  - the project filter
+  - the day grid (`งานเปิดและปิดรายวัน 12 สัปดาห์`)
+  - the strip of recorded AI activity (`AI ทำอะไรล่าสุด`)
+  - search by task id or title (`ค้นหางาน`)
+- The menu, in order:
+  - `หน้าแรก` opens the home page
+  - `ภาพรวม` opens Insights (Flow)
+  - `ขึ้น prod` opens Insights at Readiness; only when `menu.release` is set in the settings file
+  - `เพิ่มเติม` opens a sheet with `งานทั้งหมด` (Monitor), `เรื่องที่ต้องดู` (Command, Attention), `สั่งงาน` (Command, Operations), `ความรู้` (Knowledge) and `3D Office` (Command, Office)
+  - `ความรู้` appears only when `menu.knowledge_dir` names a folder that exists
+  - each entry of `links` in the settings file is added to the sheet as an external link that opens in a new tab; only an `https://` address is drawn
+- Older links still open the older pages: `?tab=command` (Attention), `?tab=review` (Attention), `?tab=reports` (Insights, Readiness) and `?tab=monitor&run=<id>` (Monitor with that run). A missing or unknown `tab` opens the home page, and so does `?tab=knowledge` on an office without `menu.knowledge_dir`
+
+### Answer buttons and what each one writes
+
+Answer buttons never start an AI run and never deploy: they record the answer and apply the task's status through the office scripts, and nothing else.
+
+| Button | Offered when | Request | What is written, and by which script |
+|---|---|---|---|
+| `ให้สิทธิ์` | a `grant` question; with several tasks the label carries the short id | opens the older `GrantDialog`: `GET /api/authorizations/:taskId`, then `POST /api/authorizations/:taskId/grant` | the grant in `authorization.yaml` by `scripts/record-authorization.rb`, then `scripts/record-answer.rb <task> granted`, which removes the task's `question`, `hold` and `check_after` when present and always adds one history row `answer: granted` |
+| `ตัดสินผลรีวิว` | a `review` question (the reviewer output is ready) | opens the older `QuickDecisionPanel` (`views/QuickDecisionPanel.tsx`, reads `/api/review` and `/api/runs/:id`); its decision dialog sends `POST /api/decisions/:taskId`, then the home page sends `POST /api/home/tasks/:id/apply-decision` | the decision in `decision.yaml` (written by the older decisions route, not by a script), then `scripts/reconcile-decision.rb` applies it to `status.yaml` |
+| `ใช่` | a `general` question | `POST /api/home/answer` with `yes` | `scripts/record-answer.rb yes`: removes the operator wait from `waits_on` and the `question`, `hold` and `check_after`; one history row `answer: yes` |
+| `ยังก่อน` | a `general` question | `POST /api/home/answer` with `not_yet`, a required reason (the dialog starts with `ยังก่อน`) and an optional date | `scripts/record-answer.rb not_yet`: sets `hold` when there is none, and `check_after` when a date is given |
+| `ทำต่อ` | a `check_due` question | `POST /api/home/answer` with `continue` | `scripts/record-answer.rb continue`: removes `hold`, `check_after` and `question` |
+| `เลื่อน` | a `check_due` question | `POST /api/home/answer` with `later` and a required date | `scripts/record-answer.rb later`: moves `check_after` to the date and keeps its text |
+| `พักต่อ` | a `grant` question whose held task came due | `POST /api/home/answer` with `later` and a required date; it covers only the tasks whose date is due | the same as `เลื่อน` |
+| `พัก` | task detail, task not on hold | `POST /api/home/tasks/:id/hold` with a required reason and an optional date | `scripts/update-hold.rb set`, then `scripts/update-check-after.rb set` when a date is given |
+| `เลิกพัก` | task detail, task on hold | `POST /api/home/tasks/:id/release` | `scripts/update-hold.rb clear`, then `scripts/update-check-after.rb clear` when the task has a `check_after` |
+| `ดูงาน` | the main question | none | nothing: selects the first task of the question, and narrows the list to the question's tasks when there are several |
+| `เปิดงานเต็ม` | task detail | none | nothing: opens the task in Monitor (`?tab=monitor&run=<id>`) |
+
+- A question of kind `prod_round_no_train` has no answer button, only `ดูงาน`
+- The list of write routes, their guards and the name they record is in [Control Boundary](#control-boundary); it is not repeated here
+- Every button that writes opens a dialog first and sends nothing until the person confirms. The answer and hold dialogs open with a sentence that names the tasks and ends with `ไม่มีการสั่ง AI และไม่ deploy`; `ให้สิทธิ์` and `ตัดสินผลรีวิว` open the older dialogs, which name the task id
+- After a write the page reloads the home data; the toast says how many tasks were written and which were not
+- If the question or the task changed while an answer or hold dialog was open, the dialog closes, a message says nothing was sent, and the page shows the current state
+- The home page sends nothing to `/api/launch/*`; a test of the answer layer fails if it does
+
+### Limits
+
+- The dashboard never writes `status.yaml` itself: every write to it goes through an office script. The one file the dashboard server writes directly is `decision.yaml`, through the older `POST /api/decisions/:taskId`
+- No button opens production or starts a deploy
+- An answer, hold or release is recorded as the `office.team.yaml` owner of this checkout's task prefix, else `operator`. A name sent by the page is ignored, and the project filter only filters: there is no login. A review decision is the exception: the older dialog sends the name stored in the browser under `dashboard_actor`, and the server records `dashboard-user` when there is none
+- A grant needs the checkout to have a task prefix (`office.config.local.yaml`, else `office.config.yaml`) and an owner for it in `office.team.yaml`; without them `GrantDialog` says so and records nothing. It also needs a gate of the task that waits for a grant
+- `GrantDialog` and `QuickDecisionPanel` are the older English dialogs; the rest of the home page is Thai
+- The AI strip shows recorded `history` rows with an `operator`, not what is running now
+- When a load fails after one has succeeded, the last data stays on screen with a banner and a retry button, and the answer and hold buttons are off until a load succeeds. When the first load fails there is only the retry button
+- A task whose `status.yaml` cannot be read is listed and counted, and its hold button is off
+- A `history` row whose `phase` starts with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or is a gate row that adds a prerequisite (`after +=`) or a record requirement (`requires_record`), is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after a released hold, a question, a check date or a `later` answer. After `yes`, `continue` or a grant the task waits under `other` (rule 4 below) until real activity follows, unless an earlier rule fits, it is in review, or a gate still waits for a grant. The grant itself writes no `history` row (`scripts/record-authorization.rb` appends a `meta.yaml` event); the `answer: granted` row that `scripts/record-answer.rb` always adds after it is what places the task
+- The first load takes several seconds while the destination-branch check runs; the 8 s limit is described under "Has the code reached the destination branch?" below
+
+### What GET /api/home returns
+
 - `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). The view itself is not cached; the destination-branch check below keeps its own results
 - The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
 - Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
@@ -795,7 +871,7 @@ answers "what is failing in a running service that no run owns yet?".
   7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
 - Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
 - Where each part comes from:
-  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:` or `waits_on:`), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
+  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or a gate row that adds a prerequisite or a record requirement), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
   - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
   - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
   - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
@@ -805,27 +881,33 @@ answers "what is failing in a running service that no run owns yet?".
 
 ### Has the code reached the destination branch?
 
-For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
+For each open task of a project that sets `release_branches` (on the project, or on a repository group), `server/src/services/reach.ts` compares each commit with `origin/<destination of its own repository>` in the local clones. A repository's destination is the last release branch of its group, else the project's (`destinationFor`); `destination` in the answer lists the distinct ones, sorted, joined with `, ` (for example `main, prod`). The clones are the ones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
 
 - Evidence is any of these:
   - a commit id in `completion_gates.<gate>.ran.ref` that exists in a clone (in several clones, it counts in each)
-  - the commits of a GitHub pull-request URL found anywhere in `status.yaml`: every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
+  - the commits of a GitHub pull-request URL found in the text of any field under `completion_gates.<gate>` (a URL in `history`, `notes` or anywhere else in `status.yaml` is not read): every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
   - a non-merge commit on any remote branch whose message names the task id
 - A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
-- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence but no destination branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
+- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence that has no destination (`destinationFor` gives none) or whose clone lacks that branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
 - When everything is on the destination, its history is searched for `This reverts commit <id>`. An evidence commit named there gives `unknown`, to be checked by hand
+- `sources` counts the commits found in the clones by where the evidence came from: `recorded` (ids in `ran.ref`), `pulls` (pull requests in gates that brought at least one commit not already in `recorded`; counted as pull requests, not commits), `named` (commits whose message names the task id and are not already in `recorded` or brought by a counted pull request). A commit counts once
+- When more than one destination is involved, a missing item in `detail` ends with its branch, for example `svc-api 1a2b3c4 (origin/prod)`
+- Two lookups for the same tasks that overlap share one run of git. The home view waits at most `REACH_TIME_LIMIT_MS` (8 s) for the check: past that it answers without `reach` on any task and sets `reachProblem: 'timeout'` (`'failed'` when the check threw); the check is not cancelled and its result is cached for the next request
 - A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
 
 What the check does not know:
 
+- A branch that exists only in a local clone and was never pushed is not counted: the check looks at `origin/*` refs and remote branches only
+- "Reached" means the code is on the destination branch, not that the system is running it: a branch can be ahead of what is deployed
 - `reached` covers only what the check found, so `close` is a list to check before closing, not proof. A task that is not finished is still `reached` when:
-  - its `status.yaml` only mentions another task's merged pull request
+  - a gate field only mentions another task's merged pull request
   - a later part of its work is committed on a local branch that is not pushed
   - another task's released commit message names this task
+  - an unmerged pull request is recorded only in `history` or `notes`, because pull-request links are read from gate fields only
 - A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
 - A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
 - Commits in a repository that no `match` of the project covers are not looked at
 - A shorter id in `ran.ref` that no clone has is skipped, because it may be a request id, a date or an image tag; `detail` counts these
 - Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
-- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in `status.yaml`)
+- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in a gate field)
 - The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1

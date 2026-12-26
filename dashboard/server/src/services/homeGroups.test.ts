@@ -5,7 +5,8 @@ import type { GateEntry, GateView, WaitsOnEntry } from '@shared/types';
 import { HOME_GROUPS } from '../../../shared/home';
 import { WAIT_KINDS } from '../../../shared/waitKinds';
 import { APPENDIX_NOW, APPENDIX_PROJECTS, appendixFacts, appendixReach } from '../testing/homeAppendix';
-import { classifyOpenTasks, factsFromScan, isOpen, projectNameFor, type HomeFacts } from './homeGroups';
+import { TASK_ORDER, classifyOpenTasks, factsFromScan, isOpen, projectNameFor, type HomeFacts } from './homeGroups';
+import { setOfficeTimeZone } from './officeTime';
 import { buildReviewSummary, type ReviewScanRow } from './reviewModel';
 
 const DAY_MS = 86_400_000;
@@ -14,9 +15,9 @@ const daysAgo = (n: number) => new Date(APPENDIX_NOW.getTime() - n * DAY_MS).toI
 const facts = (over: Partial<HomeFacts> = {}): HomeFacts => ({
   taskId: 'TASK-AL-1', title: 'Task 1', project: 'Alpha', phase: 'assigned', unreadable: false, waits: [], isTrain: false,
   blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false, decisionPending: false, awaitingGrant: [],
-  prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, ...over,
+  prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, answered: null, ...over,
 });
-const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null });
+const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } });
 const one = (over: Partial<HomeFacts>, reach?: ReachState): HomeTask =>
   classifyOpenTasks([facts(over)], new Map(reach ? [['TASK-AL-1', reachOf(reach)]] : []), APPENDIX_NOW)[0];
 
@@ -175,7 +176,7 @@ test('an unreadable status.yaml is an open, quiet task', () => {
   assert.deepEqual(f, { ...facts(), title: 'TASK-AL-1', phase: null, unreadable: true, lastHistoryAt: null });
   assert.deepEqual(classifyOpenTasks([f], new Map(), APPENDIX_NOW), [{
     taskId: 'TASK-AL-1', shortId: 'AL-1', title: 'TASK-AL-1', project: 'Alpha',
-    group: 'quiet', rule: 7, reason: { code: 'quiet' }, idleDays: null, unreadable: true,
+    group: 'quiet', rule: 7, reason: { code: 'quiet' }, idleDays: null, unreadable: true, busy: false, answered: null,
   }]);
 });
 
@@ -238,7 +239,7 @@ test('factsFromScan reads every fact from the scan row and leaves the row as it 
     hold: { reason: 'set aside', by: 'operator', at: '2026-12-20T00:00:00Z' }, checkAfter: { at: '2026-12-28', what: 'read the logs' },
     hasReviewerOutput: true, decisionPending: false,
     awaitingGrant: [{ gate: 'deploy_production', action: 'deploy_production', pendingReason: 'needs a window' }],
-    prodGrant: 'missing', lastHistoryAt: '2026-12-20T00:00:00.000Z', question: { text: 'Ship today?', detail: null },
+    prodGrant: 'missing', lastHistoryAt: '2026-12-20T00:00:00.000Z', question: { text: 'Ship today?', detail: null }, answered: null,
   });
   assert.deepEqual(row, before);
   const partial = factsFromScan(scanRow({ hold: { reason: ' ', by: 'operator', at: 'x' }, check_after: { at: '2026-12-28' }, question: { detail: 'why' } }), []);
@@ -255,4 +256,74 @@ test('prodGrant: none without a deploy_production gate, granted only when each o
 test('projectNameFor and isOpen', () => {
   assert.deepEqual(['TASK-AL-1', 'TASK-ZZ-1', 'TASK-1'].map((id) => projectNameFor(id, APPENDIX_PROJECTS)), ['Alpha', 'ZZ', 'TASK']);
   assert.deepEqual(['assigned', 'no-such-phase', 'done', 'aborted'].map((phase) => isOpen(scanRow({ phase }))), [true, true, false, false]);
+});
+
+const REAL_10 = { phase: 'pending -> assigned', agent: 'dev', at: daysAgo(10) };
+test('carries rows and gate bookkeeping rows are not activity', () => {
+  const idle = (phase: string) => { const t = placed({ history: [REAL_10, { phase, agent: 'pm', at: daysAgo(0) }] }); return [t.idleDays, t.group]; };
+  for (const phase of ['carries: +TASK-AL-9', 'gate review: after += qa', 'gate review: requires_record']) {
+    assert.deepEqual(idle(phase), [10, 'quiet'], phase);
+  }
+  assert.deepEqual(idle('gate review: pending -> passed'), [0, 'work']);
+});
+test('an answer row is not activity', () => {
+  const t = placed({ history: [REAL_10, { phase: 'answer: later', agent: 'Dana', at: daysAgo(0) }] });
+  assert.deepEqual([t.idleDays, t.group], [10, 'quiet']);
+});
+test('a task you answered waits on someone else', () => {
+  const at = daysAgo(0);
+  const answer = { phase: 'answer: yes', agent: 'Dana', at };
+  const t = placed({ history: [REAL_10, answer] });
+  assert.deepEqual([t.group, t.rule, t.reason, t.idleDays], ['other', 4, { code: 'answered' }, 10]);
+  assert.deepEqual(t.answered, { answer: 'yes', by: 'Dana', at });
+  // Real work after the answer ends the wait: the task goes back to the rules it had.
+  const after = placed({ history: [REAL_10, { ...answer, at: daysAgo(5) }, { phase: 'assigned -> in_review', agent: 'dev', at: daysAgo(2) }] });
+  assert.equal(after.answered, null);
+  assert.deepEqual([after.group, after.rule, after.reason], ['work', 6, { code: 'active' }]);
+  // The latest answer wins.
+  const later = placed({ history: [REAL_10, { ...answer, phase: 'answer: continue', at: daysAgo(4) }, { ...answer, phase: 'answer: granted', agent: 'Lee', at: daysAgo(1) }] });
+  assert.deepEqual(later.answered, { answer: 'granted', by: 'Lee', at: daysAgo(1) });
+});
+test('an answered task that has a new question for you stays with you', () => {
+  const gateView = view([gate({ name: 'deploy_staging', requiresAuthorization: 'deploy_staging' })]);
+  const status = { phase: 'assigned', history: [REAL_10, { phase: 'answer: granted', agent: 'Dana', at: daysAgo(1) }] };
+  const t = classifyOpenTasks([factsFromScan(scanRow(status, { gateView }), APPENDIX_PROJECTS)], new Map(), APPENDIX_NOW)[0];
+  assert.deepEqual([t.group, t.rule, t.reason], ['you', 5, { code: 'grant', gate: 'deploy_staging' }]);
+  // A review with its verdict in is ready for you, answered or not.
+  const reviewRow = scanRow({ phase: 'in_review', history: [REAL_10, { phase: 'answer: yes', agent: 'Dana', at: daysAgo(1) }] }, { hasReviewerOutput: true });
+  const review = classifyOpenTasks([factsFromScan(reviewRow, APPENDIX_PROJECTS)], new Map(), APPENDIX_NOW)[0];
+  assert.deepEqual([review.group, review.rule], ['you', 5]);
+});
+test('answer: not_yet and answer: later never count as answered', () => {
+  for (const answer of ['not_yet', 'later']) {
+    const t = placed({ history: [REAL_10, { phase: `answer: ${answer}`, agent: 'Dana', at: daysAgo(0) }] });
+    assert.deepEqual([t.answered, t.group, t.rule], [null, 'quiet', 7], answer);
+  }
+});
+test('a busy task keeps its group and says it is busy', () => {
+  const all = [facts({ taskId: 'TASK-AL-1' }), facts({ taskId: 'TASK-AL-2' })];
+  const plain = classifyOpenTasks(all, new Map(), APPENDIX_NOW);
+  const busy = classifyOpenTasks(all, new Map(), APPENDIX_NOW, new Set(['TASK-AL-1']));
+  assert.deepEqual(busy.map((t) => [t.taskId, t.busy]), [['TASK-AL-1', true], ['TASK-AL-2', false]]);
+  assert.deepEqual(plain.map((t) => t.busy), [false, false]);
+  assert.deepEqual(busy.map(({ busy: _busy, ...rest }) => rest), plain.map(({ busy: _busy, ...rest }) => rest));
+});
+test('updated_at typed as a date gives the same idle days as the same text', (t) => {
+  t.after(() => setOfficeTimeZone(null));
+  // js-yaml reads 2026-12-23 as 2026-12-23T00:00:00Z; in a zone west of UTC that is the evening before.
+  setOfficeTimeZone('America/Los_Angeles');
+  const idle = (updated_at: unknown) => {
+    const f = factsFromScan(scanRow({ phase: 'assigned', history: [], updated_at }), APPENDIX_PROJECTS);
+    return [f.lastHistoryAt, classifyOpenTasks([f], new Map(), APPENDIX_NOW)[0].idleDays];
+  };
+  assert.deepEqual(idle(new Date('2026-12-23T00:00:00Z')), idle('2026-12-23'));
+  assert.equal(idle('2026-12-23')[1], 2);
+  // A timestamp keeps its instant.
+  assert.deepEqual(idle(new Date('2026-12-23T10:30:00Z')), ['2026-12-23T10:30:00.000Z', 2]);
+});
+test("sorting ignores the machine's locale", () => {
+  assert.ok(TASK_ORDER.compare('TASK-AL-99', 'TASK-AL-101') < 0);
+  assert.equal(TASK_ORDER.resolvedOptions().locale, 'en');
+  const order = classifyOpenTasks([facts({ taskId: 'TASK-AL-101' }), facts({ taskId: 'TASK-AL-99' })], new Map(), APPENDIX_NOW).map((t) => t.shortId);
+  assert.deepEqual(order, ['AL-99', 'AL-101']);
 });

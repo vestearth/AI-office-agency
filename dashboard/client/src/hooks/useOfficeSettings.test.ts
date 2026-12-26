@@ -3,7 +3,7 @@ import type { OfficeSettingsView } from '../../../shared/officeSettings';
 import { officeLoader } from './useOfficeSettings';
 
 const office = (name: string): OfficeSettingsView => ({
-  projects: [{ name, prefixes: [] }], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [],
+  name: 'AI Dev Office', projects: [{ name, prefixes: [] }], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [],
 });
 
 /** A loader whose requests the test answers by hand, and everything it published. */

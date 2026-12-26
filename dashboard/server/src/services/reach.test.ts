@@ -4,6 +4,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import type { TaskReach } from '@shared/home';
 import type { ProjectSettings } from '@shared/officeSettings';
 import { reachEvidence, ReachService } from './reach';
 import { git, GitError } from './worktrees';
@@ -13,7 +14,7 @@ process.env.GIT_CONFIG_GLOBAL = '/dev/null';
 process.env.GIT_CONFIG_NOSYSTEM = '1';
 
 const BETA: ProjectSettings = {
-  name: 'Beta', prefixes: ['BE'], repos: [{ match: ['svc-*'], startBranch: 'main', why: 'test' }], readOnlyRepos: [], releaseBranches: ['main', 'prod'],
+  name: 'Beta', prefixes: ['BE'], repos: [{ match: ['svc-*'], startBranch: 'main', why: 'test', releaseBranches: null }], readOnlyRepos: [], releaseBranches: ['main', 'prod'],
 };
 const ALPHA: ProjectSettings = { name: 'Alpha', prefixes: ['AL'], repos: [], readOnlyRepos: [], releaseBranches: [] };
 const TASK = 'TASK-BE-205';
@@ -22,6 +23,10 @@ const READ_ONLY = ['rev-parse', 'log', 'rev-list', 'merge-base', 'cherry', 'for-
 const sh = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const ranRef = (ref: string) => ({ completion_gates: { merge: { status: 'pass', ran: { by: 'ci', ref } } } });
 const pull = (repo: string, n: number) => `https://github.com/acme/${repo}/pull/${n}`;
+/** Pull-request links in a gate field, the only place the check reads them from. */
+const gatePulls = (...urls: string[]) => ({ completion_gates: { review: { status: 'pass', ran: { by: 'ci', url: urls.join(' ') } } } });
+/** Two statuses in one: the gates of both. */
+const together = (...parts: Record<string, any>[]) => ({ completion_gates: Object.assign({}, ...parts.map((p) => p.completion_gates)) });
 
 /** A clone whose pushes keep its origin/* refs current, as a fetch would. */
 class Clone {
@@ -104,9 +109,9 @@ function recorder() {
   return { calls, run, commands: () => calls.map((c) => c.args[0]) };
 }
 
-test('reachEvidence reads commit ids from ran.ref and pull requests from any text', () => {
-  const e = reachEvidence({ completion_gates: { a: { status: 'pass', ran: { by: 'ci', ref: 'svc-api 1a2b3c4 (PR #7) + request e84bafa098a1a4f6bf5a8c4969429b8d' } } },
-    history: [{ reason: 'merged https://github.com/acme/svc-api/pull/12 and https://github.com/acme/svc-web/pull/3' }] });
+test('reachEvidence reads commit ids from ran.ref and pull requests from the text of any gate field', () => {
+  const e = reachEvidence({
+    completion_gates: { a: { status: 'pass', ran: { by: 'ci', ref: 'svc-api 1a2b3c4 (PR #7) + request e84bafa098a1a4f6bf5a8c4969429b8d' } }, b: { reason: 'merged https://github.com/acme/svc-api/pull/12 and https://github.com/acme/svc-web/pull/3' } } });
   assert.deepEqual(e.shas, ['1a2b3c4', 'e84bafa098a1a4f6bf5a8c4969429b8d']);
   assert.deepEqual(e.prs, [{ repo: 'svc-api', number: 12 }, { repo: 'svc-web', number: 3 }]);
 });
@@ -117,8 +122,8 @@ test('reachEvidence keeps each find once, in order, and ignores what is not lowe
       a: { status: 'pending', ran: { ref: 'bbbbbbb aaaaaaa ABCDEF1 abc123' } },
       b: { status: 'fail', ran: { ref: 'aaaaaaa ccccccc' } },
       c: { ran: { ref: 1234567 } }, d: { ran: 'ddddddd' }, e: null,
+      f: { notes: ['eeeeeee', pull('svc-web', 3), { deep: `${pull('svc-api', 12)}/files and ${pull('svc-web', 3)}` }] },
     },
-    notes: ['eeeeeee', pull('svc-web', 3), { deep: `${pull('svc-api', 12)}/files and ${pull('svc-web', 3)}` }],
     updated_at: new Date(0),
   });
   assert.deepEqual(e, { shas: ['bbbbbbb', 'aaaaaaa', 'ccccccc'], prs: [{ repo: 'svc-web', number: 3 }, { repo: 'svc-api', number: 12 }] });
@@ -127,7 +132,7 @@ test('reachEvidence keeps each find once, in order, and ignores what is not lowe
 test('reachEvidence finds nothing in a status of another shape, and stops in one that contains itself', () => {
   const loop: Record<string, any> = { url: pull('svc-api', 12) };
   loop.self = loop;
-  assert.deepEqual(reachEvidence(loop), { shas: [], prs: [{ repo: 'svc-api', number: 12 }] });
+  assert.deepEqual(reachEvidence({ completion_gates: { g: loop } }), { shas: [], prs: [{ repo: 'svc-api', number: 12 }] });
   for (const status of [null, undefined, 7, [], { completion_gates: 'none' }, { completion_gates: [null, 3] }]) {
     assert.deepEqual(reachEvidence(status as any), { shas: [], prs: [] });
   }
@@ -141,7 +146,7 @@ test('a commit that is an ancestor of the destination has reached it', async (t)
   api.onProd(() => api.git('merge', '-q', '--no-ff', '-m', 'release', 'main'));
 
   assert.deepEqual(await new ReachService(reposDir).check(TASK, ranRef(`svc-api ${sha.slice(0, 9)}`), BETA), {
-    state: 'reached', destination: 'prod', repos: ['svc-api'], detail: '1 of 1 commits on origin/prod', fetchedAt: null,
+    state: 'reached', destination: 'prod', repos: ['svc-api'], detail: '1 of 1 commits on origin/prod', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 },
   });
 });
 
@@ -172,7 +177,7 @@ test('a merged pull request counts through the commits it brought, copied or not
   const { repo, reposDir } = lab(t);
   const api = repo('svc-api');
   const { merge, brought } = api.mergePull(12);
-  const status = { history: [{ reason: `merged ${pull('svc-api', 12)}` }] };
+  const status = gatePulls(pull('svc-api', 12));
 
   const before = await new ReachService(reposDir).check(TASK, status, BETA);
   assert.equal(before?.state, 'not_reached');
@@ -181,7 +186,7 @@ test('a merged pull request counts through the commits it brought, copied or not
   api.onProd(() => api.git('cherry-pick', brought));
   assert.equal((await new ReachService(reposDir).check(TASK, status, BETA))?.state, 'reached');
   // The same commit from ran.ref and from the URL is one piece of evidence.
-  const twice = await new ReachService(reposDir).check(TASK, { ...status, ...ranRef(merge) }, BETA);
+  const twice = await new ReachService(reposDir).check(TASK, together(status, ranRef(merge)), BETA);
   assert.equal(twice?.detail, '1 of 1 commits on origin/prod');
 });
 
@@ -190,7 +195,7 @@ test('a squash-merged pull request is found by the number that ends its subject'
   const api = repo('svc-api');
   api.commit('feat: other (#120)');
   api.push('main');
-  const status = { note: pull('svc-api', 12) };
+  const status = gatePulls(pull('svc-api', 12));
   assert.equal((await new ReachService(reposDir).check(TASK, status, BETA))?.detail, '0 of 1 commits on origin/prod; missing: svc-api PR #12');
 
   const sha = api.commit('feat: change (#12)');
@@ -225,7 +230,7 @@ test('a commit without a parent is judged by ancestry alone', async (t) => {
 test('a pull request with no merge commit in the clone has not reached anything', async (t) => {
   const { repo, reposDir } = lab(t);
   repo('svc-api');
-  const reach = await new ReachService(reposDir).check(TASK, { note: pull('svc-api', 99) }, BETA);
+  const reach = await new ReachService(reposDir).check(TASK, gatePulls(pull('svc-api', 99)), BETA);
   assert.equal(reach?.state, 'not_reached');
   assert.deepEqual(reach?.repos, ['svc-api']);
   assert.equal(reach?.detail, '0 of 1 commits on origin/prod; missing: svc-api PR #99');
@@ -263,8 +268,8 @@ test('one commit that names the task and is missing from the destination is enou
 test('the detail names five missing pieces at most', async (t) => {
   const { repo, reposDir } = lab(t);
   repo('svc-api');
-  const notes = [1, 2, 3, 4, 5, 6, 7].map((n) => pull('svc-api', n));
-  assert.equal((await new ReachService(reposDir).check(TASK, { notes }, BETA))?.detail,
+  const urls = [1, 2, 3, 4, 5, 6, 7].map((n) => pull('svc-api', n));
+  assert.equal((await new ReachService(reposDir).check(TASK, gatePulls(...urls), BETA))?.detail,
     '0 of 7 commits on origin/prod; missing: svc-api PR #1, svc-api PR #2, svc-api PR #3, svc-api PR #4, svc-api PR #5 and 2 more');
 });
 
@@ -280,7 +285,7 @@ test('no evidence, a repository that is not cloned, or no destination branch is 
   // Hex that is no commit of any clone is not evidence.
   assert.equal((await service.check(TASK, ranRef('e84bafa098a1a4f6bf5a8c4969429b8d'), BETA))?.state, 'unknown');
 
-  const uncloned = await service.check(TASK, { ...ranRef(sha), note: pull('svc-web', 3) }, BETA);
+  const uncloned = await service.check(TASK, together(ranRef(sha), gatePulls(pull('svc-web', 3))), BETA);
   assert.equal(uncloned?.state, 'unknown');
   assert.deepEqual(uncloned?.repos, ['svc-api', 'svc-web']);
   assert.match(uncloned!.detail, /svc-web/);
@@ -313,10 +318,10 @@ test('a pull request in a repository outside the project is not evidence', async
   repo('office-tools');
   const { calls, run } = recorder();
   const service = new ReachService(reposDir, run);
-  const note = pull('office-tools', 5);
+  const note = gatePulls(pull('office-tools', 5));
 
-  assert.equal((await service.check(TASK, { note }, BETA))?.state, 'unknown');
-  const reach = await service.check(TASK, { note, ...ranRef(api.git('rev-parse', 'origin/prod')) }, BETA);
+  assert.equal((await service.check(TASK, note, BETA))?.state, 'unknown');
+  const reach = await service.check(TASK, together(note, ranRef(api.git('rev-parse', 'origin/prod'))), BETA);
   assert.equal(reach?.state, 'reached');
   assert.deepEqual(reach?.repos, ['svc-api']);
   assert.deepEqual([...new Set(calls.map((c) => path.basename(c.cwd)))], ['svc-api']);
@@ -392,7 +397,7 @@ test('the result is reused until the evidence or the remote refs change', async 
   assert.equal((await look(ranRef(sha)))?.state, 'not_reached');
   assert.deepEqual(commands(), ['for-each-ref']);
 
-  await look({ ...ranRef(sha), note: pull('svc-api', 99) });
+  await look(together(ranRef(sha), gatePulls(pull('svc-api', 99))));
   assert.ok(commands().length > 1, 'new evidence is checked');
   assert.equal((await look(ranRef(sha), { ...BETA, releaseBranches: ['main'] }))?.state, 'reached');
 
@@ -453,7 +458,7 @@ test('the check never writes: every git subcommand it runs is on the read-only l
   const api = repo('svc-api');
   const { merge } = api.mergePull(12, 'feat: x (TASK-BE-205)');
   const { run, commands } = recorder();
-  await new ReachService(reposDir, run).check(TASK, { ...ranRef(merge), note: pull('svc-api', 12) }, BETA);
+  await new ReachService(reposDir, run).check(TASK, together(ranRef(merge), gatePulls(pull('svc-api', 12))), BETA);
   assert.deepEqual([...new Set(commands())].sort(), [...READ_ONLY].sort());
 });
 
@@ -467,7 +472,7 @@ test('a commit that only mentions a pull request in its body does not stand in f
     api.amendAt('2090-01-01T00:00:00Z');
   });
 
-  const reach = await new ReachService(reposDir).check(TASK, { note: pull('svc-api', 12) }, BETA);
+  const reach = await new ReachService(reposDir).check(TASK, gatePulls(pull('svc-api', 12)), BETA);
   assert.equal(reach?.state, 'not_reached');
   assert.equal(reach?.detail, `0 of 1 commits on origin/prod; missing: svc-api ${merge.slice(0, 7)}`);
 });
@@ -477,14 +482,14 @@ test('a pull request number matches whole, never as part of a longer one', async
   const api = repo('svc-api');
   api.onProd(() => ['fix: a (#123)', 'fix: b (#112)', 'Merge pull request #123 from acme/x', 'Merge pull request #112 from acme/y'].forEach((m) => api.commit(m)));
 
-  const reach = await new ReachService(reposDir).check(TASK, { note: pull('svc-api', 12) }, BETA);
+  const reach = await new ReachService(reposDir).check(TASK, gatePulls(pull('svc-api', 12)), BETA);
   assert.equal(reach?.detail, '0 of 1 commits on origin/prod; missing: svc-api PR #12');
 });
 
 test('every commit whose subject carries the pull request must be on the destination', async (t) => {
   const { repo, reposDir } = lab(t);
   const api = repo('svc-api');
-  const status = { note: pull('svc-api', 12) };
+  const status = gatePulls(pull('svc-api', 12));
   const first = api.commit('feat: change (#12)');
   api.push('main');
   api.onProd(() => api.git('cherry-pick', first));
@@ -617,4 +622,130 @@ test('a partial clone is not filled in: what it has not downloaded is unknown', 
   assert.match(reach!.detail, /^svc-api: git cherry: /);
   // The full clone of the same origin answers.
   assert.equal((await new ReachService(reposDir).check(TASK, ranRef(sha), BETA))?.state, 'reached');
+});
+
+const SPLIT: ProjectSettings = {
+  name: 'Beta', prefixes: ['BE'], readOnlyRepos: [], releaseBranches: [],
+  repos: [
+    { match: ['svc-lib'], startBranch: 'main', why: 'test', releaseBranches: ['main'] },
+    { match: ['svc-api'], startBranch: 'main', why: 'test', releaseBranches: ['main', 'prod'] },
+  ],
+};
+
+test('pull request links count only inside completion gates', () => {
+  const inGate = pull('svc-api', 1);
+  const e = reachEvidence({
+    completion_gates: { review: { status: 'pass', ran: { by: 'ci', url: inGate }, reason: `see ${pull('svc-api', 2)}` } },
+    history: [{ reason: `merged ${pull('svc-api', 3)}` }],
+    notes: pull('svc-api', 4),
+  });
+  assert.deepEqual(e.prs, [{ repo: 'svc-api', number: 1 }, { repo: 'svc-api', number: 2 }]);
+});
+
+test('each repository is checked against its own destination', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const libRepo = repo('svc-lib');
+  const api = repo('svc-api');
+  const lib = libRepo.commit('feat: lib');
+  libRepo.push('main');
+  api.git('checkout', '-q', '-b', 'staging');
+  const staged = api.commit('feat: api');
+  api.push('staging');
+  api.git('checkout', '-q', 'main');
+  const status = ranRef(`${lib} ${staged}`);
+
+  const before = await new ReachService(reposDir).check(TASK, status, SPLIT);
+  assert.equal(before?.state, 'not_reached');
+  assert.equal(before?.destination, 'main, prod');
+  assert.match(before!.detail, /svc-api/);
+  assert.match(before!.detail, /origin\/prod/);
+  assert.equal(before?.detail, `1 of 2 commits on origin/main, origin/prod; missing: svc-api ${staged.slice(0, 7)} (origin/prod)`);
+
+  api.onProd(() => api.git('merge', '-q', '--no-ff', '-m', 'release', 'origin/staging'));
+  const after = await new ReachService(reposDir).check(TASK, status, SPLIT);
+  assert.equal(after?.state, 'reached');
+  assert.equal(after?.destination, 'main, prod');
+});
+
+test('a repository with no destination makes the answer unknown, not reached', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const lib = repo('svc-lib');
+  const api = repo('svc-api');
+  const project: ProjectSettings = { ...SPLIT, repos: [{ ...SPLIT.repos[0], releaseBranches: null }, SPLIT.repos[1]] };
+  const status = ranRef(`${lib.git('rev-parse', 'HEAD')} ${api.git('rev-parse', 'origin/prod')}`);
+
+  const reach = await new ReachService(reposDir).check(TASK, status, project);
+  assert.equal(reach?.state, 'unknown');
+  assert.match(reach!.detail, /svc-lib/);
+  // A repository without the destination branch still gives unknown, naming the branch.
+  const jobs = repo('svc-jobs', { prod: false });
+  const missing = await new ReachService(reposDir).check(TASK, ranRef(`${jobs.git('rev-parse', 'HEAD')}`), { ...BETA, repos: [{ ...BETA.repos[0], releaseBranches: ['prod'] }] });
+  assert.equal(missing?.state, 'unknown');
+  assert.equal(missing?.detail, 'no branch origin/prod in svc-jobs');
+});
+
+test('sources counts what was found by where it came from', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const recorded = api.commit(`fix: both (${TASK})`);
+  api.commit(`fix: named one (${TASK})`);
+  api.commit(`fix: named two (${TASK})`);
+  api.push('main');
+  api.mergePull(12);
+
+  const reach = await new ReachService(reposDir).check(TASK, together(ranRef(recorded), gatePulls(pull('svc-api', 12))), BETA);
+  // The recorded commit is also found by its message and counts once, as recorded.
+  assert.deepEqual(reach?.sources, { recorded: 1, pulls: 1, named: 2 });
+});
+
+test('two lookups for the same tasks at the same time run git once', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const sha = repo('svc-api').git('rev-parse', 'origin/prod');
+  const { calls, run, commands } = recorder();
+  const service = new ReachService(reposDir, run);
+  const open = [{ taskId: TASK, status: ranRef(sha), project: BETA }];
+
+  const [first, second] = await Promise.all([service.lookup(open), service.lookup(open)]);
+  assert.equal(first, second);
+  assert.equal(commands().filter((c) => c === 'for-each-ref').length, 1);
+  const once = calls.length;
+
+  // After it ends the next lookup is a new one, answered from the cache.
+  calls.length = 0;
+  assert.equal((await service.lookup(open)).get(TASK)?.state, 'reached');
+  assert.deepEqual(commands(), ['for-each-ref']);
+  assert.ok(once > 1);
+});
+
+test('lookup answers a normal task next to one whose status refers to itself, and does not throw', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const sha = repo('svc-api').git('rev-parse', 'origin/prod');
+  const circular: Record<string, any> = { ...ranRef(sha) };
+  circular.loop = circular;
+  const open = [
+    { taskId: 'TASK-BE-1', status: circular, project: BETA },
+    { taskId: 'TASK-BE-2', status: ranRef(sha), project: BETA },
+  ];
+  const service = new ReachService(reposDir);
+
+  let promise!: Promise<Map<string, TaskReach>>;
+  assert.doesNotThrow(() => { promise = service.lookup(open); });
+  const found = await promise;
+  assert.deepEqual([...found].map(([id, reach]) => [id, reach.state]).sort(), [['TASK-BE-1', 'reached'], ['TASK-BE-2', 'reached']]);
+});
+
+test('sources counts a pull request once however many commits it brought', async (t) => {
+  const { repo, reposDir } = lab(t);
+  const api = repo('svc-api');
+  const squash = api.commit('feat: change (#12)');
+  api.push('main');
+  const copy = api.onProd(() => { api.git('cherry-pick', squash); api.git('commit', '-q', '--amend', '-m', 'feat: change (#12)'); return api.git('rev-parse', 'HEAD'); });
+  assert.notEqual(copy, squash);
+
+  const reach = await new ReachService(reposDir).check(TASK, gatePulls(pull('svc-api', 12)), BETA);
+  assert.equal(reach?.detail, '2 of 2 commits on origin/prod');
+  assert.deepEqual(reach?.sources, { recorded: 0, pulls: 1, named: 0 });
+  // The same pull request with its commit already recorded adds nothing under pulls.
+  const both = await new ReachService(reposDir).check(TASK, together(ranRef(`${squash} ${copy}`), gatePulls(pull('svc-api', 12))), BETA);
+  assert.deepEqual(both?.sources, { recorded: 2, pulls: 0, named: 0 });
 });

@@ -246,3 +246,4 @@ scope, allowed targets, evidence gate, and human review mode.
   --detail "<what a yes sets in motion, in at most two sentences>" --actor <role> --reason "<why it waits>"`.
   Write it for someone who has not read the task. Clear it (`clear`) when the answer arrives.
   A task the operator set aside is recorded with `scripts/update-hold.rb`, never in prose alone.
+  Before you continue a task, read the latest `answer:` row in `history[]`: it is the operator's answer (`scripts/record-answer.rb`).

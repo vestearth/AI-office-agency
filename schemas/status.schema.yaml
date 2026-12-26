@@ -166,9 +166,11 @@ properties:
       reason:
         type: string
         minLength: 1
+        pattern: '\S'
       by:
         type: string
         minLength: 1
+        pattern: '\S'
       at:
         type: string
         description: UTC timestamp stamped by the script.

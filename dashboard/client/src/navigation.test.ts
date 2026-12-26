@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { defaultPanel, parseAttentionKind, parseUrlState } from './navigation';
+import { describe, expect, it, vi } from 'vitest';
+import { defaultPanel, parseAttentionKind, parseUrlState, writeUrlState } from './navigation';
 import { DASHBOARD_SECTIONS } from './views/types';
 
 describe('parseUrlState', () => {
@@ -12,7 +12,7 @@ describe('parseUrlState', () => {
   it('no longer restores the retired intake tab', () => {
     // The Intake Board was removed on 2026-08-13 (6a1abde3); an old ?tab=intake
     // link falls back to the default section instead of a tab that no longer exists.
-    expect(parseUrlState('?tab=intake')).toEqual({ tab: null, run: null, panel: null });
+    expect(parseUrlState('?tab=intake')).toEqual({ tab: 'home', run: null, panel: null });
   });
 
   it('preserves old Action and Reports links through consolidated panels', () => {
@@ -25,7 +25,7 @@ describe('parseUrlState', () => {
   });
 
   it('rejects unknown sections and invalid panel combinations', () => {
-    expect(parseUrlState('?tab=unknown&view=attention')).toEqual({ tab: null, run: null, panel: null });
+    expect(parseUrlState('?tab=unknown&view=attention')).toEqual({ tab: 'home', run: null, panel: null });
     expect(parseUrlState('?tab=monitor&view=attention')).toEqual({ tab: 'monitor', run: null, panel: null });
   });
 });
@@ -74,7 +74,7 @@ describe('Attention filter in the URL', () => {
 
 describe('external links', () => {
   it('never become a restorable ?tab= section', () => {
-    expect(parseUrlState('?tab=reliability').tab).toBeNull();
+    expect(parseUrlState('?tab=reliability').tab).toBe('home');
   });
 });
 
@@ -92,5 +92,44 @@ describe('Insights in the URL', () => {
     // 2026-10-17: a typed ?tab=insights fell back to Command, since the section key is analytics.
     expect(parseUrlState('?tab=insights')).toEqual({ tab: 'analytics', run: null, panel: null });
     expect(parseUrlState('?tab=insights&view=readiness')).toEqual({ tab: 'analytics', run: null, panel: 'readiness' });
+  });
+});
+
+describe('the home page is the start page', () => {
+  it('a URL with no tab opens the home page', () => {
+    expect(parseUrlState('')).toEqual({ tab: 'home', run: null, panel: null });
+    expect(parseUrlState('?run=TASK-AL-1')).toEqual({ tab: 'home', run: 'TASK-AL-1', panel: null });
+  });
+
+  it('an unknown tab opens the home page', () => {
+    expect(parseUrlState('?tab=nope&view=operations')).toEqual({ tab: 'home', run: null, panel: null });
+  });
+
+  it('every old link still opens its old page', () => {
+    expect(parseUrlState('?tab=command')).toEqual({ tab: 'command', run: null, panel: 'attention' });
+    expect(parseUrlState('?tab=command&panel=operations')).toEqual({ tab: 'command', run: null, panel: 'attention' });
+    expect(parseUrlState('?tab=command&view=operations')).toEqual({ tab: 'command', run: null, panel: 'operations' });
+    expect(parseUrlState('?tab=monitor&run=TASK-AL-1')).toEqual({ tab: 'monitor', run: 'TASK-AL-1', panel: null });
+    expect(parseUrlState('?tab=analytics')).toEqual({ tab: 'analytics', run: null, panel: null });
+    expect(parseUrlState('?tab=knowledge')).toEqual({ tab: 'knowledge', run: null, panel: null });
+    expect(parseUrlState('?tab=review')).toEqual({ tab: 'command', run: null, panel: 'attention' });
+    expect(parseUrlState('?tab=reports')).toEqual({ tab: 'analytics', run: null, panel: 'readiness' });
+  });
+
+  it('the home page writes a URL with no tab', () => {
+    const fake = { location: { pathname: '/', search: '?tab=monitor&run=TASK-AL-1&view=x', hash: '' }, history: {
+      replaceState: (_s: unknown, _t: string, url: string) => { fake.location.search = url.includes('?') ? url.slice(url.indexOf('?')) : ''; },
+    } };
+    vi.stubGlobal('window', fake);
+    try {
+      writeUrlState('home', null, null);
+      expect(fake.location.search).toBe('');
+      writeUrlState('monitor', 'TASK-AL-1', null);
+      expect(fake.location.search).toBe('?tab=monitor&run=TASK-AL-1');
+      writeUrlState('home', null, null);
+      expect(fake.location.search).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

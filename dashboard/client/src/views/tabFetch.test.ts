@@ -6,7 +6,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionKind, GateView, ReleaseLadderResponse, ReleaseLadderTask, ReviewModelResponse, RunSummary } from '../../../shared/types';
 import { RELEASE_LADDER, RUNG_LABEL } from '../../../shared/releaseLadder';
-import App from '../App';
+import App, { toFrameMenu } from '../App';
+import { frameMenu } from '../officeMenu';
+import { navigateTo } from '../navigation';
+import { FRAME_LABEL, MENU_LABEL } from '../home/homeText';
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream';
 import { ACTION_ORDER } from './actionOrder';
 import { CommandView, resetCommandViewCache } from './CommandView';
@@ -316,7 +319,7 @@ describe('Office settings that could not be loaded', () => {
     const source = new EventTarget();
     vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
     window.history.replaceState(null, '', '?tab=knowledge');
-    const knowledgeOffice = { projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+    const knowledgeOffice = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
     const issue = () => document.querySelector('.app-health-issue')?.textContent ?? '';
     try {
       mount(createElement(App));
@@ -332,7 +335,9 @@ describe('Office settings that could not be loaded', () => {
       expect(issue()).not.toContain('Office settings');
       expect(document.querySelector('.app-health-retry')).toBeNull();
       expect(new URLSearchParams(window.location.search).get('tab')).toBe('knowledge');
-      expect(document.querySelector('.app-nav [aria-current="page"]')?.textContent).toBe('Knowledge');
+      // The frame's menu: Knowledge is a child of More, so open the sheet to see the active entry.
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      expect(document.querySelector('.frame-sheet [aria-current="page"]')?.textContent).toBe(MENU_LABEL.knowledge);
 
       act(() => {
         source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));
@@ -444,4 +449,164 @@ it('shows pending requirements and opens the source for the selected gate', () =
   expect(openStatus).not.toHaveBeenCalled();
   act(() => acceptance.querySelector('button')!.click());
   expect(openStatus).toHaveBeenCalledOnce();
+});
+
+describe('Home data is requested only while the home page is open', () => {
+  const stubStream = () => vi.stubGlobal('EventSource', function () { return Object.assign(new EventTarget(), { close: vi.fn() }); });
+  const withUrl = async (search: string, body: () => Promise<void>) => {
+    const url = window.location.href;
+    stubStream();
+    window.history.replaceState(null, '', search || window.location.pathname);
+    try { await body(); } finally { unmount(); window.history.replaceState(null, '', url); }
+  };
+
+  it('opening at ?tab=monitor sends no /api/home request', async () => {
+    await withUrl('?tab=monitor', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+    });
+  });
+
+  it('opening with no tab sends one, and going from monitor to home sends one', async () => {
+    await withUrl('', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(1);
+    });
+    calls = [];
+    await withUrl('?tab=monitor', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+      act(() => { navigateTo('home'); });
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(1);
+    });
+  });
+});
+
+describe('External links in the frame menu', () => {
+  const view = (links: { id: string; label: string; href: string }[]) => ({
+    name: 'Example Office', projects: [], menu: { release: false, knowledge: false, signals: false }, links, problems: [],
+  });
+  const links = [
+    { id: 'bad', label: 'Plain', href: 'http://example.test/plain' },
+    { id: 'good', label: 'Docs', href: 'https://example.test/docs' },
+  ];
+
+  it('keeps an https link under More and leaves out any other', () => {
+    const office = view(links);
+    const more = toFrameMenu(frameMenu(office), { top: 'more', child: null }, office, () => {}).find((i) => i.id === 'more')!;
+    const external = more.children.filter((c) => c.href !== null);
+    expect(external.map((c) => [c.label, c.href])).toEqual([['Docs', 'https://example.test/docs']]);
+  });
+
+  it('draws it as a new-tab link named with the new-tab note', async () => {
+    const url = window.location.href;
+    vi.stubGlobal('EventSource', function () { return Object.assign(new EventTarget(), { close: vi.fn() }); });
+    window.history.replaceState(null, '', window.location.pathname);
+    try {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(view(links));
+      await flush();
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      const anchors = [...document.querySelectorAll<HTMLAnchorElement>('.frame-sheet a')];
+      expect(anchors).toHaveLength(1);
+      expect(anchors[0].getAttribute('aria-label')).toBe(`Docs (${FRAME_LABEL.newTab})`);
+      expect(anchors[0].getAttribute('target')).toBe('_blank');
+      expect(anchors[0].getAttribute('rel')).toBe('noopener noreferrer');
+      expect(anchors[0].textContent).toBe('Docs');
+    } finally {
+      unmount();
+      window.history.replaceState(null, '', url);
+    }
+  });
+});
+
+describe('Frame behaviour', () => {
+  const sourceOf = () => {
+    const source = new EventTarget();
+    vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
+    return source;
+  };
+  const office = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+  const inFrame = async (search: string, body: (source: EventTarget) => Promise<void>) => {
+    const url = window.location.href;
+    const source = sourceOf();
+    window.history.replaceState(null, '', search || window.location.pathname);
+    try { await body(source); } finally { unmount(); window.history.replaceState(null, '', url); }
+  };
+
+  it('a runs.changed event on Monitor sends no /api/home request', async () => {
+    await inFrame('?tab=monitor', async (source) => {
+      mount(createElement(App));
+      await flush();
+      act(() => {
+        source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));
+      });
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+    });
+  });
+
+  it('a failed /api/home shows four cards with a dash and no busy marker', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(document.querySelectorAll('.frame-counts [aria-busy="true"]')).toHaveLength(4);
+      callsTo('/api/home')[0].reject(new Error('down'));
+      await flush();
+      expect(document.querySelectorAll('.frame-count')).toHaveLength(4);
+      expect([...document.querySelectorAll('.frame-count-num')].map((n) => n.textContent)).toEqual(['\u2013', '\u2013', '\u2013', '\u2013']);
+      expect(document.querySelectorAll('.frame-counts [aria-busy]')).toHaveLength(0);
+      expect(document.querySelectorAll('.frame-count-sub')).toHaveLength(0);
+    });
+  });
+
+  it('a choice in the More sheet puts focus back on the More button and closes the sheet', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      const more = document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!;
+      act(() => { more.click(); });
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-sheet button')!.click(); });
+      expect(document.querySelector('.frame-sheet')).toBeNull();
+      expect(document.activeElement).toBe(more);
+    });
+  });
+
+  it('the sheet closes when Tab leaves it', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      const item = document.querySelector<HTMLButtonElement>('.frame-sheet button')!;
+      item.focus();
+      item.blur();
+      act(() => { item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); });
+      await flush();
+      expect(document.querySelector('.frame-sheet')).toBeNull();
+    });
+  });
+
+  it('the tab title is the office name, and a missing name keeps the existing title', async () => {
+    await inFrame('', async () => {
+      document.title = 'Existing';
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve({ ...office, name: '' });
+      await flush();
+      expect(document.title).toBe('Existing');
+    });
+    calls = [];
+    await inFrame('', async () => {
+      document.title = 'Existing';
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      expect(document.title).toBe('Example Office');
+    });
+  });
 });

@@ -190,3 +190,21 @@ test('a task closed at 00:30 office time counts on the new day; gate rows never 
   buildDays([midnight, twice], NOW);
   assert.equal(JSON.stringify([midnight, twice]), input);
 });
+
+test('the strip skips carries, answer and gate bookkeeping rows only', () => {
+  const rows = [scanRow('TASK-AL-1', 'assigned', { history: [
+    hist('claude', 'pending -> assigned', ago(5)),
+    hist('claude', 'carries: +TASK-AL-9', ago(1)),
+    hist('claude', 'answer: yes', ago(1)),
+    hist('claude', 'gate review: after += qa', ago(1)),
+    hist('claude', 'gate review: requires_record', ago(1)),
+    hist('claude', 'hold: on', ago(3)),
+    hist('claude', 'gate review: pending -> passed', ago(2)),
+  ] })];
+  const { agents, coverage } = buildAgents(rows, NOW);
+  assert.deepEqual(agents[0].recent.map((m) => [m.action, m.at]), [['gate_updated', ago(2)]]);
+  assert.deepEqual(agents[0].last30, { rows: 3, tasks: 1 });
+  const held = buildAgents([scanRow('TASK-AL-2', 'assigned', { history: [hist('claude', 'hold: on', ago(1))] })], NOW).agents[0];
+  assert.deepEqual(held.recent.map((m) => m.action), ['held']);
+  assert.deepEqual(coverage, { tasksWithOperator: 1, tasksTotal: 1 });
+});

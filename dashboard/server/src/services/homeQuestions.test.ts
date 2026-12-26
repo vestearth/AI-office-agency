@@ -16,7 +16,7 @@ function alpha(n: number, overrides: Partial<HomeFacts> = {}): HomeFacts {
   return {
     taskId: `TASK-AL-${n}`, title: `Task ${n}`, project: 'Alpha', phase: 'assigned', unreadable: false,
     waits: [], isTrain: false, blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false,
-    decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: NOW_ISO, question: null, ...overrides,
+    decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: NOW_ISO, question: null, answered: null, ...overrides,
   };
 }
 const withFacts = (id: string, patch: Partial<HomeFacts>) => (f: HomeFacts) => (f.taskId === id ? { ...f, ...patch } : f);
@@ -161,4 +161,22 @@ test('writing the question down does not restart the days it has waited', () => 
     ],
   } }, APPENDIX_PROJECTS)]);
   assert.deepEqual([question.id, question.text, question.waitingDays], ['TASK-AL-111', 'Ship it?', 86]);
+});
+
+test('a held task whose date is due while a gate awaits a grant asks the gate question and carries the due date', () => {
+  const hold = { reason: 'set aside', by: 'operator', at: NOW_ISO };
+  const checkAfter = { at: '2026-12-25', what: 'read the logs' };
+  const grant = { gate: 'deploy_staging', action: 'deploy_staging', pendingReason: null };
+  const [question] = questionsFor([alpha(1, { hold, checkAfter, awaitingGrant: [grant] })]);
+  assert.equal(question.kind, 'grant');
+  assert.deepEqual(question.due, { at: '2026-12-25', what: 'read the logs' });
+  assert.equal(question.grantTargets.length, 1);
+});
+test('a check_due question carries no separate due', () => {
+  const [question] = questionsFor([alpha(1, { checkAfter: { at: '2026-12-25', what: 'read the logs' } })]);
+  assert.deepEqual([question.kind, question.due], ['check_due', null]);
+});
+test('a question on a task with no check date has due null', () => {
+  const [question] = questionsFor([alpha(1, { waits: [{ kind: 'operator_decision' }] }), alpha(2, { checkAfter: { at: '2027-01-02', what: 'later' } })]);
+  assert.deepEqual([question.id, question.kind, question.due], ['TASK-AL-1', 'general', null]);
 });

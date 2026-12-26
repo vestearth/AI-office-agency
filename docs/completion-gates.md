@@ -497,6 +497,40 @@ The question is cleared where the wait ends: the unblock reconcile
 `reconcile-decision.rb` removes it when it applies a decision. An approve held
 because a completion gate is unresolved applies nothing, so the question stays.
 
+## Answers (`record-answer.rb`)
+
+When the operator answers a task's question, one script records it under one
+lock and writes one history row, instead of several writers each taking the lock:
+
+```
+ruby scripts/record-answer.rb TASK-AL-001 yes      --by Dana --reason "go ahead"
+ruby scripts/record-answer.rb TASK-AL-001 not_yet  --by Dana --reason "wait for the customer" [--until 2027-01-15]
+ruby scripts/record-answer.rb TASK-AL-001 continue --by Dana --reason "carry on"
+ruby scripts/record-answer.rb TASK-AL-001 later    --by Dana --reason "ask next month" --until 2027-02-01
+ruby scripts/record-answer.rb TASK-AL-001 granted  --by Dana --reason "granted"
+```
+
+| Answer | Refused (exit 2) when | Changes in `status.yaml` |
+|---|---|---|
+| `yes` | `waits_on` has no `operator_decision` or `operator_approval` (`no operator wait`) | removes every `operator_decision` and `operator_approval` entry of `waits_on` (the key goes when it is empty); removes `question`, `hold`, `check_after` |
+| `not_yet` | already on hold and no `--until` (`already on hold`) | no `hold`: sets `hold` {reason, by, at}; a `hold` already there is kept; with `--until`: sets `check_after` {at, what: reason} |
+| `continue` | no `hold` and no `check_after` (`nothing to continue`) | removes `hold`, `check_after`, `question` |
+| `later` | no `--until`, no `hold` and no `check_after`, or the date is the one already set (`nothing to move`) | sets `check_after.at` to the date and keeps its `what` (the reason when there was no `check_after`) |
+| `granted` | never | removes `question`, `hold`, `check_after` where present; the history row is recorded even when none is present |
+
+It prints `answered:<answer>` and exits 0; 2 refused (bad arguments,
+the table, a finished task), 3 no such task or unreadable, 9 another run owns
+the task. `--by` is 1 to 80 characters and `--reason` 1 to 500, each one line;
+`--until` is a real `YYYY-MM-DD` date (no time). The script does not check that
+the date is in the future: the dashboard server does, because it knows the
+office time zone.
+
+The history row is `answer: <answer>` with `agent` = `--by` and `reason` =
+`--reason` (not a phase transition), plus an `answer_recorded` meta event. An
+answer never moves `updated_at`, `phase`, `current_agent`, `ready` or any gate.
+An agent that resumes a task reads the latest `answer:` row in `history[]` first:
+it is the operator's answer.
+
 ## Compatibility
 
 A task with no `completion_gates` key behaves exactly as before.

@@ -2,23 +2,25 @@ import fs from 'fs';
 import path from 'path';
 import yaml from 'js-yaml';
 import type { OfficeLink, OfficeSettings, OfficeSettingsView, ProjectSettings, RepoRule } from '@shared/officeSettings';
-import { safeRefName } from './worktrees';
+import { globMatches, safeRefName } from './worktrees';
 import { isTimeZone } from './officeTime';
 import type { WorktreePolicy } from './worktrees';
 
 export const SETTINGS_FILE_NAME = 'office.dashboard.yaml';
+export const DEFAULT_OFFICE_NAME = 'AI Dev Office';
+const MAX_OFFICE_NAME = 40;
 
 const KNOWN_KEYS = ['office', 'projects', 'menu', 'links', 'prod_signals', 'agent_rules'];
 const PROJECT_KEYS = ['name', 'prefixes', 'repos', 'read_only_repos', 'release_branches'];
-const OFFICE_KEYS = ['timezone'];
-const REPO_KEYS = ['match', 'start_branch', 'why'];
+const OFFICE_KEYS = ['name', 'timezone'];
+const REPO_KEYS = ['match', 'start_branch', 'why', 'release_branches'];
 const MENU_KEYS = ['release', 'knowledge_dir', 'knowledge_scope'];
 const LINK_KEYS = ['label', 'href', 'title'];
 const PREFIX = /^[A-Z][A-Z0-9]*$/;
 
 export function emptyOfficeSettings(): OfficeSettings {
   return {
-    source: null, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
+    source: null, name: DEFAULT_OFFICE_NAME, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
     links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   };
 }
@@ -84,7 +86,8 @@ function parseRepos(raw: unknown, projectName: string, label: string, report: Re
     const why = typeof rule.why === 'string' && rule.why
       ? rule.why
       : `${SETTINGS_FILE_NAME}: ${projectName} repositories matching ${match.join(', ')} start from ${startBranch}`;
-    repos.push({ match, startBranch, why });
+    const releaseBranches = absent(rule.release_branches) ? null : parseReleaseBranches(rule.release_branches, place, report);
+    repos.push({ match, startBranch, why, releaseBranches: releaseBranches && releaseBranches.length > 0 ? releaseBranches : null });
   });
   return repos;
 }
@@ -102,23 +105,42 @@ function parseReleaseBranches(raw: unknown, place: string, report: Report): stri
   return branches;
 }
 
-function parseOffice(raw: unknown, report: Report): string | null {
-  if (absent(raw)) return null;
-  if (!isMap(raw)) { report.rule('office: must be a mapping (ignored)'); return null; }
+function parseOfficeName(raw: unknown, report: Report): string {
+  if (absent(raw)) return DEFAULT_OFFICE_NAME;
+  const name = typeof raw === 'string' ? raw.trim() : '';
+  if (name === '' || name.length > MAX_OFFICE_NAME || /[\r\n]/.test(name)) {
+    report.note(`office.name: must be one line of 1-${MAX_OFFICE_NAME} characters (ignored)`);
+    return DEFAULT_OFFICE_NAME;
+  }
+  return name;
+}
+
+function parseOffice(raw: unknown, report: Report): { name: string; timezone: string | null } {
+  if (absent(raw)) return { name: DEFAULT_OFFICE_NAME, timezone: null };
+  if (!isMap(raw)) { report.rule('office: must be a mapping (ignored)'); return { name: DEFAULT_OFFICE_NAME, timezone: null }; }
   checkKeys(raw, OFFICE_KEYS, 'office', report);
+  const name = parseOfficeName(raw.name, report);
   const zone = textAt(raw.timezone, 'office.timezone', report);
-  if (zone === null) return null;
+  if (zone === null) return { name, timezone: null };
   if (!isTimeZone(zone)) {
     report.note(`office.timezone: ${JSON.stringify(zone)} is not a time zone this machine knows (ignored)`);
-    return null;
+    return { name, timezone: null };
   }
-  return zone;
+  return { name, timezone: zone };
 }
 
 /** The last release branch of a project: where a change ends up; null when none is set. */
 export function destinationBranch(project: ProjectSettings | undefined): string | null {
   const branches = project?.releaseBranches ?? [];
   return branches.length > 0 ? branches[branches.length - 1] : null;
+}
+
+/** Where a change in one repository ends up: its group's last release branch, else the project's; null when neither is set. */
+export function destinationFor(project: ProjectSettings, repo: string): string | null {
+  const rule = project.repos.find((r) => r.match.some((m) => globMatches(m, repo)));
+  const branches = rule?.releaseBranches ?? null;
+  if (branches !== null && branches.length > 0) return branches[branches.length - 1];
+  return destinationBranch(project);
 }
 
 function parseProjects(raw: unknown, report: Report): ProjectSettings[] {
@@ -201,7 +223,9 @@ export function parseOfficeSettings(raw: unknown, officeRoot: string, source: st
   const doc = isMap(raw) ? raw : {};
   const report = reportInto(settings);
   checkKeys(doc, KNOWN_KEYS, '', report);
-  settings.timezone = parseOffice(doc.office, report);
+  const office = parseOffice(doc.office, report);
+  settings.name = office.name;
+  settings.timezone = office.timezone;
   settings.projects = parseProjects(doc.projects, report);
   settings.menu = parseMenu(doc.menu, officeRoot, exists, report);
   settings.links = parseLinks(doc.links, report);
@@ -238,6 +262,7 @@ export function projectForPrefix(projects: ProjectSettings[], prefix: string): P
 
 export function officeSettingsView(settings: OfficeSettings): OfficeSettingsView {
   return {
+    name: settings.name,
     projects: settings.projects.map((p) => ({ name: p.name, prefixes: p.prefixes })),
     menu: { release: settings.menu.release, knowledge: settings.menu.knowledgeDir !== null, signals: settings.prodSignalsFile !== null },
     links: settings.links,
