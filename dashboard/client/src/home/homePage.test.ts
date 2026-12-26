@@ -8,7 +8,7 @@ import type { HomeAgent, HomeGroup, HomeQuestion, HomeResponse, HomeTask } from 
 import { HOME_GROUPS } from '../../../shared/home'
 import App from '../App'
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream'
-import { NAV_EVENT, type NavDetail } from '../navigation'
+import { NAV_EVENT, navigateTo, type NavDetail } from '../navigation'
 import {
   BUTTON, DAYS_LEGEND, EMPTY, LOAD, PAGE_LABEL, agentMoveText, attentionLine, closedHitText, dateText, dayCellText, reasonText,
 } from './homeText'
@@ -135,8 +135,10 @@ afterEach(() => {
 })
 
 describe('home page states', () => {
-  it('while loading every area carries a busy marker and no text is drawn as data', async () => {
+  it('while loading every area carries a busy marker and no number, row or question is drawn', async () => {
     await open(null)
+    expect(document.querySelectorAll('.home-row, .home-ask, .home-q, .home-project, .home-cell')).toHaveLength(0)
+    expect([...document.querySelectorAll('.frame-count-num')].every((n) => (n.textContent ?? '') === '')).toBe(true)
     for (const area of ['.frame-search', '.frame-projects', '.frame-days', '.frame-col-center', '.frame-tasks', '.frame-agents']) {
       expect(document.querySelector(`${area} [aria-busy="true"]`), area).not.toBeNull()
     }
@@ -201,6 +203,76 @@ describe('home page states', () => {
     act(() => { button(attentionLine(3)).click() })
     window.removeEventListener(NAV_EVENT, listener)
     expect(seen[0]).toMatchObject({ tab: 'command', panel: 'attention' })
+  })
+})
+
+describe('home page fix round 1', () => {
+  it('the notice shows only while the home page is open', async () => {
+    await open({ ...twoProjects(), reachProblem: 'failed', attentionElsewhere: 2 })
+    expect(document.querySelector('.home-notice')).not.toBeNull()
+    act(() => { navigateTo('monitor') })
+    await flush()
+    expect(document.querySelector('.home-notice')).toBeNull()
+  })
+
+  it('swapping a queue row into the main card puts focus on the new question', async () => {
+    await open(twoProjects())
+    const row = button('Ship Beta now?')
+    row.focus()
+    act(() => { row.click() })
+    expect(document.activeElement?.textContent).toBe('Ship Beta now?')
+    expect(document.activeElement?.closest('.home-ask')).not.toBeNull()
+  })
+
+  it('"back to the task list" puts focus on the list heading', async () => {
+    const q = { ...question('TASK-AL-1', 'Alpha', 'Two at once?', 4), taskIds: ['TASK-AL-1', 'TASK-AL-2'] }
+    await open({ ...twoProjects(), questions: [q] })
+    act(() => { button(BUTTON.showTasks).click() })
+    expect(rowTitles()).toHaveLength(2)
+    const back = button(PAGE_LABEL.backToAll)
+    back.focus()
+    act(() => { back.click() })
+    expect(rowTitles()).toHaveLength(4)
+    expect(document.activeElement?.textContent).toContain(PAGE_LABEL.tasks)
+    expect(document.activeElement?.tagName).toBe('H2')
+  })
+
+  it('a new answer without the narrowed tasks drops the selection and the narrowing, and keeps the project filter', async () => {
+    const q = { ...question('TASK-AL-1', 'Alpha', 'Two at once?', 4), taskIds: ['TASK-AL-1', 'TASK-AL-2'] }
+    await open({ ...twoProjects(), questions: [q] })
+    act(() => { button('Alpha').click() })
+    act(() => { button(BUTTON.showTasks).click() })
+    expect(rowTitles()).toHaveLength(2)
+    expect(text('.home-detail')).toContain('Answer the gate')
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    const next = twoProjects()
+    next.tasks = next.tasks.filter((t) => t.taskId !== 'TASK-AL-1' && t.taskId !== 'TASK-AL-2')
+    next.questions = []
+    homeCalls()[1].resolve(next)
+    await flush()
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(rowTitles()).toHaveLength(1)
+    expect(rowTitles()[0]).toContain('AL-3')
+    expect([...document.querySelectorAll('button')].some((b) => b.textContent === PAGE_LABEL.backToAll)).toBe(false)
+    expect(button('Alpha').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('hovering or focusing a day cell shows its sentence, and leaving clears it', async () => {
+    const days = Array.from({ length: 84 }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, '0')}`, opened: i === 3 ? 2 : 0, closed: i === 3 ? 1 : 0 }))
+    await open({ ...twoProjects(), days })
+    const cell = document.querySelectorAll<HTMLElement>('.home-cell')[3]
+    const sentence = dayCellText(dateText('2026-10-04', TZ), 2, 1)
+    const shown = () => text('.home-days-text')
+    expect(shown()).toBe('')
+    act(() => { cell.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
+    expect(shown()).toBe(sentence)
+    act(() => { cell.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })) })
+    expect(shown()).toBe('')
+    act(() => { cell.dispatchEvent(new FocusEvent('focusin', { bubbles: true })) })
+    expect(shown()).toBe(sentence)
+    act(() => { cell.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(shown()).toBe('')
   })
 })
 
@@ -283,6 +355,7 @@ describe('home page pieces', () => {
     expect(document.body.textContent).toContain(EMPTY.search)
     type(search, 'AL-9')
     const link = button(closedHitText('TASK-AL-9'))
+    expect(document.body.textContent).not.toContain(EMPTY.search)
     const seen: NavDetail[] = []
     const listener = (e: Event) => seen.push((e as CustomEvent<NavDetail>).detail)
     window.addEventListener(NAV_EVENT, listener)

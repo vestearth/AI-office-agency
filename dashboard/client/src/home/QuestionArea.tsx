@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { HomeQuestion, HomeTask } from '../../../shared/home'
 import { BUTTON, PAGE_LABEL, dueLine, questionMeta, questionText, waitText } from './homeText'
@@ -17,13 +18,21 @@ export interface QuestionAreaProps {
 
 export default function QuestionArea({ questions, tasks, timeZone, empty, renderAnswers, onFocus, onShowTasks }: QuestionAreaProps) {
   const [main, ...rest] = questions
+  const heading = useRef<HTMLHeadingElement>(null)
+  const swapped = useRef(false)
+  // The pressed queue row leaves the queue when it becomes the main card: keep focus on the new question.
+  useEffect(() => {
+    if (!swapped.current) return
+    swapped.current = false
+    heading.current?.focus()
+  }, [main?.id])
   if (!main) return <section className="home-empty" aria-label={PAGE_LABEL.questions}><p>{empty}</p></section>
   const { text, detail } = questionText(main, tasks)
   return (
     <section className="home-questions" aria-label={PAGE_LABEL.questions}>
       <article className="home-ask" data-glass="ask">
         <p className="home-meta">{questionMeta(main, tasks)}</p>
-        <h2>{text}</h2>
+        <h2 ref={heading} tabIndex={-1}>{text}</h2>
         {detail && <p className="home-detail-text">{detail}</p>}
         {main.due && <p className="home-facts">{dueLine(main.due, timeZone)}</p>}
         <div className="home-btns">
@@ -35,7 +44,7 @@ export default function QuestionArea({ questions, tasks, timeZone, empty, render
         <ul className="home-queue">
           {rest.map((q) => (
             <li key={q.id}>
-              <button type="button" className="home-q" onClick={() => onFocus(q.id)}>
+              <button type="button" className="home-q" onClick={() => { swapped.current = true; onFocus(q.id) }}>
                 <span className="home-q-text">{questionText(q, tasks).text}</span>
                 {q.waitingDays !== null && <span className="home-wait">{waitText(q.waitingDays)}</span>}
               </button>

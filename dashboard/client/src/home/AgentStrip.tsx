@@ -7,7 +7,7 @@ export interface AgentStripProps {
   onOpen: (move: HomeAgentMove) => void
 }
 
-/** One lane per AI tool, from recorded history rows: the latest three moves of each. */
+/** One lane per AI tool, from . */
 export default function AgentStrip({ agents, timeZone, onOpen }: AgentStripProps) {
   if (agents.length === 0) return null
   return (
@@ -19,7 +19,7 @@ export default function AgentStrip({ agents, timeZone, onOpen }: AgentStripProps
             <span>{agentSummaryText(agent.last30.rows, agent.last30.tasks)}</span>
           </h2>
           <ol className="home-lane-rows">
-            {agent.recent.slice(0, 3).map((move) => (
+            {agent.recent.map((move) => (
               <li key={`${move.at}-${move.taskId}-${move.action}`}>
                 <time dateTime={move.at}>{dateText(move.at, timeZone)}</time>
                 <span className="home-lane-text">{agentMoveText(move)}</span>

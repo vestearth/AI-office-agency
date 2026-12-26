@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { HomeTask } from '../../../shared/home'
-import { BUSY_NOTE, BUTTON, PAGE_LABEL, daysText, reachLine, reasonText } from './homeText'
+import { BUSY_NOTE, BUTTON, PAGE_LABEL, idleText, reachLine, reasonText } from './homeText'
 
 export interface TaskDetailProps {
   task: HomeTask | null
@@ -17,7 +17,7 @@ export default function TaskDetail({ task, timeZone, renderHold, onOpenFull }: T
       <h3>{task.title !== '' ? task.title : task.taskId}</h3>
       <dl>
         <dt>{PAGE_LABEL.waiting}</dt><dd>{reasonText(task, timeZone)}</dd>
-        <dt>{PAGE_LABEL.idle}</dt><dd>{task.idleDays === null ? '\u2013' : daysText(task.idleDays)}</dd>
+        <dt>{PAGE_LABEL.idle}</dt><dd>{idleText(task.idleDays)}</dd>
         <dt>{PAGE_LABEL.project}</dt><dd>{task.project}</dd>
       </dl>
       {task.group === 'close' && task.reach && <p>{reachLine(task.reach)}</p>}

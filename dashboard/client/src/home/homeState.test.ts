@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeGroup, HomeResponse, HomeTask } from '../../../shared/home'
 import {
-  INITIAL_VIEW, LIST_ORDER, busiestGroup, heatCells, moveCell, reduceView, searchResult, taskGroups, todayIn,
+  INITIAL_VIEW, LIST_ORDER, busiestGroup, centerText, countCards, heatCells, listEmptyText, moveCell, reduceView, searchResult, taskGroups, todayIn,
   visibleCounts, visibleQuestions, visibleTasks, type HomeView, type HomeViewAction,
 } from './homeState'
 
@@ -219,5 +219,37 @@ describe('moveCell', () => {
     expect(moveCell(10, 'a', 83)).toBeNull()
     expect(moveCell(10, 'Tab', 83)).toBeNull()
     expect(moveCell(0, 'End', 0)).toBeNull()
+  })
+})
+
+describe('what the centre and the list say when they are empty', () => {
+  const base = (over: Partial<HomeResponse>): HomeResponse => ({ ...EMPTY, ...over })
+  const open = base({ tasks: TASKS, openTotal: TASKS.length, counts: counts(TASKS), closedIds: ['TASK-AL-9'] })
+
+  it('centreText: office empty first, then project empty, then the busiest group', () => {
+    expect(centerText(EMPTY, INITIAL_VIEW)).toBe('ยังไม่มีงานใน office นี้ เปิดงานแรกได้จากเมนู เพิ่มเติม › สั่งงาน')
+    expect(centerText(open, { ...INITIAL_VIEW, project: 'Gamma' })).toBe('โปรเจกต์นี้ไม่มีงานเปิด')
+    expect(centerText(open, INITIAL_VIEW)).toBe('ไม่มีอะไรรอคุณ กลุ่มที่มีงานมากที่สุดคือ รอคุณ (2 งาน)')
+    expect(centerText(open, { ...INITIAL_VIEW, project: 'Beta' })).toBe('ไม่มีอะไรรอคุณ กลุ่มที่มีงานมากที่สุดคือ รอคุณ (1 งาน)')
+  })
+
+  it('listEmptyText says "not found" only for a search that finds nothing at all', () => {
+    expect(listEmptyText(open, INITIAL_VIEW)).toBeNull()
+    expect(listEmptyText(open, { ...INITIAL_VIEW, query: 'zzz' })).toBe('ไม่เจองานที่ตรงกับคำค้น')
+    expect(listEmptyText(open, { ...INITIAL_VIEW, query: 'AL-9' })).toBeNull()
+    expect(listEmptyText(open, { ...INITIAL_VIEW, query: 'build' })).toBeNull()
+  })
+
+  it('countCards: six cards; the you card counts questions; loading and failed differ only in busy', () => {
+    const withQ = { ...open, questions: [{ id: 'q', kind: 'general' as const, project: 'Alpha', taskIds: ['TASK-AL-2'], waitingDays: 1, text: null, detail: null, textFrom: null, grantTargets: [], due: null, alsoWaits: [] }] }
+    const ready = countCards(withQ, INITIAL_VIEW, 'ready')
+    expect(ready.map((c) => c.group)).toEqual(['you', 'work', 'other', 'close', 'hold', 'quiet'])
+    expect(ready.find((c) => c.group === 'you')).toMatchObject({ value: 1, busy: false, label: 'เรื่องรอคุณ', sub: '2 งาน ค้างนานสุด 5 วัน' })
+    expect(ready.find((c) => c.group === 'work')).toMatchObject({ value: 2, sub: 'ค้างนานสุด 7 วัน' })
+    expect(countCards(withQ, { ...INITIAL_VIEW, project: 'Beta' }, 'ready').find((c) => c.group === 'work')!.value).toBe(1)
+    const loading = countCards(null, INITIAL_VIEW, 'loading')
+    expect(loading.every((c) => c.value === null && c.busy && c.sub === '')).toBe(true)
+    const failed = countCards(null, INITIAL_VIEW, 'failed')
+    expect(failed.every((c) => c.value === null && !c.busy && c.sub === '')).toBe(true)
   })
 })

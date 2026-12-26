@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { ReactNode } from 'react'
 import './home.css'
-import type { HomeAgentMove, HomeGroup, HomeResponse } from '../../../shared/home'
-import { HOME_GROUPS } from '../../../shared/home'
+import type { HomeAgentMove, HomeResponse } from '../../../shared/home'
 import { navigateTo } from '../navigation'
 import type { FrameCount, FrameHome } from './frameContract'
 import { useHome } from './useHome'
 import {
-  INITIAL_VIEW, busiestGroup, reduceView, searchResult, taskGroups, todayIn, visibleCounts, visibleQuestions, visibleTasks,
+  INITIAL_VIEW, centerText, countCards, listEmptyText, reduceView, searchResult, taskGroups, todayIn, visibleQuestions, visibleTasks,
   type HomeView, type HomeViewAction,
 } from './homeState'
-import { BUTTON, COUNT_LABEL, EMPTY, LOAD, attentionLine, countSub, noQuestionsText, agentFoot } from './homeText'
+import { BUTTON, LOAD, agentFoot, attentionLine } from './homeText'
 import AgentStrip from './AgentStrip'
 import DaysGrid from './DaysGrid'
 import ProjectPicker from './ProjectPicker'
@@ -22,28 +21,6 @@ import TaskList from './TaskList'
 type Dispatch = (action: HomeViewAction) => void
 
 const pending = <div aria-busy="true" />
-
-function counts(home: HomeResponse | null, view: HomeView, busy: boolean, dispatch: Dispatch): FrameCount[] {
-  const shown = home ? visibleCounts(home, view) : null
-  const questions = home ? visibleQuestions(home, view).length : null
-  return HOME_GROUPS.map((group): FrameCount => ({
-    group,
-    label: COUNT_LABEL[group],
-    busy,
-    value: shown ? (group === 'you' ? questions : shown[group].tasks) : null,
-    sub: shown ? countSub(group, shown[group].tasks, shown[group].oldestDays) : '',
-    onSelect: () => dispatch({ type: 'group', group }),
-  }))
-}
-
-function emptyText(home: HomeResponse, view: HomeView): string {
-  if (home.openTotal === 0) return EMPTY.office
-  const shown = visibleCounts(home, view)
-  const open = HOME_GROUPS.reduce((n, g) => n + shown[g].tasks, 0)
-  if (open === 0) return EMPTY.project
-  const busiest: HomeGroup | null = busiestGroup(shown)
-  return noQuestionsText(busiest, busiest ? shown[busiest].tasks : 0)
-}
 
 function Notice({ stale, reachProblem, attention, onRetry }: {
   stale: boolean
@@ -87,7 +64,10 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
   // A new answer may no longer hold the selected task or the focused question.
   useEffect(() => { if (ready) dispatch({ type: 'sync' }) }, [ready, dispatch])
 
-  const cards = counts(ready, view, load.status === 'loading', dispatch)
+  const cards: FrameCount[] = countCards(ready, view, load.status).map((card) => ({
+    ...card,
+    onSelect: () => dispatch({ type: 'group', group: card.group }),
+  }))
 
   if (!ready) {
     const failed = load.status === 'failed'
@@ -119,7 +99,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
   const openMove = (move: HomeAgentMove) => (move.open ? dispatch({ type: 'select', taskId: move.taskId }) : open(move.taskId))
   const selected = view.selected === null ? null : home.tasks.find((t) => t.taskId === view.selected) ?? null
   return {
-    notice: <Notice stale={load.status === 'ready' && load.stale} reachProblem={home.reachProblem} attention={home.attentionElsewhere} onRetry={reload} />,
+    notice: !active ? null : <Notice stale={load.status === 'ready' && load.stale} reachProblem={home.reachProblem} attention={home.attentionElsewhere} onRetry={reload} />,
     home: {
       counts: cards,
       search: (
@@ -138,7 +118,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
           questions={visibleQuestions(home, view)}
           tasks={home.tasks}
           timeZone={tz}
-          empty={emptyText(home, view)}
+          empty={centerText(home, view)}
           renderAnswers={() => null}
           onFocus={(questionId) => dispatch({ type: 'focus', questionId })}
           onShowTasks={(questionId) => dispatch({ type: 'show-tasks', questionId })}
@@ -151,7 +131,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
             selected={view.selected}
             narrowed={view.only !== null}
             timeZone={tz}
-            empty={view.query.trim() !== '' ? EMPTY.search : null}
+            empty={listEmptyText(home, view)}
             onSelect={(taskId) => dispatch({ type: 'select', taskId })}
             onClearOnly={() => dispatch({ type: 'clear-only' })}
           />

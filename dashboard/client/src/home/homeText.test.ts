@@ -14,6 +14,7 @@ import type {
 import { HOME_GROUPS } from '../../../shared/home'
 import { WAIT_KINDS } from '../../../shared/waitKinds'
 import {
+  BUSY_BADGE,
   BUSY_NOTE,
   BUTTON,
   COUNT_LABEL,
@@ -35,6 +36,8 @@ import {
   dateText,
   dayCellText,
   daysText,
+  idleText,
+  rowReachText,
   decisionText,
   dueLine,
   errorText,
@@ -214,7 +217,7 @@ describe('questions', () => {
 
   it('writes the meta line and the due line', () => {
     expect(questionMeta(question(), one)).toBe('Alpha · AL-012 · รอ 4 วัน')
-    expect(questionMeta(question({ taskIds: ['a', 'b'], waitingDays: 0 }), three)).toBe('Alpha · 2 งาน · รอ วันนี้')
+    expect(questionMeta(question({ taskIds: ['a', 'b'], waitingDays: 0 }), three)).toBe('Alpha · 2 งาน · เริ่มรอวันนี้')
     expect(dl({ at: '2026-12-25', what: 'look again' })).toBe('ถึงวันที่นัดไว้แล้ว (25 ธ.ค.): look again')
   })
 })
@@ -492,18 +495,27 @@ describe('page labels added for the read-only home pieces', () => {
       agents: 'AI ทำอะไรล่าสุด',
       search: 'ค้นหางานด้วยรหัสหรือชื่อ',
       searchHint: 'ค้นหางาน',
-      backToAll: 'กลับไปดูทุกงาน',
+      backToAll: 'กลับไปรายการงาน',
       waiting: 'รออะไร',
       idle: 'ค้างกี่วัน',
       project: 'โปรเจกต์',
       days: 'วันในตาราง',
     })
-    expect(DAYS_LEGEND).toEqual(['ไม่มีงาน', '1 งาน', '2-3 งาน', '4-6 งาน', '7 งานขึ้นไป'])
+    expect(DAYS_LEGEND).toEqual(['ไม่มี', '1 ครั้ง', '2-3 ครั้ง', '4-6 ครั้ง', '7 ครั้งขึ้นไป'])
   })
 
   it('formats the wait, the search count, the agent summary and a date', () => {
     expect(waitText(4)).toBe('รอ 4 วัน')
-    expect(waitText(0)).toBe('รอ วันนี้')
+    expect(waitText(0)).toBe('เริ่มรอวันนี้')
+    expect(waitText(1)).toBe('รอ 1 วัน')
+    expect(BUSY_BADGE).toBe('AI')
+    expect(idleText(null)).toBe('\u2013')
+    expect(idleText(0)).toBe('วันนี้')
+    expect(idleText(5)).toBe('5 วัน')
+    expect(rowReachText(task({ group: 'close' }))).toBe('commit 2 · PR 1')
+    expect(rowReachText(task({ group: 'work' }))).toBe('')
+    expect(rowReachText(task({ group: 'close', reach: undefined }))).toBe('')
+    expect(rowReachText(task({ group: 'close', reach: { ...task().reach!, sources: { recorded: 0, pulls: 0, named: 0 } } }))).toBe('')
     expect(searchCountText(3)).toBe('3 งาน')
     expect(agentSummaryText(12, 5)).toBe('30 วันล่าสุด 12 บันทึก ใน 5 งาน')
     expect(dateText('2026-12-26', 'Asia/Bangkok')).toBe('26 ธ.ค.')

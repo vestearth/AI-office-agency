@@ -2,7 +2,8 @@
 // reducer, so the page holds no logic of its own. Nothing here writes to the office.
 import type { HomeDay, HomeGroup, HomeQuestion, HomeResponse, HomeTask } from '../../../shared/home'
 import { HOME_GROUPS } from '../../../shared/home'
-import { shortId } from './homeText'
+import { COUNT_LABEL, EMPTY, countSub, noQuestionsText, shortId } from './homeText'
+import type { FrameCount } from './frameContract'
 
 export interface HomeView {
   project: string | null
@@ -163,4 +164,35 @@ export function reduceView(view: HomeView, action: HomeViewAction, home: HomeRes
       }
     }
   }
+}
+
+/** The text the centre area shows when there is no question to ask. */
+export function centerText(home: HomeResponse, view: HomeView): string {
+  if (home.openTotal === 0) return EMPTY.office
+  const shown = visibleCounts(home, view)
+  if (HOME_GROUPS.every((g) => shown[g].tasks === 0)) return EMPTY.project
+  const busiest = busiestGroup(shown)
+  return noQuestionsText(busiest, busiest ? shown[busiest].tasks : 0)
+}
+
+/** What the task list says when it has no row: "not found" only when the search finds nothing at all (an open or a closed task). */
+export function listEmptyText(home: HomeResponse, view: HomeView): string | null {
+  return searchResult(home, view).kind === 'missing' ? EMPTY.search : null
+}
+
+/** The six count cards without their press handler. The you card counts questions, the others tasks. */
+export function countCards(
+  home: HomeResponse | null,
+  view: HomeView,
+  status: 'loading' | 'ready' | 'failed',
+): Omit<FrameCount, 'onSelect'>[] {
+  const shown = home ? visibleCounts(home, view) : null
+  const questions = home ? visibleQuestions(home, view).length : null
+  return HOME_GROUPS.map((group) => ({
+    group,
+    label: COUNT_LABEL[group],
+    busy: status === 'loading',
+    value: shown ? (group === 'you' ? questions : shown[group].tasks) : null,
+    sub: shown ? countSub(group, shown[group].tasks, shown[group].oldestDays) : '',
+  }))
 }

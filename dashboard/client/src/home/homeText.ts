@@ -67,6 +67,9 @@ export const BUTTON = {
   cancel: 'ยกเลิก',
 }
 
+/** The visible word of the short busy badge on a task row; its full sentence is BUSY_NOTE. */
+export const BUSY_BADGE = 'AI'
+
 export const BUSY_NOTE = 'มี AI กำลังทำงานนี้อยู่ ตอบได้เมื่อหยุดแล้ว'
 
 export const EMPTY = {
@@ -86,7 +89,7 @@ export const LOAD = {
 export const DAYS_TITLE = 'งานเปิดและปิดรายวัน 12 สัปดาห์'
 
 /** What each shade of the day grid means, from level 0 to level 4 (the same thresholds as heatCells). */
-export const DAYS_LEGEND: readonly string[] = ['ไม่มีงาน', '1 งาน', '2-3 งาน', '4-6 งาน', '7 งานขึ้นไป']
+export const DAYS_LEGEND: readonly string[] = ['ไม่มี', '1 ครั้ง', '2-3 ครั้ง', '4-6 ครั้ง', '7 ครั้งขึ้นไป']
 
 /** Headings, accessible names and field labels of the read-only pieces of the home page. */
 export const PAGE_LABEL = {
@@ -96,7 +99,7 @@ export const PAGE_LABEL = {
   agents: 'AI ทำอะไรล่าสุด',
   search: 'ค้นหางานด้วยรหัสหรือชื่อ',
   searchHint: 'ค้นหางาน',
-  backToAll: 'กลับไปดูทุกงาน',
+  backToAll: 'กลับไปรายการงาน',
   waiting: 'รออะไร',
   idle: 'ค้างกี่วัน',
   project: 'โปรเจกต์',
@@ -210,11 +213,14 @@ export function questionText(q: HomeQuestion, tasks: HomeTask[]): { text: string
 export function questionMeta(q: HomeQuestion, tasks: HomeTask[]): string {
   const who = q.taskIds.length === 1 ? shortOfTask(q.taskIds[0], tasks) : `${q.taskIds.length} งาน`
   const parts = [q.project, who]
-  if (q.waitingDays !== null) parts.push(`รอ ${daysText(q.waitingDays)}`)
+  if (q.waitingDays !== null) parts.push(waitText(q.waitingDays))
   return parts.join(' · ')
 }
 
-export const waitText = (days: number): string => `รอ ${daysText(days)}`
+export const waitText = (days: number): string => (days === 0 ? 'เริ่มรอวันนี้' : `รอ ${daysText(days)}`)
+
+/** Days since the last real activity; a dash when the task records no time. */
+export const idleText = (days: number | null): string => (days === null ? '\u2013' : daysText(days))
 
 export function dueLine(due: { at: string; what: string }, timeZone: string): string {
   return `ถึงวันที่นัดไว้แล้ว (${formatDate(due.at, timeZone)}): ${due.what}`
@@ -237,6 +243,9 @@ export function reachLine(reach: TaskReach): string {
   const note = '(ไม่นับ branch ในเครื่องที่ยังไม่ push)'
   return items.length > 0 ? `หลักฐาน: ${items.join(' · ')} ${note}` : `ยังไม่มีหลักฐานที่นับได้ ${note}`
 }
+
+/** What a row of the closing group adds after its reason: the short evidence counts, or nothing. */
+export const rowReachText = (task: HomeTask): string => (task.group === 'close' && task.reach ? reachShort(task.reach) : '')
 
 export function reachShort(reach: TaskReach): string {
   const { recorded, pulls, named } = reach.sources
