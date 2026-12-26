@@ -44,6 +44,8 @@ export interface DashboardConfig {
   /** Role chains: the default pairing (the writer runs pm, dev, dev-2, debugger, devops; the reviewer reviews) and step cap. */
   chainPairing: { writer: ChainCli; reviewer: ChainCli };
   chainStepCap: number;
+  /** Where the AI usage totals are kept: outside the repository, numbers and file paths only. */
+  usageCacheDir: string;
 }
 
 const CHAIN_CLIS = ['claude', 'codex', 'cursor-agent'] as const;
@@ -113,4 +115,5 @@ export const config: DashboardConfig = {
   signalsCacheDir: path.join(os.tmpdir(), 'ai-dev-office-dashboard', `signals-${ROOT_TAG}`),
   chainPairing: chainPairingFrom(process.env),
   chainStepCap: Math.min(20, Math.max(1, parseInt(process.env.DASHBOARD_CHAIN_STEP_CAP || '6', 10) || 6)),
+  usageCacheDir: process.env.DASHBOARD_USAGE_CACHE_DIR?.trim() || path.join(os.homedir(), '.cache', 'ai-dev-office-dashboard'),
 };

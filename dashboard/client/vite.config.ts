@@ -19,7 +19,8 @@ export default defineConfig({
       allow: [searchForWorkspaceRoot(process.cwd()), path.resolve(__dirname, '../shared')]
     },
     proxy: {
-      '/api': dashboardApiOrigin
+      // xfwd tells the server who the request was for (X-Forwarded-For), so it can refuse a remote viewer.
+      '/api': { target: dashboardApiOrigin, xfwd: true }
     }
   },
 })

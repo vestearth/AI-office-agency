@@ -88,6 +88,7 @@ DASHBOARD_CHAINS_FILE=               # optional; default <tmp>/ai-dev-office-das
 DASHBOARD_NEW_TASKS_FILE=            # optional; default <tmp>/ai-dev-office-dashboard/launches/new-tasks-<root hash>.json
 DASHBOARD_SETTINGS_FILE=             # optional; absolute path; default <AI_OFFICE_ROOT>/office.dashboard.yaml
 DASHBOARD_REPOS_DIR=                 # optional; the local clones the home view reads; default the folder that holds AI_OFFICE_ROOT
+DASHBOARD_USAGE_CACHE_DIR=           # optional; where the AI usage totals are kept; default ~/.cache/ai-dev-office-dashboard
 ```
 
 Use `server/.env.example` as the starting point.
@@ -933,3 +934,28 @@ printf '%s' "$input" | <path>/scripts/claude-usage-snapshot.sh
 ```
 
 `<path>` is the absolute path of this repository. Nothing edits your status line for you.
+
+### Who can see the numbers
+
+The numbers describe the person whose machine runs the server, so by default only requests from that same machine are answered. A request is local when its socket address is `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, and, if the request carries an `X-Forwarded-For` header, every address in it is one of those too. The header can only refuse a request, never make a remote one local. Any other machine gets 403 (`local_only`) and its screens hide the feature. To let other machines see the numbers, set `ai_usage.share: true` in the office settings file. An office without an `ai_usage` section (or with an empty `tools` list) answers 404 (`not_set_up`).
+
+The dev server's proxy forwards the original address (`xfwd`), so opening the Vite page from another machine is refused as well.
+
+### Where the totals are kept
+
+Daily totals are kept in `~/.cache/ai-dev-office-dashboard/` (two files), outside the repository. They hold numbers and file paths only, never conversation text. Set `DASHBOARD_USAGE_CACHE_DIR` to use another folder.
+
+### Routes
+
+- `GET /api/usage/summary` answers the quota of each tool and today's totals.
+- `GET /api/usage?days=7|30|90` answers the daily rows for that many days (default 30; any other value is 400 `bad_days`).
+
+Both answer 500 `{ "error": "failed" }` when the service fails.
+
+### Limits
+
+- Claude's quota is as fresh as the last time Claude Code drew its status line.
+- Codex's quota is as fresh as Codex's last answer.
+- Grok's quota depends on the text `grok usage` prints, which can change when Grok updates.
+- Tokens are counted for this machine only. Dollar amounts are estimates from API list prices, not a bill.
+- Logs a tool deleted before they were ever read are missing from past totals; what was read stays in the cache files.

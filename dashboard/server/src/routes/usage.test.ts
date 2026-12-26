@@ -1,0 +1,126 @@
+import test, { type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import type { AddressInfo } from 'net';
+import type { AiUsageSettings } from '@shared/officeSettings';
+import { isLoopback, requestIsLocal, usageRoutes } from './usage';
+import type { UsageService } from '../services/usage/service';
+
+const settings = (over: Partial<AiUsageSettings> = {}): AiUsageSettings => ({ tools: ['claude'], share: false, prices: {}, ...over });
+
+const SUMMARY = { marker: 'summary' };
+const DAYS = (n: number) => ({ marker: 'days', n });
+
+function fakeService(over: Partial<Record<'summary' | 'days', () => Promise<unknown>>> = {}): UsageService {
+  return {
+    summary: over.summary ?? (async () => SUMMARY),
+    days: over.days ?? (async (n: number) => DAYS(n)),
+  } as unknown as UsageService;
+}
+
+async function serve(t: TestContext, router: express.Router): Promise<string> {
+  const app = express();
+  app.use('/api/usage', router);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/usage`;
+}
+
+const req = (remoteAddress: string | undefined, headers: Record<string, unknown> = {}) => ({ socket: { remoteAddress }, headers });
+
+test('isLoopback accepts the three loopback forms and nothing else', () => {
+  for (const ok of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(isLoopback(ok), true, ok);
+  for (const bad of ['192.168.1.20', '::ffff:192.168.1.20', undefined, '', 'localhost', '127.0.0.2', ' 127.0.0.1']) {
+    assert.equal(isLoopback(bad), false, String(bad));
+  }
+});
+
+test('no ai_usage section answers 404 and never builds the service', async (t) => {
+  let built = 0;
+  const service = () => { built += 1; return fakeService(); };
+  for (const s of [null, settings({ tools: [] })]) {
+    const base = await serve(t, usageRoutes({ settings: s, service, local: () => true }));
+    for (const path of ['/summary', '/', '/?days=7']) {
+      const res = await fetch(base + path);
+      assert.equal(res.status, 404, path);
+      assert.deepEqual(await res.json(), { error: 'not_set_up' });
+    }
+  }
+  assert.equal(built, 0);
+});
+
+test('summary and days answer from the service', async (t) => {
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => fakeService(), local: () => true }));
+  const summary = await fetch(`${base}/summary`);
+  assert.equal(summary.status, 200);
+  assert.deepEqual(await summary.json(), SUMMARY);
+  const days = await fetch(`${base}/?days=7`);
+  assert.equal(days.status, 200);
+  assert.deepEqual(await days.json(), DAYS(7));
+});
+
+test('days defaults to 30 and refuses other values', async (t) => {
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => fakeService(), local: () => true }));
+  assert.deepEqual(await (await fetch(`${base}/`)).json(), DAYS(30));
+  assert.deepEqual(await (await fetch(`${base}/?days=90`)).json(), DAYS(90));
+  for (const q of ['?days=31', '?days=abc', '?days=7&days=30', '?days=', '?days=07']) {
+    const res = await fetch(`${base}/${q}`);
+    assert.equal(res.status, 400, q);
+    assert.deepEqual(await res.json(), { error: 'bad_days' });
+  }
+});
+
+test('a request that is not local gets 403 unless share is on', async (t) => {
+  let built = 0;
+  const service = () => { built += 1; return fakeService(); };
+  const closed = await serve(t, usageRoutes({ settings: settings(), service, local: () => false }));
+  for (const path of ['/summary', '/', '/?days=7', '/?days=bad']) {
+    const res = await fetch(closed + path);
+    assert.equal(res.status, 403, path);
+    assert.deepEqual(await res.json(), { error: 'local_only' });
+  }
+  assert.equal(built, 0);
+
+  const open = await serve(t, usageRoutes({ settings: settings({ share: true }), service, local: () => false }));
+  assert.equal((await fetch(`${open}/summary`)).status, 200);
+});
+
+test('requestIsLocal: a remote socket is never local, whatever X-Forwarded-For says', () => {
+  assert.equal(requestIsLocal(req('192.168.1.20', { 'x-forwarded-for': '127.0.0.1' })), false);
+  assert.equal(requestIsLocal(req('192.168.1.20', { 'x-forwarded-for': ['127.0.0.1', '::1'] })), false);
+  assert.equal(requestIsLocal(req(undefined, { 'x-forwarded-for': '127.0.0.1' })), false);
+  assert.equal(requestIsLocal(req('192.168.1.20')), false);
+});
+
+test('requestIsLocal: a loopback socket that forwards for another machine is not local', () => {
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': '192.168.1.20' })), false);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': '127.0.0.1, 192.168.1.20' })), false);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': '127.0.0.1,' })), false);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': ['127.0.0.1', '10.0.0.5'] })), false);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': '' })), false);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': '127.0.0.1, ::1' })), true);
+  assert.equal(requestIsLocal(req('127.0.0.1', { 'x-forwarded-for': ' ::ffff:127.0.0.1 ' })), true);
+  assert.equal(requestIsLocal(req('::1')), true);
+  assert.equal(requestIsLocal(req('127.0.0.1')), true);
+});
+
+test('a service failure answers 500 and logs once', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const failing = fakeService({ summary: async () => { throw new Error('secret detail'); }, days: async () => { throw new Error('secret detail'); } });
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => failing, local: () => true }));
+  const res = await fetch(`${base}/summary`);
+  assert.equal(res.status, 500);
+  assert.equal(await res.text(), JSON.stringify({ error: 'failed' }));
+  assert.equal(logged.mock.callCount(), 1);
+  const days = await fetch(`${base}/?days=7`);
+  assert.equal(days.status, 500);
+  assert.deepEqual(await days.json(), { error: 'failed' });
+});
+
+test('the default local check reads the socket of a real request', async (t) => {
+  const base = await serve(t, usageRoutes({ settings: settings(), service: () => fakeService() }));
+  assert.equal((await fetch(`${base}/summary`)).status, 200);
+  assert.equal((await fetch(`${base}/summary`, { headers: { 'X-Forwarded-For': '203.0.113.9' } })).status, 403);
+});
+
