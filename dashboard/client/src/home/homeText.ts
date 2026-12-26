@@ -109,7 +109,7 @@ function formatDate(value: string, timeZone: string): string {
 }
 
 /** A task id without its `TASK-` prefix. */
-const shortId = (taskId: string): string => taskId.replace(/^TASK-/, '')
+export const shortId = (taskId: string): string => taskId.replace(/^TASK-/, '')
 
 function shortOfTask(taskId: string, tasks: HomeTask[]): string {
   return tasks.find((t) => t.taskId === taskId)?.shortId ?? shortId(taskId)
