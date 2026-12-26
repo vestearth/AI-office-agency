@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import type { AddressInfo } from 'net';
-import homeRoutes, { homeBusy, homeReach } from './home';
+import homeRoutes, { freshHomeView, homeBusy, homeReach } from './home';
 import { globalReviewModel } from '../services/reviewModel';
 import { appendixScanRows } from '../testing/homeAppendix';
 
@@ -83,4 +83,13 @@ test('GET /api/home still answers, with nothing to close, when the reach lookup 
 test('the home router has no route that writes', () => {
   const methods = (homeRoutes as any).stack.flatMap((layer: any) => Object.keys(layer.route?.methods ?? {}));
   assert.deepEqual([...new Set(methods)], ['get']);
+});
+
+test('freshHomeView drops the review model cache before it builds the view', async (t) => {
+  const order: string[] = [];
+  t.mock.method(globalReviewModel, 'invalidate', () => { order.push('invalidate'); });
+  t.mock.method(globalReviewModel, 'getScan', async () => { order.push('scan'); return appendixScanRows(); });
+  t.mock.method(homeReach, 'lookup', async () => new Map());
+  await freshHomeView();
+  assert.deepEqual(order, ['invalidate', 'scan']);
 });

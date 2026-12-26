@@ -18,6 +18,9 @@ const service = new HomeService(
 /** The home view, built fresh: the write routes look their question up in it. */
 export const homeView = () => globalGateViews.withReportGateReads((readGate) => service.get(readGate));
 
+/** A view built from a fresh scan: the review model's cache (up to a second old, or a scan in flight) is dropped first, so an answer never targets a question closed outside the dashboard. */
+export const freshHomeView = () => { globalReviewModel.invalidate(); return homeView(); };
+
 router.get('/', async (_req, res) => {
   try {
     res.json(await homeView());

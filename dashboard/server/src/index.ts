@@ -17,7 +17,7 @@ import launchRoutes, { tasksInFlight } from './routes/launch';
 import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
-import homeRoutes, { homeBusy, homeView } from './routes/home';
+import homeRoutes, { homeBusy, freshHomeView } from './routes/home';
 import { homeActionRoutes } from './routes/homeActions';
 import { officeSettings } from './office';
 import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
@@ -70,7 +70,7 @@ app.use('/api/home', homeActionRoutes({
   officeRoot: config.aiOfficeRoot,
   runsDir: config.runsDir,
   busy: () => new Set(homeBusy.taskIds()),
-  home: homeView,
+  home: freshHomeView,
   today: () => localDay(Date.now()),
   by: async () => (await resolveGrantor(config.aiOfficeRoot)).actor ?? 'operator',
 }));

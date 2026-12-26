@@ -9,6 +9,7 @@ import yaml from 'js-yaml';
 import type { AddressInfo } from 'net';
 import { config } from '../config';
 import { localOnly } from '../middleware/localOnly';
+import { globalReviewModel } from '../services/reviewModel';
 import { homeActionRoutes } from './homeActions';
 import { answerRows, homeView, OFFICE_ROOT, operatorWait, question, scratchRuns, type ScratchRuns } from '../testing/homeActionsFixture';
 import type { HomeResponse } from '../../../shared/home';
@@ -142,4 +143,32 @@ test('no home write route can start a run', () => {
       assert.ok(!source.includes(word), `${file} mentions ${word}`);
     }
   }
+});
+
+test('the review model is invalidated once after a route that ran a script, and not when nothing ran', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
+  runs.task('TASK-AL-2');
+  const invalidate = t.mock.method(globalReviewModel, 'invalidate', () => {});
+  const { post } = await serve(t, runs, { home: homeView([question('q', 'general', ['TASK-AL-1'])]), busy: ['TASK-AL-2'] });
+  const count = () => invalidate.mock.callCount();
+
+  await post('/api/home/answer', { questionId: 'gone', answer: 'yes' });
+  await post('/api/home/answer', { answer: 'yes' });
+  await post('/api/home/answer', { questionId: 'q', answer: 'later' });
+  await post('/api/home/tasks/TASK-AL-1/hold', { reason: '' });
+  await post('/api/home/tasks/TASK-AL-9/release', {});
+  await post('/api/home/tasks/TASK-AL-2/hold', { reason: 'x' });
+  await post('/api/home/tasks/TASK-AL-2/release', {});
+  await post('/api/home/tasks/TASK-AL-2/apply-decision', {});
+  assert.equal(count(), 0);
+
+  await post('/api/home/answer', { questionId: 'q', answer: 'yes' });
+  assert.equal(count(), 1);
+  await post('/api/home/tasks/TASK-AL-1/hold', { reason: 'Waiting', until: '2027-01-15' });
+  assert.equal(count(), 2);
+  await post('/api/home/tasks/TASK-AL-1/release', {});
+  assert.equal(count(), 3);
+  await post('/api/home/tasks/TASK-AL-1/apply-decision', {});
+  assert.equal(count(), 4);
 });

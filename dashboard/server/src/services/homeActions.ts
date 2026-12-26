@@ -5,6 +5,7 @@ import type {
   ApplyDecisionResponse, HomeActionError, HomeActionErrorCode, HomeActionResponse, HomeAnswer, HomeAnswerRequest, HomeHoldRequest,
   HomeQuestion, HomeResponse, TaskActionOutcome, TaskActionResult,
 } from '@shared/home';
+import { resolveRunDir } from '../pathSecurity';
 import { ruby, type ScriptResult } from './officeScripts';
 
 // The home screen's writes. Every one goes through an office script (record-answer.rb, update-hold.rb,
@@ -22,6 +23,8 @@ export interface HomeActionDeps {
   today: () => string;
   /** Who answered: the office's grantor, else 'operator'. */
   by: () => string | Promise<string>;
+  /** Replaces the script runner; tests only, for outcomes the real scripts cannot be made to give. */
+  run?: (script: string, args: string[]) => Promise<ScriptResult>;
 }
 
 export type ActionOutcome<T> = { ok: true; body: T } | { ok: false; status: number; body: HomeActionError };
@@ -71,6 +74,7 @@ export class HomeActions {
   constructor(private readonly deps: HomeActionDeps) {}
 
   private run(script: string, args: string[]): Promise<ScriptResult> {
+    if (this.deps.run) return this.deps.run(script, args);
     return ruby(this.deps.officeRoot, script, args, { env: { AI_OFFICE_RUNS_DIR: this.deps.runsDir } });
   }
 
@@ -125,6 +129,8 @@ export class HomeActions {
     const by = await this.deps.by();
     const results: TaskActionResult[] = [];
     for (const taskId of taskIds) {
+      const dir = resolveRunDir(this.deps.runsDir, taskId);
+      if (!dir.ok) { results.push({ taskId, outcome: 'refused', detail: dir.error }); continue; }
       if (this.isBusy(taskId)) { results.push({ taskId, outcome: 'busy', detail: null }); continue; }
       const args = [taskId, answer, '--by', by, '--reason', reason, ...(until ? ['--until', until] : [])];
       results.push(resultOf(taskId, await this.run('scripts/record-answer.rb', args)));
@@ -172,8 +178,10 @@ export class HomeActions {
     if (result.code === 9) return { outcome: 'busy', ...empty, detail: detailOf(result) };
     if (result.code !== 0) return { outcome: 'failed', ...empty, detail: detailOf(result) };
     const line = result.stdout.split('\n').map((l) => l.trim()).find((l) => /^(applied|noop|blocked|stale)(:|$)/.test(l));
-    const [kind, decision, rest] = (line ?? '').split(':');
-    if (kind === 'applied') return { outcome: 'applied', decision: decision ?? null, phase: rest ?? null, gates: [], detail: null };
+    // The blockers may hold colons themselves (branch:<name>): split on the first two only.
+    const [kind, decision, ...restParts] = (line ?? '').split(':');
+    const rest = restParts.join(':');
+    if (kind === 'applied') return { outcome: 'applied', decision: decision ?? null, phase: rest || null, gates: [], detail: null };
     if (kind === 'noop') return { outcome: 'noop', ...empty, detail: null };
     if (kind === 'blocked') return { outcome: 'blocked', decision: decision ?? null, phase: null, gates: rest ? rest.split(',') : [], detail: null };
     if (kind === 'stale') return { outcome: 'stale', decision: decision ?? null, phase: null, gates: [], detail: line ?? null };

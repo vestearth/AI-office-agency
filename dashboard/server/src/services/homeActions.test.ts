@@ -1,8 +1,13 @@
 import test from 'node:test';
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import yaml from 'js-yaml';
 import assert from 'node:assert/strict';
 import { HomeActions, cleanReason, type HomeActionDeps } from './homeActions';
 import { answerRows, homeView, OFFICE_ROOT, operatorWait, question, scratchRuns, type ScratchRuns } from '../testing/homeActionsFixture';
 import type { HomeResponse } from '../../../shared/home';
+import { ruby, type ScriptResult } from './officeScripts';
 
 // The home write service against the real office scripts and a temporary runs/ folder.
 
@@ -212,4 +217,85 @@ test('the recorded question is part of the yes reason, one line, or says there i
   const reason = (id: string) => runs.read(id).history.at(-1).reason;
   assert.equal(reason('TASK-AL-1'), 'Operator answered yes from the dashboard home: "Ship the change?"');
   assert.equal(reason('TASK-AL-2'), 'Operator answered yes from the dashboard home: "no recorded question"');
+});
+
+/** Runs the real script unless `fake` answers for it: a stand-in only for the outcome under test. */
+const standIn = (runsDir: string, fake: (script: string) => ScriptResult | null) => async (script: string, args: string[]) =>
+  fake(script) ?? ruby(OFFICE_ROOT, script, args, { env: { AI_OFFICE_RUNS_DIR: runsDir } });
+const exit = (code: number, stderr = '', stdout = ''): ScriptResult => ({ code, stdout, stderr });
+
+test('continue on a check_due question clears the hold and the check date and records why (real scripts)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { hold: { reason: 'Parked', by: 'Dana', at: '2026-12-01T00:00:00Z' }, check_after: { at: '2026-12-20', what: 'Look' } });
+  const out = await make(runs, homeView([question('q', 'check_due', ['TASK-AL-1'])])).answer({ questionId: 'q', answer: 'continue' });
+  assert.ok(out.ok && out.body.results[0].outcome === 'done');
+  const status = runs.read('TASK-AL-1');
+  assert.deepEqual([status.hold, status.check_after], [undefined, undefined]);
+  assert.deepEqual(answerRows(status), ['answer: continue']);
+  assert.equal(status.history.at(-1).reason, 'Operator chose to continue from the dashboard home');
+});
+
+test('hold reports a hold that was set when the check date was not (check-after script stood in)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1');
+  const run = standIn(runs.runsDir, (script) => (script.endsWith('update-check-after.rb') ? exit(2, 'update-check-after: refused for the test\nsecond line') : null));
+  const out = await make(runs, homeView([]), { run }).hold('TASK-AL-1', { reason: 'Waiting', until: '2027-01-15' });
+  assert.ok(out.ok);
+  assert.deepEqual(out.body.results[0], { taskId: 'TASK-AL-1', outcome: 'failed', detail: 'hold set; check date not set: update-check-after: refused for the test' });
+  assert.equal(runs.read('TASK-AL-1').hold.reason, 'Waiting');
+});
+
+test('release reports a hold that was cleared when the check date was not (check-after script stood in)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { hold: { reason: 'Parked', by: 'Dana', at: '2026-12-01T00:00:00Z' }, check_after: { at: '2027-01-15', what: 'Look' } });
+  const run = standIn(runs.runsDir, (script) => (script.endsWith('update-check-after.rb') ? exit(3, 'cannot save status.yaml') : null));
+  const out = await make(runs, homeView([]), { run }).release('TASK-AL-1');
+  assert.ok(out.ok);
+  assert.deepEqual(out.body.results[0], { taskId: 'TASK-AL-1', outcome: 'failed', detail: 'hold cleared; check date not cleared: cannot save status.yaml' });
+  assert.equal(runs.read('TASK-AL-1').hold, undefined);
+});
+
+test('script exits map to outcomes: 9 busy, 2 refused, anything else failed with the first stderr line (stood in)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  for (const [code, outcome] of [[9, 'busy'], [2, 'refused'], [3, 'failed'], [1, 'failed'], [127, 'failed']] as const) {
+    const run = async () => exit(code, `\nfirst line ${code}\nsecond line`);
+    const out = await make(runs, homeView([]), { run }).hold('TASK-AL-1', { reason: 'x' });
+    assert.ok(out.ok);
+    assert.deepEqual(out.body.results[0], { taskId: 'TASK-AL-1', outcome, detail: `first line ${code}` });
+  }
+  const long = await make(runs, homeView([]), { run: async () => exit(1, 'y'.repeat(500)) }).release('TASK-AL-1');
+  assert.ok(long.ok && long.body.results[0].detail?.length === 300);
+});
+
+test('apply-decision maps a stale line to stale, exit 9 to busy and another exit to failed (stood in)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  const apply = (result: ScriptResult) => make(runs, homeView([]), { run: async () => result }).applyDecision('TASK-AL-1');
+  assert.deepEqual(await apply(exit(0, '', 'stale:approve:review->debugging\n')),
+    { outcome: 'stale', decision: 'approve', phase: null, gates: [], detail: 'stale:approve:review->debugging' });
+  assert.equal((await apply(exit(9, 'owned by another run'))).outcome, 'busy');
+  assert.deepEqual(await apply(exit(3, 'decision.yaml is malformed\nmore')), { outcome: 'failed', decision: null, phase: null, gates: [], detail: 'decision.yaml is malformed' });
+});
+
+test('apply-decision keeps an unresolved branch in the blocking list (real script)', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { branches: { api: { state: 'open' } } });
+  fs.writeFileSync(path.join(runs.runsDir, 'TASK-AL-1', 'decision.yaml'), yaml.dump({ decisions: [{ decision: 'approve', actor: 'Dana', decided_at: '2026-12-26T01:00:00Z' }] }));
+  execFileSync('ruby', [path.join(OFFICE_ROOT, 'scripts', 'update-completion-gate.rb'), 'TASK-AL-1', 'declare', 'stg', '--actor', 'pm', '--reason', 'staging first'],
+    { env: { ...process.env, AI_OFFICE_RUNS_DIR: runs.runsDir }, stdio: 'pipe' });
+  const out = await make(runs, homeView([])).applyDecision('TASK-AL-1');
+  assert.equal(out.outcome, 'blocked');
+  assert.deepEqual(out.gates, ['branch:api', 'stg']);
+});
+
+test('the answer skips a task id that resolveRunDir refuses and runs no script for it', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { waits_on: [operatorWait()] });
+  const calls: string[][] = [];
+  const run = async (script: string, args: string[]) => { calls.push([script, ...args]); return exit(0); };
+  const out = await make(runs, homeView([question('q', 'general', ['../evil', 'TASK-AL-1'])]), { run }).answer({ questionId: 'q', answer: 'yes' });
+  assert.ok(out.ok);
+  assert.deepEqual(out.body.results.map((r) => [r.taskId, r.outcome]), [['../evil', 'refused'], ['TASK-AL-1', 'done']]);
+  assert.equal(out.body.results[0].detail, 'Invalid taskId');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1], 'TASK-AL-1');
 });
