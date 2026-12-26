@@ -17,10 +17,12 @@ import launchRoutes, { tasksInFlight } from './routes/launch';
 import signalRoutes from './routes/signals';
 import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
-import homeRoutes, { homeBusy } from './routes/home';
+import homeRoutes, { homeBusy, homeView } from './routes/home';
+import { homeActionRoutes } from './routes/homeActions';
 import { officeSettings } from './office';
 import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
-import { setOfficeTimeZone } from './services/officeTime';
+import { localDay, setOfficeTimeZone } from './services/officeTime';
+import { resolveGrantor } from './services/authorizationGrants';
 import { globalWatcher } from './services/watcher';
 import { globalScanner } from './services/runScanner';
 import { globalReviewModel } from './services/reviewModel';
@@ -64,6 +66,14 @@ app.use('/api/authorizations', authorizationRoutes);
 app.use('/api/office', officeRoutes);
 homeBusy.taskIds = tasksInFlight;
 app.use('/api/home', homeRoutes);
+app.use('/api/home', homeActionRoutes({
+  officeRoot: config.aiOfficeRoot,
+  runsDir: config.runsDir,
+  busy: () => new Set(homeBusy.taskIds()),
+  home: homeView,
+  today: () => localDay(Date.now()),
+  by: async () => (await resolveGrantor(config.aiOfficeRoot)).actor ?? 'operator',
+}));
 
 // Serve the built client same-origin when a build exists. Guarded on the dist
 // dir: in dev it hasn't been built, so this is a no-op and the Vite dev server

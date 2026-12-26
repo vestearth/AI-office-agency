@@ -212,6 +212,17 @@ fails instead of downgrading every audit to a malformed file.
   the task waits for. Localhost only: `GET /api/authorizations/:taskId` and
   `POST /api/authorizations/:taskId/grant`. See
   `docs/authorization-ledger.md` ("Recording a grant from the dashboard").
+- **Home write routes** (all `POST`, localhost only, behind the token) record
+  what the person decided on the home page and change a task's status through
+  office scripts, never by writing `status.yaml` themselves: `/api/home/answer`
+  (`scripts/record-answer.rb`, once per task of the question, skipping a task
+  whose step is in flight), `/api/home/tasks/:id/hold` (`update-hold.rb`, then
+  `update-check-after.rb` when a date is given), `/api/home/tasks/:id/release`
+  (the same two scripts, clearing) and `/api/home/tasks/:id/apply-decision`
+  (`reconcile-decision.rb`). The writer is the `office.team.yaml` owner, else
+  `operator`; a name sent by the client is ignored. None of them starts an AI
+  step or a deploy. A grant recorded from the Action Center also clears the
+  task's question, hold and check date (`record-answer.rb … granted`).
 - Recommended next actions remain previews. Task details offer **Start or open
   task** (slice 4 of `docs/start-task-redesign-spec.md`, D1/D15): two actions,
   **Run** (the default) and **Open**, sharing the role (defaulted from

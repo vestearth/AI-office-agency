@@ -15,9 +15,12 @@ const service = new HomeService(
   globalReviewModel, officeSettings.projects, (open) => homeReach.lookup(open), undefined, () => new Set(homeBusy.taskIds()),
 );
 
+/** The home view, built fresh: the write routes look their question up in it. */
+export const homeView = () => globalGateViews.withReportGateReads((readGate) => service.get(readGate));
+
 router.get('/', async (_req, res) => {
   try {
-    res.json(await globalGateViews.withReportGateReads((readGate) => service.get(readGate)));
+    res.json(await homeView());
   } catch (error) {
     console.error('Failed to build the home view:', error);
     res.status(500).json({ error: 'Failed to build the home view' });
