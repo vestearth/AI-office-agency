@@ -809,21 +809,26 @@ answers "what is failing in a running service that no run owns yet?".
 
 ### Has the code reached the destination branch?
 
-For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
+For each open task of a project that sets `release_branches` (on the project, or on a repository group), `server/src/services/reach.ts` compares each commit with `origin/<destination of its own repository>` in the local clones. A repository's destination is the last release branch of its group, else the project's (`destinationFor`); `destination` in the answer lists the distinct ones, sorted, joined with `, ` (for example `main, prod`). The clones are the ones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches (a partial clone answers `unknown` for what it has not downloaded), so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
 
 - Evidence is any of these:
   - a commit id in `completion_gates.<gate>.ran.ref` that exists in a clone (in several clones, it counts in each)
-  - the commits of a GitHub pull-request URL found anywhere in `status.yaml`: every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
+  - the commits of a GitHub pull-request URL found in the text of any field under `completion_gates.<gate>` (a URL in `history`, `notes` or anywhere else in `status.yaml` is not read): every commit on a remote branch whose subject starts with `Merge pull request #<n> ` or ends with `(#<n>)`. A pull request with no such commit in the clone has not reached
   - a non-merge commit on any remote branch whose message names the task id
 - A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
-- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence but no destination branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
+- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, a repository with evidence that has no destination (`destinationFor` gives none) or whose clone lacks that branch, or a full 40-character commit id in `ran.ref` that no clone has gives `unknown`
 - When everything is on the destination, its history is searched for `This reverts commit <id>`. An evidence commit named there gives `unknown`, to be checked by hand
+- `sources` counts the commits found in the clones by where the evidence came from: `recorded` (ids in `ran.ref`), `pulls` (pull requests in gates), `named` (commits whose message names the task id). A commit found in several ways counts once, at the first of these
+- When more than one destination is involved, a missing item in `detail` ends with its branch, for example `svc-api 1a2b3c4 (origin/prod)`
+- Two lookups for the same tasks that overlap share one run of git. The home view waits at most `REACH_TIME_LIMIT_MS` (8 s) for the check: past that it answers without `reach` on any task and sets `reachProblem: 'timeout'` (`'failed'` when the check threw); the check is not cancelled and its result is cached for the next request
 - A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
 
 What the check does not know:
 
+- A branch that exists only in a local clone and was never pushed is not counted: the check looks at `origin/*` refs and remote branches only
+- "Reached" means the code is on the destination branch, not that the system is running it: a branch can be ahead of what is deployed
 - `reached` covers only what the check found, so `close` is a list to check before closing, not proof. A task that is not finished is still `reached` when:
-  - its `status.yaml` only mentions another task's merged pull request
+  - a gate field only mentions another task's merged pull request
   - a later part of its work is committed on a local branch that is not pushed
   - another task's released commit message names this task
 - A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
@@ -831,5 +836,5 @@ What the check does not know:
 - Commits in a repository that no `match` of the project covers are not looked at
 - A shorter id in `ran.ref` that no clone has is skipped, because it may be a request id, a date or an image tag; `detail` counts these
 - Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
-- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in `status.yaml`)
+- Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in a gate field)
 - The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1

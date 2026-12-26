@@ -32,7 +32,7 @@ test('GET /api/home answers with the home view', async (t) => {
   const body = await res.json() as Record<string, unknown>;
   assert.deepEqual(Object.keys(body).sort(), [
     'agents', 'attentionElsewhere', 'closedIds', 'counts', 'coverage', 'days', 'generatedAt', 'openTotal',
-    'projects', 'questions', 'tasks', 'timezone',
+    'projects', 'questions', 'reachProblem', 'tasks', 'timezone',
   ]);
   assert.equal(body.openTotal, 28);
   assert.equal(scan.mock.callCount(), 1);

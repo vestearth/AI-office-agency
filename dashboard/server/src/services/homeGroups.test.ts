@@ -16,7 +16,7 @@ const facts = (over: Partial<HomeFacts> = {}): HomeFacts => ({
   blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false, decisionPending: false, awaitingGrant: [],
   prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, ...over,
 });
-const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null });
+const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } });
 const one = (over: Partial<HomeFacts>, reach?: ReachState): HomeTask =>
   classifyOpenTasks([facts(over)], new Map(reach ? [['TASK-AL-1', reachOf(reach)]] : []), APPENDIX_NOW)[0];
 

@@ -11,7 +11,12 @@ export type HomeReasonCode =
 /** waitKind with operator and wait; ref with blocked_on (the open task) and operator (the task the wait names); gate with grant. */
 export interface HomeReason { code: HomeReasonCode; waitKind?: WaitKind; ref?: string; gate?: string }
 export type ReachState = 'reached' | 'not_reached' | 'unknown';
-export interface TaskReach { state: ReachState; destination: string; repos: string[]; detail: string; fetchedAt: string | null }
+/** How many commits were found in the clones, by where the evidence came from; one commit counts once, at the first of these. */
+export interface ReachSources { recorded: number; pulls: number; named: number }
+/** `destination` lists the distinct destination branches of the repositories with evidence, sorted and joined with ", ". */
+export interface TaskReach { state: ReachState; destination: string; repos: string[]; detail: string; fetchedAt: string | null; sources: ReachSources }
+/** Why a home view has no reach: the check ran past its time limit, or threw. */
+export type ReachProblem = 'timeout' | 'failed';
 export interface HomeTask {
   taskId: string; shortId: string; title: string; project: string;
   group: HomeGroup; rule: 1 | 2 | 3 | 4 | 5 | 6 | 7; reason: HomeReason;
@@ -64,4 +69,6 @@ export interface HomeResponse {
   attentionElsewhere: number;
   /** Ids of closed tasks, for the search box. */
   closedIds: string[];
+  /** Null when the reach check answered; otherwise no task carries `reach`. */
+  reachProblem: ReachProblem | null;
 }

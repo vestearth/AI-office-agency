@@ -1,10 +1,10 @@
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type { ReachState, TaskReach } from '@shared/home';
+import type { ReachSources, ReachState, TaskReach } from '@shared/home';
 import type { ProjectSettings } from '@shared/officeSettings';
 import type { ReachLookup } from './home';
-import { destinationBranch } from './officeSettings';
+import { destinationBranch, destinationFor } from './officeSettings';
 import { git, GitError, globMatches, listRepos, type RepoInfo } from './worktrees';
 
 // Has a task's code reached its project's destination branch? Answered from the clones
@@ -25,11 +25,13 @@ const MAX_LISTED = 5;
 /** An id of this length in ran.ref is taken for a commit; a shorter one may be a request id, a date or an image tag. */
 const FULL_ID = 40;
 const CHECKS_AT_ONCE = 4;
+const SOURCE_ORDER: (keyof ReachSources)[] = ['recorded', 'pulls', 'named'];
 
-/** Commit ids in completion_gates.*.ran.ref and pull-request URLs anywhere in status.yaml. Pure. */
+/** Commit ids in completion_gates.*.ran.ref and pull-request URLs in any text under completion_gates.<gate>. Pure. */
 export function reachEvidence(status: Record<string, any>): ReachEvidence {
   const shas = new Set<string>();
-  for (const gate of Object.values<any>(status?.completion_gates ?? {})) {
+  const gates = Object.values<any>(status?.completion_gates ?? {});
+  for (const gate of gates) {
     const ref = gate?.ran?.ref;
     if (typeof ref === 'string') for (const [sha] of ref.matchAll(COMMIT_ID)) shas.add(sha);
   }
@@ -44,7 +46,7 @@ export function reachEvidence(status: Record<string, any>): ReachEvidence {
       for (const child of Object.values(value)) walk(child, depth + 1);
     }
   };
-  walk(status, 0);
+  for (const gate of gates) walk(gate, 0);
   return { shas: [...shas], prs: [...prs.values()] };
 }
 
@@ -59,17 +61,22 @@ const short = (sha: string) => sha.slice(0, 7);
 const listed = (items: string[]) => items.slice(0, MAX_LISTED).join(', ') + (items.length > MAX_LISTED ? ` and ${items.length - MAX_LISTED} more` : '');
 /** In a partial clone git would download a missing object and write it there; this makes it fail instead. */
 const gitWithoutDownloads: typeof git = (cwd, args, timeoutMs) => git(cwd, args, timeoutMs, { GIT_NO_LAZY_FETCH: '1' });
+const owned = (project: ProjectSettings, name: string) => project.repos.some((rule) => rule.match.some((glob) => globMatches(glob, name)));
+/** Some repository of the project, or the project itself, says where changes end up. */
+const hasDestination = (project: ProjectSettings) => destinationBranch(project) !== null || project.repos.some((rule) => (rule.releaseBranches ?? []).length > 0);
 const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split('\n')[0];
 
 /** What git said about a task; the time of the last fetch is read apart, because it moves without any ref moving. */
-interface Finding { state: ReachState; repos: string[]; detail: string }
+interface Finding { state: ReachState; repos: string[]; detail: string; sources: ReachSources }
 /** Filled while a task is examined, so that an answer cut short by a git failure still carries it. */
-interface Seen { repos: Set<string>; shortIdsNotFound: number }
+interface Seen { repos: Set<string>; shortIdsNotFound: number; sources: ReachSources }
 /** The clones and their refs as one lookup sees them. */
 interface Snapshot { clones: RepoInfo[]; refs: (repo: RepoInfo) => Promise<string> }
 
 export class ReachService {
   private readonly cache = new Map<string, { key: string; finding: Finding }>();
+  /** Lookups still running, by the tasks they were asked about: the same question while one runs shares its answer. */
+  private readonly running = new Map<string, Promise<Map<string, TaskReach>>>();
 
   constructor(
     private readonly reposDir: string,
@@ -82,7 +89,16 @@ export class ReachService {
     return this.checkIn(this.snapshot(), taskId, status, project);
   }
 
-  lookup: ReachLookup = async (open) => {
+  lookup: ReachLookup = (open) => {
+    const key = JSON.stringify(open.map(({ taskId, status, project }) => [taskId, status, project]));
+    const known = this.running.get(key);
+    if (known) return known;
+    const started = this.lookupAll(open).finally(() => this.running.delete(key));
+    this.running.set(key, started);
+    return started;
+  };
+
+  private lookupAll: ReachLookup = async (open) => {
     const snapshot = this.snapshot();
     const found = new Map<string, TaskReach>();
     const queue = [...open];
@@ -109,30 +125,33 @@ export class ReachService {
   }
 
   private async checkIn({ clones, refs }: Snapshot, taskId: string, status: Record<string, any>, project: ProjectSettings | undefined): Promise<TaskReach | null> {
-    const destination = destinationBranch(project);
-    if (!project || destination === null) return null;
-    const { state, repos, detail } = await this.find(clones, refs, taskId, status, project, destination);
+    if (!project || !hasDestination(project)) return null;
+    const { state, repos, detail, sources } = await this.find(clones, refs, taskId, status, project);
     const times = clones.filter((c) => repos.includes(c.name)).map((c) => this.fetchedAt(c.path)).filter((at): at is string => at !== null);
-    return { state, destination, repos, detail, fetchedAt: times.sort()[0] ?? null };
+    // The repositories with evidence, else every clone the project covers, else the project's own.
+    const named = repos.length > 0 ? repos : clones.filter((c) => owned(project, c.name)).map((c) => c.name);
+    const branches = [...new Set(named.map((name) => destinationFor(project, name)).filter((b): b is string => b !== null))].sort();
+    const destination = branches.length > 0 ? branches.join(', ') : (destinationBranch(project) ?? '');
+    return { state, destination, repos, detail, fetchedAt: times.sort()[0] ?? null, sources };
   }
 
-  private async find(clones: RepoInfo[], refs: Snapshot['refs'], taskId: string, status: Record<string, any>, project: ProjectSettings, destination: string): Promise<Finding> {
+  private async find(clones: RepoInfo[], refs: Snapshot['refs'], taskId: string, status: Record<string, any>, project: ProjectSettings): Promise<Finding> {
     const globs = project.repos.flatMap((rule) => rule.match);
-    const owns = (name: string) => globs.some((glob) => globMatches(glob, name));
-    const seen: Seen = { repos: new Set(), shortIdsNotFound: 0 };
+    const owns = (name: string) => owned(project, name);
+    const seen: Seen = { repos: new Set(), shortIdsNotFound: 0, sources: { recorded: 0, pulls: 0, named: 0 } };
     const finding = (state: ReachState, detail: string): Finding => ({
-      state, repos: [...seen.repos].sort(),
+      state, repos: [...seen.repos].sort(), sources: { ...seen.sources },
       detail: seen.shortIdsNotFound > 0 ? `${detail}; ${seen.shortIdsNotFound} id(s) from ran.ref not found in the clones` : detail,
     });
     try {
       const evidence = reachEvidence(status);
       const watched = clones.filter((c) => owns(c.name));
       const fingerprints = await Promise.all(watched.map(refs));
-      const key = JSON.stringify([evidence, destination, globs, watched.map((c, i) => [c.name, fingerprints[i]])]);
+      const key = JSON.stringify([evidence, globs, watched.map((c, i) => [c.name, destinationFor(project, c.name), fingerprints[i]])]);
       const cached = this.cache.get(taskId);
       if (cached?.key === key) return cached.finding;
       const prs = evidence.prs.filter((pr) => owns(pr.repo));
-      const [state, detail] = await this.examine(taskId, { shas: evidence.shas, prs }, watched, destination, seen);
+      const [state, detail] = await this.examine(taskId, { shas: evidence.shas, prs }, watched, project, seen);
       const found = finding(state, detail);
       this.cache.set(taskId, { key, finding: found });
       return found;
@@ -142,11 +161,17 @@ export class ReachService {
     }
   }
 
-  private async examine(taskId: string, { shas, prs }: ReachEvidence, watched: RepoInfo[], destination: string, seen: Seen): Promise<[ReachState, string]> {
-    const commits = new Map<string, { repo: RepoInfo; sha: string }>();
-    const add = (repo: RepoInfo, sha: string) => {
+  private async examine(taskId: string, { shas, prs }: ReachEvidence, watched: RepoInfo[], project: ProjectSettings, seen: Seen): Promise<[ReachState, string]> {
+    const commits = new Map<string, { repo: RepoInfo; sha: string; source: keyof ReachSources }>();
+    const add = (repo: RepoInfo, sha: string, source: keyof ReachSources) => {
       seen.repos.add(repo.name);
-      commits.set(`${repo.name} ${sha}`, { repo, sha });
+      const key = `${repo.name} ${sha}`;
+      const known = commits.get(key);
+      // A commit found from several places counts once, at the first of SOURCE_ORDER.
+      if (known && SOURCE_ORDER.indexOf(known.source) <= SOURCE_ORDER.indexOf(source)) return;
+      if (known) seen.sources[known.source]--;
+      commits.set(key, { repo, sha, source });
+      seen.sources[source]++;
     };
 
     const notFound = new Set(shas);
@@ -155,54 +180,66 @@ export class ReachService {
         const sha = await this.ask(repo, ['rev-parse', '--verify', '--quiet', `${id}^{commit}`]);
         if (sha === null) continue;
         notFound.delete(id);
-        add(repo, sha.trim());
+        add(repo, sha.trim(), 'recorded');
       }
       const named = await this.read(repo, ['log', '--remotes', '--no-merges', '--format=%H', '-E', `--grep=${escapeRe(taskId)}([^0-9]|$)`]);
-      for (const sha of commitIds(named)) add(repo, sha);
+      for (const sha of commitIds(named)) add(repo, sha, 'named');
     }
 
     const absent = [...notFound].filter((id) => id.length === FULL_ID);
     seen.shortIdsNotFound = notFound.size - absent.length;
 
     const uncloned = new Set<string>();
-    const missing: string[] = [];
+    const missing: { label: string; repo: string }[] = [];
     for (const { repo: name, number } of prs) {
       seen.repos.add(name);
       const repo = watched.find((c) => c.name === name);
       if (!repo) { uncloned.add(name); continue; }
       const merged = await this.pullCommits(repo, number);
-      if (merged.length === 0) missing.push(`${name} PR #${number}`);
-      for (const sha of merged) add(repo, sha);
+      if (merged.length === 0) missing.push({ label: `${name} PR #${number}`, repo: name });
+      for (const sha of merged) add(repo, sha, 'pulls');
     }
 
     if (uncloned.size > 0) return ['unknown', `not cloned here: ${[...uncloned].sort().join(', ')}`];
     if (absent.length > 0) return ['unknown', `commit ${listed(absent.map(short))} recorded in ran.ref is in no local clone of the project`];
-    const target = `refs/remotes/origin/${destination}`;
-    const without: string[] = [];
+    // Each repository is checked against its own destination.
+    const targetOf = new Map<string, { branch: string | null; ref: string }>();
     const holders = watched.filter((c) => seen.repos.has(c.name));
+    const noBranch = new Map<string, string[]>();
+    const noDestination: string[] = [];
     for (const repo of holders) {
-      if (await this.ask(repo, ['rev-parse', '--verify', '--quiet', `${target}^{commit}`]) === null) without.push(repo.name);
+      const branch = destinationFor(project, repo.name);
+      targetOf.set(repo.name, { branch, ref: `refs/remotes/origin/${branch}` });
+      if (branch === null) { noDestination.push(repo.name); continue; }
+      if (await this.ask(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`]) === null) {
+        noBranch.set(branch, [...(noBranch.get(branch) ?? []), repo.name]);
+      }
     }
-    if (without.length > 0) return ['unknown', `no branch origin/${destination} in ${without.join(', ')}`];
+    if (noDestination.length > 0) return ['unknown', `no destination branch is set for ${noDestination.join(', ')}`];
+    if (noBranch.size > 0) return ['unknown', [...noBranch].map(([branch, names]) => `no branch origin/${branch} in ${names.join(', ')}`).join('; ')];
     const total = commits.size + missing.length;
     if (total === 0) return ['unknown', 'no commit or pull request of this task in the local clones'];
 
+    const branches = [...new Set([...targetOf.values()].map((t) => t.branch))].sort();
+    // With more than one destination, each missing item says which branch it is missing from.
+    const onBranch = (repo: string) => branches.length > 1 ? ` (origin/${targetOf.get(repo)?.branch})` : '';
     const lost: string[] = [];
     for (const { repo, sha } of commits.values()) {
-      if (!await this.hasReached(repo, sha, target)) lost.push(`${repo.name} ${short(sha)}`);
+      if (!await this.hasReached(repo, sha, targetOf.get(repo.name)!.ref)) lost.push(`${repo.name} ${short(sha)}${onBranch(repo.name)}`);
     }
-    lost.push(...missing);
-    const summary = `${total - lost.length} of ${total} commits on origin/${destination}`;
+    lost.push(...missing.map(({ label, repo }) => `${label}${onBranch(repo)}`));
+    const onBranches = branches.map((b) => `origin/${b}`).join(', ');
+    const summary = `${total - lost.length} of ${total} commits on ${onBranches}`;
     if (lost.length > 0) return ['not_reached', `${summary}; missing: ${listed(lost)}`];
 
     const reverted: string[] = [];
     for (const repo of holders) {
-      const ids = await this.revertedIds(repo, target);
+      const ids = await this.revertedIds(repo, targetOf.get(repo.name)!.ref);
       for (const commit of commits.values()) {
         if (commit.repo === repo && ids.some((id) => commit.sha.startsWith(id))) reverted.push(`${repo.name} ${short(commit.sha)}`);
       }
     }
-    if (reverted.length > 0) return ['unknown', `reverted on origin/${destination}: ${listed(reverted)}; check by hand`];
+    if (reverted.length > 0) return ['unknown', `reverted on ${onBranches}: ${listed(reverted)}; check by hand`];
     return ['reached', summary];
   }
 

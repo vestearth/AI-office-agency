@@ -71,7 +71,7 @@ export function appendixFacts(): HomeFacts[] {
 /** The tasks whose code the reach check found on prod. */
 export function appendixReach(): Map<string, TaskReach> {
   return new Map(APPENDIX_REACHED.map((id): [string, TaskReach] => [
-    id, { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null },
+    id, { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } },
   ]));
 }
 
