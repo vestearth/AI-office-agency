@@ -919,3 +919,17 @@ What the check does not know:
 - Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
 - Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in a gate field)
 - The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1
+
+## AI usage
+
+### Turn on Claude quota collection
+
+Claude Code gives its quota (the 5-hour and 7-day windows) only to the status line command, so the dashboard cannot ask for it. `scripts/claude-usage-snapshot.sh` takes it from there: it reads the status line JSON on stdin, keeps `rate_limits.five_hour` and `rate_limits.seven_day`, and writes them to `~/.claude/usage-snapshot.json` (set `CLAUDE_USAGE_SNAPSHOT` to use another path). The file is written to a temporary file in the same folder and renamed, the folder is never created, and the script prints nothing and always exits 0, so it cannot break your status line. It needs `jq`.
+
+Each person does this on their own machine. In your own `~/.claude/statusline.sh`, add one line right after the `input=$(cat)` line:
+
+```bash
+printf '%s' "$input" | <path>/scripts/claude-usage-snapshot.sh
+```
+
+`<path>` is the absolute path of this repository. Nothing edits your status line for you.
