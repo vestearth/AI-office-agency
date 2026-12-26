@@ -146,6 +146,7 @@ status["ready"] = mapping["ready"]
 BranchProjection.apply!(status)
 status["updated_at"] = Date.today.to_s
 status["decision_applied_at"] = decided_at
+status.delete("question") # the decision answers it
 
 actor = latest["actor"].to_s
 actor = "unknown" if actor.empty?

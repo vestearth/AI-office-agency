@@ -83,8 +83,11 @@ expect_refusal "terminal task frozen" TASK-EAR-363 add qa --actor pm --reason r
 # The unblock reconcile clears waits_on with waiting_for.
 task TASK-EAR-500 done; task TASK-EAR-501 blocked '"TASK-EAR-500"'
 ruby "$WRITER" TASK-EAR-501 add prod_run --actor pm --reason "upstream release" >/dev/null
+ruby "$ROOT/scripts/update-question.rb" TASK-EAR-501 set --text "Run the release train now?" --actor pm --reason "waiting on the operator" >/dev/null
+assert_eq "$(yq "$RUNS/TASK-EAR-501/status.yaml" 'data.key?("question")')" 'true' "question set before the unblock"
 ruby "$UNBLOCK" TASK-EAR-501 "$RUNS/TASK-EAR-501/status.yaml" "$RUNS" 2026-10-15 done in_review true true true >/dev/null
 assert_eq "$(yq "$RUNS/TASK-EAR-501/status.yaml" '[data["phase"], data["waiting_for"], data.key?("waits_on")]')" '["assigned",[],false]' "unblock clears waits_on"
+assert_eq "$(yq "$RUNS/TASK-EAR-501/status.yaml" 'data.key?("question")')" 'false' "unblock clears question"
 
 # Validator shape errors.
 for bad in '[]' '[{"kind":"coffee"}]' '[{"kind":"qa","who":"x"}]' '[{"kind":"qa","ref":"EAR-1"}]' '[{"kind":"qa"},{"kind":"qa"}]' '["qa"]'; do

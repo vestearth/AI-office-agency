@@ -172,6 +172,27 @@ properties:
       at:
         type: string
         description: UTC timestamp stamped by the script.
+  question:
+    type: object
+    description: >
+      The one question a task waiting on the operator asks. Written only by
+      scripts/update-question.rb; cleared where the wait ends.
+    additionalProperties: false
+    required: [text, at]
+    properties:
+      text:
+        type: string
+        minLength: 1
+        maxLength: 160
+        pattern: '^[^\r\n]*$'
+      detail:
+        type: string
+        minLength: 1
+        maxLength: 320
+        pattern: '^[^\r\n]*$'
+      at:
+        type: string
+        description: UTC timestamp stamped by the script.
         pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
   carries:
     type: array

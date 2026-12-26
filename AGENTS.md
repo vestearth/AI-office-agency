@@ -240,3 +240,9 @@ scope, allowed targets, evidence gate, and human review mode.
 - Prefer the repository files, tests, and runtime outputs over memory when answering framework-specific questions.
 - Keep changes scoped to the requested framework layer and avoid dragging target-project policy into portable defaults.
 - If a later task needs project-specific assumptions, move them into a profile or template rather than the core docs.
+- **Record the question when a task starts waiting on the operator.** In the same step that adds
+  `waits_on operator_decision` or `operator_approval`, or leaves a gate waiting for a grant, run
+  `ruby scripts/update-question.rb <TASK> set --text "<one sentence the operator can answer yes or no>"
+  --detail "<what a yes sets in motion, in at most two sentences>" --actor <role> --reason "<why it waits>"`.
+  Write it for someone who has not read the task. Clear it (`clear`) when the answer arrives.
+  A task the operator set aside is recorded with `scripts/update-hold.rb`, never in prose alone.

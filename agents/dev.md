@@ -93,6 +93,7 @@ Completion gates are checkpoints the task must meet before it can be `done` (see
 
 - When your work satisfies a gate that can pass now, pass it: `ruby scripts/update-completion-gate.rb <TASK_ID> pass <gate> --actor dev --reason "<what was done>"`, adding `--ran-by <who> --ran-ref <commit/run> --ran-url <https://...>` when the gate requires a record (or whenever you have one).
 - If a gate no longer applies, mark it `na` with a reason. Do not pass a gate that is still waiting on another gate.
+- When the task starts waiting on the operator, record the question (AGENTS.md, Working rules: scripts/update-question.rb).
 
 ## Exit Criteria
 
