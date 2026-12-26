@@ -87,6 +87,7 @@ DASHBOARD_CHAIN_STEP_CAP=6           # optional; role chains: steps per chain (1
 DASHBOARD_CHAINS_FILE=               # optional; default <tmp>/ai-dev-office-dashboard/launches/chains-<root hash>.json
 DASHBOARD_NEW_TASKS_FILE=            # optional; default <tmp>/ai-dev-office-dashboard/launches/new-tasks-<root hash>.json
 DASHBOARD_SETTINGS_FILE=             # optional; absolute path; default <AI_OFFICE_ROOT>/office.dashboard.yaml
+DASHBOARD_REPOS_DIR=                 # optional; the local clones the home view reads; default the folder that holds AI_OFFICE_ROOT
 ```
 
 Use `server/.env.example` as the starting point.
@@ -782,7 +783,7 @@ answers "what is failing in a running service that no run owns yet?".
 
 ## Home: open tasks in six groups
 
-- `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). It keeps no cache of its own
+- `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). The view itself is not cached; the destination-branch check below keeps its own results
 - The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
 - Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
   1. `hold`: the task is set aside (`hold`) and its `check_after` has not come due
@@ -792,7 +793,7 @@ answers "what is failing in a running service that no run owns yet?".
   5. `you`: the review has a reviewer output to read, or a gate waits for a grant
   6. `work`: `history` has a row from the last three office days
   7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
-- The destination-branch check of rule 3 is not connected yet, so `close` stays empty. When the check fails, the response is built without it
+- Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
 - Where each part comes from:
   - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row, and `oldestDays` is the longest of its group
   - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
@@ -801,3 +802,21 @@ answers "what is failing in a running service that no run owns yet?".
   - `days`: runs opened and closed per office day, from the Monday eleven weeks before this one to today
   - `attentionElsewhere`: tasks Attention flags that are not in `you`
   - `closedIds`: ids of finished runs, for search
+
+### Has the code reached the destination branch?
+
+For each open task of a project that sets `release_branches`, `server/src/services/reach.ts` compares the task's commits with `origin/<last release branch>` in the local clones under `DASHBOARD_REPOS_DIR`. It only reads them, never writes and never fetches, so an answer is as fresh as the last fetch; `fetchedAt` is the oldest one among the repositories with evidence. Only repositories that a `match` of the project covers are looked at.
+
+- Evidence is any of these:
+  - a commit id in `completion_gates.<gate>.ran.ref` that exists in a clone (in several clones, it counts in each)
+  - the merge commit of a GitHub pull-request URL found anywhere in `status.yaml`; a pull request whose merge commit is not in the clone has not reached
+  - a non-merge commit on any remote branch whose message names the task id
+- A commit has reached the destination when it is an ancestor of it, or when every commit it brought is there, as itself or as a copy with the same change (a cherry-pick). A merge that brought no commit or more than 50 has not reached unless it is an ancestor itself
+- `reached` needs every piece of evidence on the destination; one that is missing makes it `not_reached`, and `detail` names it. No evidence, a git failure, a pull request in a project repository that is not cloned, or a repository with evidence but no destination branch gives `unknown`
+- A result is kept in memory and reused until the task's evidence, the project's settings or the remote refs of its clones change. A git failure is never kept
+
+What the check does not know:
+
+- A project repository without the destination branch makes every task with evidence in it impossible to check (`unknown`)
+- A commit that names the task on an abandoned remote branch keeps the task `not_reached` for as long as that branch exists
+- Commits in a repository that no `match` of the project covers are not looked at

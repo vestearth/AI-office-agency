@@ -1,11 +1,15 @@
 import { Router } from 'express';
+import { config } from '../config';
 import { officeSettings } from '../office';
 import { globalGateViews } from '../services/gateView';
-import { HomeService, NO_REACH } from '../services/home';
+import { HomeService } from '../services/home';
+import { ReachService } from '../services/reach';
 import { globalReviewModel } from '../services/reviewModel';
 
 const router = Router();
-const service = new HomeService(globalReviewModel, officeSettings.projects, NO_REACH);
+/** Exported so that a test can replace its lookup instead of reading real clones. */
+export const homeReach = new ReachService(config.reposDir);
+const service = new HomeService(globalReviewModel, officeSettings.projects, (open) => homeReach.lookup(open));
 
 router.get('/', async (_req, res) => {
   try {

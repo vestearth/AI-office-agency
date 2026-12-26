@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import type { AddressInfo } from 'net';
-import homeRoutes from './home';
+import homeRoutes, { homeReach } from './home';
 import { globalReviewModel } from '../services/reviewModel';
 import { appendixScanRows } from '../testing/homeAppendix';
 
@@ -24,6 +24,7 @@ async function getHome(t: TestContext): Promise<Response> {
 
 test('GET /api/home answers with the home view', async (t) => {
   const scan = t.mock.method(globalReviewModel, 'getScan', async () => appendixScanRows());
+  t.mock.method(homeReach, 'lookup', async () => new Map());
 
   const res = await getHome(t);
 
@@ -42,6 +43,7 @@ test('GET /api/home logs the caught exception and keeps the generic 500 body', a
   t.mock.method(globalReviewModel, 'getScan', async () => {
     throw failure;
   });
+  t.mock.method(homeReach, 'lookup', async () => new Map());
   const logged = t.mock.method(console, 'error', () => {});
 
   const res = await getHome(t);
@@ -50,6 +52,20 @@ test('GET /api/home logs the caught exception and keeps the generic 500 body', a
   assert.deepEqual(await res.json(), { error: 'Failed to build the home view' });
   assert.equal(logged.mock.callCount(), 1);
   assert.deepEqual(logged.mock.calls[0].arguments, ['Failed to build the home view:', failure]);
+});
+
+test('GET /api/home still answers, with nothing to close, when the reach lookup fails', async (t) => {
+  t.mock.method(globalReviewModel, 'getScan', async () => appendixScanRows());
+  const lookup = t.mock.method(homeReach, 'lookup', async () => { throw new Error('clones are gone'); });
+  t.mock.method(console, 'error', () => {});
+
+  const res = await getHome(t);
+
+  assert.equal(res.status, 200);
+  const body = await res.json() as { openTotal: number; tasks: { group: string }[] };
+  assert.equal(body.openTotal, 28);
+  assert.deepEqual(body.tasks.filter((task) => task.group === 'close'), []);
+  assert.equal(lookup.mock.callCount(), 1);
 });
 
 test('the home router has no route that writes', () => {
