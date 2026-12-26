@@ -798,6 +798,64 @@ answers "what is failing in a running service that no run owns yet?".
 
 ## Home: open tasks in six groups
 
+### The page and the menu
+
+- The bare URL opens the home page. The frame (side rail and top bar) is drawn around every page, the older ones included; only the area under the top bar changes
+- The home page shows, one area each:
+  - four count cards (`เรื่องรอคุณ` counts questions, `กำลังทำ`, `รอคนอื่น` and `เสร็จ รอปิด` count tasks); a card selects the first task of its group
+  - the question area: the main question with its answer buttons and a queue of the others
+  - the task list in groups, with a detail panel for the selected task
+  - the project filter
+  - the day grid (`งานเปิดและปิดรายวัน 12 สัปดาห์`)
+  - the strip of recorded AI activity (`AI ทำอะไรล่าสุด`)
+  - search by task id or title (`ค้นหางาน`)
+- The menu, in order:
+  - `หน้าแรก` opens the home page
+  - `ภาพรวม` opens Insights (Flow)
+  - `ขึ้น prod` opens Insights at Readiness; only when `menu.release` is set in the settings file
+  - `เพิ่มเติม` opens a sheet with `งานทั้งหมด` (Monitor), `เรื่องที่ต้องดู` (Command, Attention), `สั่งงาน` (Command, Operations), `ความรู้` (Knowledge) and `3D Office` (Command, Office)
+  - `ความรู้` appears only when `menu.knowledge_dir` names a folder that exists
+  - each entry of `links` in the settings file is added to the sheet as an external link that opens in a new tab; only an `https://` address is drawn
+- Older links still open the older pages: `?tab=command` (Attention), `?tab=review` (Attention), `?tab=reports` (Insights, Readiness) and `?tab=monitor&run=<id>` (Monitor with that run). A missing or unknown `tab` opens the home page, and so does `?tab=knowledge` on an office without `menu.knowledge_dir`
+
+### Answer buttons and what each one writes
+
+Answer buttons never start an AI run and never deploy: they record the answer and apply the task's status through the office scripts, and nothing else.
+
+| Button | Offered when | Request | What is written, and by which script |
+|---|---|---|---|
+| `ให้สิทธิ์` | a `grant` question; with several tasks the label carries the short id | opens the older `GrantDialog`: `GET /api/authorizations/:taskId`, then `POST /api/authorizations/:taskId/grant` | the grant in `authorization.yaml` by `scripts/record-authorization.rb`, then `scripts/record-answer.rb <task> granted`, which removes the task's `question`, `hold` and `check_after` |
+| `ตัดสินผลรีวิว` | a `review` question (the reviewer output is ready) | opens the older `QuickDecisionPanel` (`views/QuickDecisionPanel.tsx`, reads `/api/review` and `/api/runs/:id`); its decision dialog sends `POST /api/decisions/:taskId`, then the home page sends `POST /api/home/tasks/:id/apply-decision` | the decision in `decision.yaml` (written by the older decisions route, not by a script), then `scripts/reconcile-decision.rb` applies it to `status.yaml` |
+| `ใช่` | a `general` question | `POST /api/home/answer` with `yes` | `scripts/record-answer.rb yes`: removes the operator wait from `waits_on` and the `question`, `hold` and `check_after`; one history row `answer: yes` |
+| `ยังก่อน` | a `general` question | `POST /api/home/answer` with `not_yet`, a required reason (the dialog starts with `ยังก่อน`) and an optional date | `scripts/record-answer.rb not_yet`: sets `hold` when there is none, and `check_after` when a date is given |
+| `ทำต่อ` | a `check_due` question | `POST /api/home/answer` with `continue` | `scripts/record-answer.rb continue`: removes `hold`, `check_after` and `question` |
+| `เลื่อน` | a `check_due` question | `POST /api/home/answer` with `later` and a required date | `scripts/record-answer.rb later`: moves `check_after` to the date and keeps its text |
+| `พักต่อ` | a `grant` question whose held task came due | `POST /api/home/answer` with `later` and a required date; it covers only the tasks whose date is due | the same as `เลื่อน` |
+| `พัก` | task detail, task not on hold | `POST /api/home/tasks/:id/hold` with a required reason and an optional date | `scripts/update-hold.rb set`, then `scripts/update-check-after.rb set` when a date is given |
+| `เลิกพัก` | task detail, task on hold | `POST /api/home/tasks/:id/release` | `scripts/update-hold.rb clear`, then `scripts/update-check-after.rb clear` when the task has a `check_after` |
+| `ดูงาน` | the main question | none | nothing: narrows the task list to the question's tasks and selects the first |
+| `เปิดงานเต็ม` | task detail | none | nothing: opens the task in Monitor (`?tab=monitor&run=<id>`) |
+
+- A question of kind `prod_round_no_train` has no answer button, only `ดูงาน`
+- The list of write routes, their guards and the name they record is in [Control Boundary](#control-boundary); it is not repeated here
+- Every button that writes opens a dialog first and sends nothing until the person confirms. The answer and hold dialogs open with a sentence that names the tasks and ends with `ไม่มีการสั่ง AI และไม่ deploy`; `ให้สิทธิ์` and `ตัดสินผลรีวิว` open the older dialogs, which name the task id
+- After a write the page reloads the home data; the toast says how many tasks were written and which were not
+- If the question or the task changed while an answer or hold dialog was open, the dialog closes, a message says nothing was sent, and the page shows the current state
+- The home page sends nothing to `/api/launch/*`; a test of the answer layer fails if it does
+
+### Limits
+
+- The dashboard never writes `status.yaml` itself: every write to it goes through an office script. The one file the dashboard server writes directly is `decision.yaml`, through the older `POST /api/decisions/:taskId`
+- No button opens production or starts a deploy
+- An answer, hold or release is recorded as the `office.team.yaml` owner of this checkout's task prefix, else `operator`. A name sent by the page is ignored, and the project filter only filters: there is no login. A review decision is the exception: the older dialog sends the name stored in the browser under `dashboard_actor`, and the server records `dashboard-user` when there is none
+- A grant needs the checkout to have a task prefix (`office.config.local.yaml`, else `office.config.yaml`) and an owner for it in `office.team.yaml`; without them `GrantDialog` says so and records nothing. It also needs a gate of the task that waits for a grant
+- `GrantDialog` and `QuickDecisionPanel` are the older English dialogs; the rest of the home page is Thai
+- The AI strip shows recorded `history` rows with an `operator`, not what is running now
+- When a load fails after one has succeeded, the last data stays on screen with a banner and a retry button, and the answer and hold buttons are off until a load succeeds. When the first load fails there is only the retry button
+- A task whose `status.yaml` cannot be read is listed and counted, and its hold button is off
+- A recorded grant, hold, question, check date or answer is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after one of them
+- The first load takes several seconds while the destination-branch check runs; the 8 s limit is described under "Has the code reached the destination branch?" below
+
 - `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). The view itself is not cached; the destination-branch check below keeps its own results
 - The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
 - Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
