@@ -17,6 +17,14 @@ const claudeLine = (over: Record<string, unknown> = {}, usage: Record<string, un
 
 test('count turns bad numbers into zero', () => {
   assert.deepEqual([undefined, -5, '7', NaN, Infinity, 1.9].map(count), [0, 0, 0, 0, 0, 1]);
+  assert.deepEqual([1e300, 1e12 + 1, Number.MAX_VALUE, 1e12].map(count), [0, 0, 0, 1e12]);
+});
+
+test('claude: an oversized count still yields finite numbers', () => {
+  const r = claudeRow(claudeLine(undefined, { input_tokens: 1e308, output_tokens: 4 }));
+  assert.equal(r?.tokens.input, 0);
+  assert.equal(r?.tokens.output, 4);
+  assert.ok(Object.values(r!.tokens).every(Number.isFinite));
 });
 
 test('claude: reads the five kinds and the model', () => {
@@ -100,4 +108,21 @@ test('grok: a document of the wrong shape gives no rows', () => {
     { sessionId: 'sess-test', turns: [null, 3, { turnNumber: 1, endedAt: 't', modelUsage: null }, { turnNumber: 2, modelUsage: { m: { inputTokens: 1 } } }] }]) {
     assert.deepEqual(grokRows(bad), []);
   }
+});
+
+test('grok: a turn without a usable number is skipped, the rest still give rows', () => {
+  const m = { m: { inputTokens: 5 } };
+  const doc = {
+    sessionId: 's',
+    turns: [
+      { endedAt: 't', modelUsage: m },
+      { turnNumber: null, endedAt: 't', modelUsage: m },
+      { turnNumber: { toString: null, valueOf: null }, endedAt: 't', modelUsage: m },
+      { turnNumber: NaN, endedAt: 't', modelUsage: m },
+      { turnNumber: '', endedAt: 't', modelUsage: m },
+      { turnNumber: 3, endedAt: 't', modelUsage: m },
+      { turnNumber: 'x', endedAt: 't', modelUsage: m },
+    ],
+  };
+  assert.deepEqual(grokRows(doc).map((r) => r.id), ['s:3:m', 's:x:m']);
 });

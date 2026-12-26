@@ -5,9 +5,12 @@ export interface UsageRow { id: string; at: string; model: string; tokens: Token
 
 type Obj = Record<string, unknown>;
 
-/** A finite number >= 0, floored; anything else is 0. */
+/** Counts above this are treated as garbage (0), so no sum can reach Infinity. */
+const MAX_COUNT = 1e12;
+
+/** A finite number from 0 to MAX_COUNT, floored; anything else is 0. */
 export function count(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_COUNT ? Math.floor(value) : 0;
 }
 
 function obj(value: unknown): Obj | null {
@@ -76,6 +79,8 @@ export function grokRows(doc: unknown): UsageRow[] {
     const turn = obj(entry);
     const perModel = obj(turn?.modelUsage);
     if (!turn || !perModel) continue;
+    const number = turn.turnNumber;
+    if (!(typeof number === 'number' && Number.isFinite(number)) && !text(number)) continue;
     for (const [model, raw] of Object.entries(perModel)) {
       const usage = obj(raw);
       if (!usage) continue;
@@ -89,7 +94,7 @@ export function grokRows(doc: unknown): UsageRow[] {
         output: count(usage.outputTokens),
         reasoning: count(usage.reasoningTokens),
       };
-      const row = build(`${sessionId}:${String(turn.turnNumber)}:${model}`, turn.endedAt, model, tokens);
+      const row = build(`${sessionId}:${String(number)}:${model}`, turn.endedAt, model, tokens);
       if (row) rows.push(row);
     }
   }
