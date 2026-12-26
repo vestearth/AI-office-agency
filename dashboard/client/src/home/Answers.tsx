@@ -19,10 +19,14 @@ export type AnswerUi =
   | { kind: 'grant'; taskId: string; trigger: HTMLElement | null }
   | { kind: 'review'; taskId: string; trigger: HTMLElement | null }
 
-/** Where focus goes when the button that opened something is gone or off: the heading of the area the button was in. */
+/** Where focus goes when the button that opened something is gone or off: the heading of the area it was in, then one that is always there. */
 function focusHeading(ui: AnswerUi | null) {
   const inDetail = ui?.kind === 'dialog' && ui.target.kind !== 'answer'
-  document.querySelector<HTMLElement>(inDetail ? '.home-detail h3' : '.home-ask h2')?.focus()
+  const chain = [...(inDetail ? ['.home-detail h3'] : []), '.home-ask h2', '.home-tasks h2']
+  for (const selector of chain) {
+    const heading = document.querySelector<HTMLElement>(selector)
+    if (heading) { heading.focus(); return }
+  }
 }
 
 const usable = (el: HTMLElement | null): el is HTMLElement => el !== null && document.contains(el) && !(el as HTMLButtonElement).disabled

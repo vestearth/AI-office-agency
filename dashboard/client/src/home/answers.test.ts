@@ -828,6 +828,8 @@ describe('fix round 2: a change that arrives while a request is pending', () => 
     posts()[0].reject(new TypeError('down'))
     await flush()
     expect(dialog()).not.toBeNull()
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('network'))
+    expect(homeCalls()).toHaveLength(1)
     expect(toastText()).toBe('')
   })
 })
@@ -1006,5 +1008,57 @@ describe('fix round 2: focus after cancelling a dialog whose button is now disab
     click(exact(BUTTON.cancel))
     expect(document.activeElement?.tagName).toBe('H3')
     expect(document.activeElement?.closest('.home-detail')).not.toBeNull()
+  })
+})
+
+describe('fix round 3: focus when the task itself leaves the page behind a hold dialog', () => {
+  const AL3 = task('AL-3', 'Alpha', 'you', 'Third')
+  const withQuestion = (): HomeResponse => home({ tasks: [AL1, AL2, AL3], questions: [question('general', ['AL-2'], 'Still here?')] })
+  const without = (extra: Partial<HomeResponse> = {}): HomeResponse =>
+    home({ tasks: [AL2, AL3], questions: [question('general', ['AL-2'], 'Still here?')], ...extra })
+
+  async function openHoldOnFirst() {
+    await open(withQuestion())
+    click(rowButtons().find((r) => (r.textContent ?? '').includes('Answer the gate'))!)
+    const hold = exact(BUTTON.hold)
+    hold.focus()
+    click(hold)
+  }
+
+  it('the dialog closes and focus goes to the question heading, not to body', async () => {
+    await openHoldOnFirst()
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(without())
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.closest('.home-ask')).not.toBeNull()
+  })
+
+  it('a request that fails after the task was gone ends on the question heading too', async () => {
+    await openHoldOnFirst()
+    type(field('text'), 'wait for Dana')
+    click(confirmButton())
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(without())
+    await flush()
+    posts()[0].reject(new TypeError('down'))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.tagName).toBe('H2')
+  })
+
+  it('with no question on the page either, focus goes to the task list heading', async () => {
+    await openHoldOnFirst()
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(without({ questions: [] }))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.closest('.home-tasks')).not.toBeNull()
   })
 })
