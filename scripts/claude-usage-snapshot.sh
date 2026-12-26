@@ -25,6 +25,8 @@ snapshot() {
   dest=${CLAUDE_USAGE_SNAPSHOT:-$HOME/.claude/usage-snapshot.json}
   dir=$(dirname -- "$dest")
   [ -d "$dir" ] || return 0
+  # mv would put the temporary file inside a folder of that name and leave it there.
+  [ ! -d "$dest" ] || return 0
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   out=$(printf '%s' "$input" | jq -c --arg at "$now" "$FILTER") || return 0
   [ -n "$out" ] || return 0

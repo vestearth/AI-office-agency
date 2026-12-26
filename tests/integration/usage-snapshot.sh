@@ -71,6 +71,13 @@ run "$WORK/not-a-folder/usage-snapshot.json" "$BOTH"
 run "$WORK/missing/usage-snapshot.json" "$BOTH"
 [[ ! -e "$WORK/missing" ]] || fail "the destination folder was created"
 
+# Destination that is itself a folder: nothing is left in it or beside it.
+mkdir -p "$WORK/parent/a-folder"
+run "$WORK/parent/a-folder" "$BOTH"
+run "$WORK/parent/a-folder/" "$BOTH"
+assert_eq "$(ls -A "$WORK/parent/a-folder")" "" "nothing written into a destination that is a folder"
+assert_eq "$(ls -A "$WORK/parent")" "a-folder" "nothing written beside a destination that is a folder"
+
 # No jq on the path: still silent and successful.
 rc=0
 printf '%s' "$BOTH" | PATH="$WORK/nowhere" CLAUDE_USAGE_SNAPSHOT="$WORK/nojq.json" /bin/bash "$SCRIPT" >"$WORK/out.log" 2>"$WORK/err.log" || rc=$?
