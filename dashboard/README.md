@@ -833,7 +833,7 @@ Answer buttons never start an AI run and never deploy: they record the answer an
 | `พักต่อ` | a `grant` question whose held task came due | `POST /api/home/answer` with `later` and a required date; it covers only the tasks whose date is due | the same as `เลื่อน` |
 | `พัก` | task detail, task not on hold | `POST /api/home/tasks/:id/hold` with a required reason and an optional date | `scripts/update-hold.rb set`, then `scripts/update-check-after.rb set` when a date is given |
 | `เลิกพัก` | task detail, task on hold | `POST /api/home/tasks/:id/release` | `scripts/update-hold.rb clear`, then `scripts/update-check-after.rb clear` when the task has a `check_after` |
-| `ดูงาน` | the main question | none | nothing: narrows the task list to the question's tasks and selects the first |
+| `ดูงาน` | the main question | none | nothing: selects the first task of the question, and narrows the list to the question's tasks when there are several |
 | `เปิดงานเต็ม` | task detail | none | nothing: opens the task in Monitor (`?tab=monitor&run=<id>`) |
 
 - A question of kind `prod_round_no_train` has no answer button, only `ดูงาน`
@@ -853,8 +853,10 @@ Answer buttons never start an AI run and never deploy: they record the answer an
 - The AI strip shows recorded `history` rows with an `operator`, not what is running now
 - When a load fails after one has succeeded, the last data stays on screen with a banner and a retry button, and the answer and hold buttons are off until a load succeeds. When the first load fails there is only the retry button
 - A task whose `status.yaml` cannot be read is listed and counted, and its hold button is off
-- A recorded grant, hold, question, check date or answer is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after one of them
+- A `history` row whose `phase` starts with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or is a gate row that adds a prerequisite (`after +=`) or a record requirement (`requires_record`), is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after a hold, question, check date or answer. A grant writes no `history` row (`scripts/record-authorization.rb` appends a `meta.yaml` event); the `answer: granted` row that follows it is the one that counts as bookkeeping
 - The first load takes several seconds while the destination-branch check runs; the 8 s limit is described under "Has the code reached the destination branch?" below
+
+### What GET /api/home returns
 
 - `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). The view itself is not cached; the destination-branch check below keeps its own results
 - The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
@@ -868,7 +870,7 @@ Answer buttons never start an AI run and never deploy: they record the answer an
   7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
 - Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
 - Where each part comes from:
-  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:` or `waits_on:`), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
+  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or a gate row that adds a prerequisite or a record requirement), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
   - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
   - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
   - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
