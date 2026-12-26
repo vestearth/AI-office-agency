@@ -33,6 +33,7 @@ export default function AnswerDialog({ target, tasks, timeZone, today, stale, on
   const [error, setError] = useState<string | null>(null)
   const guard = useRef(false)
   const box = useRef<HTMLDivElement>(null)
+  const dateInput = useRef<HTMLInputElement>(null)
   const titleId = useId()
   const view = dialogView(target, draft, { tasks, timeZone, today, stale, dateUnreadable: badDate })
 
@@ -62,8 +63,12 @@ export default function AnswerDialog({ target, tasks, timeZone, today, stale, on
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onCancel])
 
+  // The browser fires no event while a half-typed date stays empty, so the field is read itself.
+  const syncDate = () => setBadDate(dateInput.current?.validity?.badInput === true)
+
   const confirm = async () => {
     if (guard.current || !view.send) return
+    if (dateInput.current?.validity?.badInput === true) { setBadDate(true); return }
     guard.current = true
     setPending(true)
     setError(null)
@@ -98,9 +103,10 @@ export default function AnswerDialog({ target, tasks, timeZone, today, stale, on
           {view.showDate && (
             <>
               <label className="dialog-label" htmlFor={`${titleId}-until`}>{view.dateRequired ? DIALOG.until : DIALOG.untilOptional}</label>
-              <input id={`${titleId}-until`} className="form-input" type="date" min={today} value={draft.until} disabled={pending} aria-invalid={view.dateError}
+              <input id={`${titleId}-until`} ref={dateInput} className="form-input" type="date" min={today} value={draft.until} disabled={pending} aria-invalid={view.dateError}
                 aria-describedby={view.dateError ? `${titleId}-until-error` : undefined}
-                onChange={(e) => { setBadDate(e.target.validity?.badInput === true); setDraft({ ...draft, until: e.target.value }) }} />
+                onChange={(e) => { setBadDate(e.target.validity?.badInput === true); setDraft({ ...draft, until: e.target.value }) }}
+                onKeyUp={syncDate} onBlur={syncDate} />
               {view.dateError && <div className="dialog-error" id={`${titleId}-until-error`} role="alert">{errorText('bad_date')}</div>}
             </>
           )}

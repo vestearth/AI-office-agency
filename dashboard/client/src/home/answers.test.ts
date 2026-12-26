@@ -8,7 +8,7 @@ import type { HomeGroup, HomeQuestion, HomeQuestionKind, HomeResponse, HomeTask 
 import { HOME_GROUPS } from '../../../shared/home'
 import App from '../App'
 import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream'
-import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, DIALOG_CHANGED, LOAD, REVIEW_LOAD_FAILED, REVIEW_MISSING, confirmText, decisionText, errorText, questionText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, DIALOG_CHANGED, DIALOG_CHANGED_TASK, CHANGED_WHILE_WAITING, LOAD, REVIEW_LOAD_FAILED, REVIEW_MISSING, confirmText, decisionText, errorText, questionText, resultText } from './homeText'
 import { todayIn } from './homeState'
 import { navigateTo } from '../navigation'
 
@@ -524,6 +524,7 @@ describe('fix round 1: a dialog stays true to the live page', () => {
     homeCalls()[2].resolve(twoTasks({ tasks: [held, AL2], questions: [] }))
     await flush()
     expect(dialog()).toBeNull()
+    expect(toastText()).toContain(DIALOG_CHANGED_TASK)
     expect(posts()).toEqual([])
   })
 
@@ -780,5 +781,230 @@ describe('fix round 1: the review path', () => {
     await flush()
     expect(toastText()).toContain(DECISION_NOT_APPLIED)
     expect(homeCalls()).toHaveLength(2)
+  })
+})
+
+describe('fix round 2: a change that arrives while a request is pending', () => {
+  it('a failed answer after the question gained a task closes the dialog with the error and the change, and reloads', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    const AL3 = task('AL-3', 'Alpha', 'you', 'Third')
+    homeCalls()[1].resolve(home({ tasks: [AL1, AL2, AL3], questions: [question('general', ['AL-1', 'AL-2', 'AL-3'], 'Ship Alpha now?')] }))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    posts()[0].reject(new TypeError('down'))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(toastText()).toBe(`${errorText('network')} ${CHANGED_WHILE_WAITING.answer}`)
+    expect(posts()).toHaveLength(1)
+    expect(homeCalls()).toHaveLength(3)
+  })
+
+  it('the same for a hold dialog, with the task sentence', async () => {
+    await open(twoTasks())
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    type(field('text'), 'wait for Dana')
+    click(confirmButton())
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    const held = { ...AL1, group: 'hold' as const, hold: { reason: 'x', by: 'Dana', at: '2026-12-20T00:00:00Z' } }
+    homeCalls()[1].resolve(twoTasks({ tasks: [held, AL2], questions: [] }))
+    await flush()
+    posts()[0].resolve({ error: 'boom' }, 500)
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(toastText()).toBe(`${errorText('server')} ${CHANGED_WHILE_WAITING.task}`)
+    expect(homeCalls()).toHaveLength(3)
+  })
+
+  it('when nothing changed, a failure still keeps the dialog open with its error', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    posts()[0].reject(new TypeError('down'))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(toastText()).toBe('')
+  })
+})
+
+describe('fix round 2: keeping a due gate hold', () => {
+  it('a member that becomes due behind the dialog closes it, since the server would write that task too', async () => {
+    const due = { at: '2026-12-20', what: 'look again', due: true }
+    const grantQ = () => question('grant', ['AL-1', 'AL-2'], 'Grant Alpha?', {
+      grantTargets: [{ taskId: 'TASK-AL-1', gate: 'g', action: 'deploy', pendingReason: null }], due: { at: '2026-12-20', what: 'look again' },
+    })
+    await open(home({ tasks: [{ ...AL1, checkAfter: due }, AL2], questions: [grantQ()] }))
+    click(exact(BUTTON.keepHold))
+    expect(dialog()!.textContent).toContain('AL-1')
+    type(field('date'), plusDays(3))
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(home({ tasks: [{ ...AL1, checkAfter: due }, { ...AL2, checkAfter: due }], questions: [grantQ()] }))
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(toastText()).toContain(DIALOG_CHANGED)
+    expect(posts()).toEqual([])
+  })
+})
+
+describe('fix round 2: the date field is read when confirm is pressed', () => {
+  const stubBad = (input: HTMLInputElement, badInput: boolean) => Object.defineProperty(input, 'validity', { get: () => ({ badInput }), configurable: true })
+  const openHold = async () => {
+    await open(twoTasks())
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    type(field('text'), 'wait')
+  }
+
+  it('a half-typed date with no event fired is not sent: confirm refuses and shows the date error', async () => {
+    await openHold()
+    stubBad(field('date'), true)
+    expect(confirmButton().disabled).toBe(false)
+    click(confirmButton())
+    expect(posts()).toEqual([])
+    expect(dialog()!.textContent).toContain(errorText('bad_date'))
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('bad_date'))
+  })
+
+  it('clearing the field segment by segment does not leave the error stuck: keyup refreshes it', async () => {
+    await openHold()
+    const input = field('date')
+    stubBad(input, true)
+    click(confirmButton())
+    expect(dialog()!.textContent).toContain(errorText('bad_date'))
+    stubBad(input, false)
+    act(() => { input.dispatchEvent(new Event('keyup', { bubbles: true })) })
+    expect(dialog()!.textContent).not.toContain(errorText('bad_date'))
+    expect(confirmButton().disabled).toBe(false)
+    click(confirmButton())
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].body).toEqual({ reason: 'wait' })
+  })
+
+  it('blur refreshes it too', async () => {
+    await openHold()
+    const input = field('date')
+    stubBad(input, true)
+    click(confirmButton())
+    expect(dialog()!.textContent).toContain(errorText('bad_date'))
+    stubBad(input, false)
+    act(() => { input.dispatchEvent(new Event('focusout', { bubbles: true })) })
+    expect(dialog()!.textContent).not.toContain(errorText('bad_date'))
+    expect(confirmButton().disabled).toBe(false)
+  })
+})
+
+describe('fix round 2: a late grant or review answer', () => {
+  const grantHome = () => home({
+    tasks: [AL1, AL2],
+    questions: [question('grant', ['AL-1'], 'Grant Alpha?', { grantTargets: [{ taskId: 'TASK-AL-1', gate: 'g1', action: 'deploy', pendingReason: null }] })],
+  })
+
+  async function submitGrantThenEsc() {
+    await open(grantHome())
+    click(exact(BUTTON.grant))
+    callsTo('/api/authorizations/TASK-AL-1')[0].resolve({
+      taskId: 'TASK-AL-1', awaiting: [{ gate: 'g1', action: 'deploy' }], problem: null, grantor: { actor: 'Dana', prefix: 'AL', problem: null },
+    })
+    await flush()
+    type(dialog()!.querySelector<HTMLInputElement>('#grant-scope')!, 'the Alpha release')
+    type(dialog()!.querySelector<HTMLInputElement>('#grant-reason')!, 'approved by Dana')
+    click(exact('Record grant'))
+    key('Escape')
+    expect(dialog()).toBeNull()
+    return posts().find((c) => c.url === '/api/authorizations/TASK-AL-1/grant')!
+  }
+
+  it('does not close the hold dialog opened meanwhile, and keeps what was typed', async () => {
+    const grant = await submitGrantThenEsc()
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    type(field('text'), 'keep this reason')
+    grant.resolve({ id: 'G1', action: 'deploy', actor: 'Dana', expiresAt: null }, 201)
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(field('text').value).toBe('keep this reason')
+    expect(homeCalls()).toHaveLength(2)
+  })
+
+  it('does not pull the focus out of a field when nothing is open', async () => {
+    const grant = await submitGrantThenEsc()
+    const search = document.querySelector<HTMLInputElement>('.frame-search input')!
+    search.focus()
+    grant.resolve({ id: 'G1', action: 'deploy', actor: 'Dana', expiresAt: null }, 201)
+    await flush()
+    expect(document.activeElement).toBe(search)
+    expect(homeCalls()).toHaveLength(2)
+  })
+
+  it('a review decision that finishes after its panel was closed leaves the open dialog alone, and still applies it', async () => {
+    const summary = {
+      taskId: 'TASK-AL-1', title: 'Answer the gate', phase: 'review', verdict: null, inReviewQueue: true, verdictNeedsAttention: false, needsReview: true,
+      requiresAction: true, actionKind: null, actionReason: null, recommendedAction: null, decisionPending: false, statusUpdatedAt: null,
+      lastReviewedAt: null, confidence: null, issueCounts: { error: 0, warning: 0, suggestion: 0 }, riskLevel: 'none', latestDecision: null, idle: null,
+      lastTransition: null, debugRounds: 0, debugEntry: null, waitsOn: [], isReleaseTrain: false,
+    }
+    await open(home({ tasks: [AL1, AL2], questions: [question('review', ['AL-1'], 'Review is ready')] }))
+    click(exact(BUTTON.review))
+    await flush()
+    const reviews = callsTo('/api/review')
+    reviews[reviews.length - 1].resolve({ generatedAt: 'x', total: 1, needsReviewCount: 1, actionCount: 1, actionCounts: {}, reviews: [summary] })
+    await flush()
+    click(document.querySelector<HTMLButtonElement>('.decision-button[data-action="approve"]')!)
+    click([...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').startsWith('Confirm'))!)
+    key('Escape')
+    key('Escape')
+    expect(dialog()).toBeNull()
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    type(field('text'), 'keep this reason')
+    posts().find((c) => c.url === '/api/decisions/TASK-AL-1')!.resolve({}, 201)
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(field('text').value).toBe('keep this reason')
+    const apply = posts().find((c) => c.url === '/api/home/tasks/TASK-AL-1/apply-decision')!
+    expect(apply).toBeDefined()
+    apply.resolve({ outcome: 'applied', decision: 'approve', phase: 'done', gates: [], detail: null })
+    await flush()
+    expect(homeCalls()).toHaveLength(2)
+    expect(dialog()).not.toBeNull()
+  })
+})
+
+describe('fix round 2: focus after cancelling a dialog whose button is now disabled', () => {
+  it('an answer dialog sends focus to the question heading', async () => {
+    await open(twoTasks())
+    const yes = exact(BUTTON.yes)
+    yes.focus()
+    click(yes)
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ tasks: [AL1, { ...AL2, busy: true }] }))
+    await flush()
+    expect(yes.disabled).toBe(true)
+    click(exact(BUTTON.cancel))
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.closest('.home-ask')).not.toBeNull()
+  })
+
+  it('a hold dialog sends focus to the task detail heading', async () => {
+    await open(twoTasks())
+    click(rowButtons()[0])
+    const hold = exact(BUTTON.hold)
+    hold.focus()
+    click(hold)
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ tasks: [{ ...AL1, busy: true }, AL2] }))
+    await flush()
+    expect(hold.disabled).toBe(true)
+    click(exact(BUTTON.cancel))
+    expect(document.activeElement?.tagName).toBe('H3')
+    expect(document.activeElement?.closest('.home-detail')).not.toBeNull()
   })
 })

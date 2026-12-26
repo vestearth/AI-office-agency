@@ -3,8 +3,8 @@
 import type {
   ApplyDecisionResponse, HomeActionResponse, HomeAnswer, HomeAnswerRequest, HomeHoldRequest, HomeQuestion, HomeQuestionKind, HomeResponse, HomeTask,
 } from '../../../shared/home'
-import type { WriteResult } from './homeApi'
-import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, LOAD, confirmText, decisionText, errorText, questionText, quoteRaw, resultText, shortId, type Tone } from './homeText'
+import type { WriteErrorCode, WriteResult } from './homeApi'
+import { BUSY_NOTE, BUTTON, CHANGED_WHILE_WAITING, DECISION_NOT_APPLIED, DIALOG, DIALOG_CHANGED, DIALOG_CHANGED_TASK, LOAD, confirmText, decisionText, errorText, questionText, quoteRaw, resultText, shortId, type Tone } from './homeText'
 
 export type AnswerButton =
   | { id: 'grant'; taskId: string; label: string }
@@ -113,16 +113,24 @@ export function dialogChanged(target: DialogTarget, home: Pick<HomeResponse, 'qu
   if (target.kind === 'answer') {
     const q = home.questions.find((x) => x.id === target.questionId)
     return !q || q.kind !== target.question.kind || q.text !== target.question.text || !sameSet(q.taskIds, target.question.taskIds)
+      || !sameSet(answeredTaskIds(q, home.tasks), target.taskIds)
   }
   const task = home.tasks.find((t) => t.taskId === target.taskId)
   return !task || Boolean(task.hold) !== (target.kind === 'release')
 }
 
-/** The dialog behind an answer button. Keeping a due gate's hold answers for the tasks whose date is due, as the server does. */
-export function targetOfAnswer(q: HomeQuestion, tasks: HomeTask[], button: Extract<AnswerButton, { id: 'answer' }>): DialogTarget {
+/** The tasks an answer to this question is written for: keeping a due gate's hold answers for the tasks whose date is due, as the server does. */
+function answeredTaskIds(q: HomeQuestion, tasks: HomeTask[]): string[] {
   const due = new Set(tasks.filter((t) => t.checkAfter?.due).map((t) => t.taskId))
-  const taskIds = q.kind === 'grant' && q.due ? q.taskIds.filter((id) => due.has(id)) : q.taskIds.slice()
-  return { kind: 'answer', questionId: q.id, taskIds, answer: button.answer, ask: button.ask, question: { kind: q.kind, text: q.text, taskIds: q.taskIds.slice() } }
+  return q.kind === 'grant' && q.due ? q.taskIds.filter((id) => due.has(id)) : q.taskIds.slice()
+}
+
+/** The dialog behind an answer button. */
+export function targetOfAnswer(q: HomeQuestion, tasks: HomeTask[], button: Extract<AnswerButton, { id: 'answer' }>): DialogTarget {
+  return {
+    kind: 'answer', questionId: q.id, taskIds: answeredTaskIds(q, tasks), answer: button.answer, ask: button.ask,
+    question: { kind: q.kind, text: q.text, taskIds: q.taskIds.slice() },
+  }
 }
 
 export function initialDraft(target: DialogTarget): DialogDraft {
@@ -163,6 +171,13 @@ export function dialogView(
   }
   return { title: DIALOG.title[kind], sentence, showReason, showDate, dateRequired, reasonError, dateError, blocked, note, send }
 }
+
+/** What to tell the operator when the question or hold behind an open dialog changed and nothing was sent. */
+export const changedNotice = (target: DialogTarget): string => (target.kind === 'answer' ? DIALOG_CHANGED : DIALOG_CHANGED_TASK)
+
+/** A request ended without closing its dialog, and what is behind the dialog changed meanwhile: the error's own sentence, then what changed. */
+export const changedWhileWaiting = (target: DialogTarget, code: WriteErrorCode): string =>
+  `${errorText(code)} ${target.kind === 'answer' ? CHANGED_WHILE_WAITING.answer : CHANGED_WHILE_WAITING.task}`
 
 // ---- after the server answers ---------------------------------------------
 

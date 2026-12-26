@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeQuestion, HomeQuestionKind, HomeTask } from '../../../shared/home'
-import { BUSY_NOTE, BUTTON, DECISION_NOT_APPLIED, DIALOG, LOAD, confirmText, errorText, questionText, resultText } from './homeText'
+import { BUSY_NOTE, BUTTON, CHANGED_WHILE_WAITING, DECISION_NOT_APPLIED, DIALOG_CHANGED, DIALOG_CHANGED_TASK, DIALOG, LOAD, confirmText, errorText, questionText, resultText } from './homeText'
 import {
-  afterDecision, afterWrite, answerPlan, dialogChanged, dialogView, holdNote, holdPlan, initialDraft, targetOfAnswer, validDate, validReason,
+  afterDecision, afterWrite, answerPlan, changedNotice, changedWhileWaiting, dialogChanged, dialogView, holdNote, holdPlan, initialDraft, targetOfAnswer, validDate, validReason,
   type DialogTarget,
 } from './homeAnswers'
 
@@ -286,5 +286,33 @@ describe('fix round 1', () => {
       const out = afterDecision({ ok: false, code, message: 'm' }, 'AL-1')
       expect(out).toEqual({ reload: true, toast: { tone: 'error', text: DECISION_NOT_APPLIED } })
     }
+  })
+})
+
+describe('fix round 2', () => {
+  it('keeping a due gate hold notices when the set of due tasks changed behind the dialog', () => {
+    const due = { at: '2026-12-20', what: 'x', due: true }
+    const before = [task('AL-1', { checkAfter: due }), task('AL-2')]
+    const q = question('grant', ['AL-1', 'AL-2'], { due: { at: '2026-12-20', what: 'x' } })
+    const target = targetOfAnswer(q, before, { id: 'answer', answer: 'later', ask: 'date', label: BUTTON.keepHold, primary: false })
+    expect(dialogChanged(target, { questions: [q], tasks: before })).toBe(false)
+    const after = [task('AL-1', { checkAfter: due }), task('AL-2', { checkAfter: due })]
+    expect(dialogChanged(target, { questions: [q], tasks: after })).toBe(true)
+    const none = [task('AL-1'), task('AL-2')]
+    expect(dialogChanged(target, { questions: [q], tasks: none })).toBe(true)
+  })
+
+  it('which changed sentence applies is decided by the kind of dialog', () => {
+    const answer = targetOfAnswer(question('general', ['AL-1']), TASKS, { id: 'answer', answer: 'yes', ask: 'confirm', label: BUTTON.yes, primary: true })
+    expect(changedNotice(answer)).toBe(DIALOG_CHANGED)
+    expect(changedNotice({ kind: 'hold', taskId: 'TASK-AL-1' })).toBe(DIALOG_CHANGED_TASK)
+    expect(changedNotice({ kind: 'release', taskId: 'TASK-AL-1' })).toBe(DIALOG_CHANGED_TASK)
+  })
+
+  it('a change while waiting for a failed answer leads with the error and then says what changed', () => {
+    const answer = targetOfAnswer(question('general', ['AL-1']), TASKS, { id: 'answer', answer: 'yes', ask: 'confirm', label: BUTTON.yes, primary: true })
+    expect(changedWhileWaiting(answer, 'network')).toBe(`${errorText('network')} ${CHANGED_WHILE_WAITING.answer}`)
+    expect(changedWhileWaiting({ kind: 'hold', taskId: 'TASK-AL-1' }, 'server')).toBe(`${errorText('server')} ${CHANGED_WHILE_WAITING.task}`)
+    expect(changedWhileWaiting({ kind: 'release', taskId: 'TASK-AL-1' }, 'bad_date')).toBe(`${errorText('bad_date')} ${CHANGED_WHILE_WAITING.task}`)
   })
 })

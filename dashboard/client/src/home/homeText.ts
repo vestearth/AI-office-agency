@@ -316,6 +316,13 @@ export const REVIEW_LOAD_FAILED = 'โหลดผลรีวิวไม่ส
 export const DECISION_NOT_APPLIED = 'บันทึกคำตัดสินแล้ว แต่ไม่ได้รับคำตอบว่าปรับสถานะงานแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด'
 /** Shown when the question or task behind an open dialog changed; nothing was sent. */
 export const DIALOG_CHANGED = 'คำถามนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูคำถามอีกครั้งแล้วกดตอบใหม่'
+/** The same for a hold or release dialog. */
+export const DIALOG_CHANGED_TASK = 'งานนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูงานอีกครั้งแล้วกดใหม่'
+/** Added after an error's own sentence when the question or task changed while the request was out. */
+export const CHANGED_WHILE_WAITING = {
+  answer: 'คำถามนี้เปลี่ยนไประหว่างรอคำตอบ ดูคำถามอีกครั้งแล้วกดตอบใหม่',
+  task: 'งานนี้เปลี่ยนไประหว่างรอคำตอบ ดูงานอีกครั้งแล้วกดใหม่',
+}
 
 /** The server's own words, shown after a sentence as quoted data and never merged into it. */
 export const quoteRaw = (raw: string): string => `"${raw}"`

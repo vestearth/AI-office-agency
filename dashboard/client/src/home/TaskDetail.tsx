@@ -14,7 +14,7 @@ export default function TaskDetail({ task, timeZone, renderHold, onOpenFull }: T
   if (!task) return null
   return (
     <section className="home-detail" aria-label={task.shortId}>
-      <h3>{task.title !== '' ? task.title : task.taskId}</h3>
+      <h3 tabIndex={-1}>{task.title !== '' ? task.title : task.taskId}</h3>
       <dl>
         <dt>{PAGE_LABEL.waiting}</dt><dd>{reasonText(task, timeZone)}</dd>
         <dt>{PAGE_LABEL.idle}</dt><dd>{idleText(task.idleDays)}</dd>

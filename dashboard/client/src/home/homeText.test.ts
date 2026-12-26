@@ -25,6 +25,8 @@ import {
   REVIEW_LOAD_FAILED,
   DECISION_NOT_APPLIED,
   DIALOG_CHANGED,
+  DIALOG_CHANGED_TASK,
+  CHANGED_WHILE_WAITING,
   quoteRaw,
   EMPTY,
   FRAME_LABEL,
@@ -566,6 +568,15 @@ describe('fix round 1 sentences', () => {
   it('the new fixed sentences', () => {
     expect(REVIEW_LOAD_FAILED).toBe('โหลดผลรีวิวไม่สำเร็จ ลองอีกครั้ง')
     expect(DECISION_NOT_APPLIED).toBe('บันทึกคำตัดสินแล้ว แต่ไม่ได้รับคำตอบว่าปรับสถานะงานแล้วหรือยัง โหลดหน้าใหม่เพื่อดูสถานะล่าสุด')
+    expect(DIALOG_CHANGED).toBe('คำถามนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูคำถามอีกครั้งแล้วกดตอบใหม่')
+  })
+})
+
+describe('fix round 2 sentences', () => {
+  it('the hold dialog has its own changed sentence, and a change while waiting has two', () => {
+    expect(DIALOG_CHANGED_TASK).toBe('งานนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูงานอีกครั้งแล้วกดใหม่')
+    expect(CHANGED_WHILE_WAITING.answer).toBe('คำถามนี้เปลี่ยนไประหว่างรอคำตอบ ดูคำถามอีกครั้งแล้วกดตอบใหม่')
+    expect(CHANGED_WHILE_WAITING.task).toBe('งานนี้เปลี่ยนไประหว่างรอคำตอบ ดูงานอีกครั้งแล้วกดใหม่')
     expect(DIALOG_CHANGED).toBe('คำถามนี้เปลี่ยนไประหว่างที่หน้าต่างเปิดอยู่ ยังไม่มีอะไรถูกส่ง ดูคำถามอีกครั้งแล้วกดตอบใหม่')
   })
 })

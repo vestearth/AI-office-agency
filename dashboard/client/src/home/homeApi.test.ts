@@ -14,13 +14,16 @@ describe('readWrite', () => {
     expect(readWrite(400, { code: 'not_allowed', error: 'n' })).toMatchObject({ code: 'not_allowed' })
   })
 
-  it('bad_request, an unknown code, an unknown status and a body that is not JSON are all a server failure', () => {
+  it('a 2xx without a readable body is a network failure, not a server failure', () => {
+    expect(readWrite(200, undefined)).toMatchObject({ ok: false, code: 'network' })
+    expect(readWrite(200, 'text')).toMatchObject({ ok: false, code: 'network' })
+  })
+
+  it('bad_request, an unknown code, an unknown status and a refusal body that is not JSON are all a server failure', () => {
     expect(readWrite(400, { code: 'bad_request', error: 'x' })).toEqual({ ok: false, code: 'server', message: 'x' })
     expect(readWrite(500, { error: 'boom' })).toEqual({ ok: false, code: 'server', message: 'boom' })
     expect(readWrite(500, undefined)).toMatchObject({ ok: false, code: 'server' })
     expect(readWrite(404, { code: 'mystery', error: 'm' })).toMatchObject({ code: 'server' })
-    expect(readWrite(200, undefined)).toMatchObject({ ok: false, code: 'network' })
-    expect(readWrite(200, 'text')).toMatchObject({ ok: false, code: 'network' })
   })
 })
 
