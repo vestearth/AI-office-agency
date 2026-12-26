@@ -4,8 +4,12 @@
 # For agents, no file means no rules: no repository is read-only, every worktree starts from
 # the repository's default branch, and prompts carry no office rules. A mistake in this file
 # that may drop a rule (an unknown key counts) stops every agent start until it is fixed.
+# office.timezone is the zone for dates and days (OFFICE_TZ overrides it); a project's release_branches
+# lists the branches a change passes through, in order, and the last one is where it ends up.
 # Read once when the dashboard server starts: restart it after an edit.
 # Relative paths start from this folder.
+office:
+  timezone: Asia/Bangkok
 projects:
   - name: Games Labs
     prefixes: [EAR]
@@ -26,6 +30,10 @@ projects:
       - match: ["slip-*"]
         start_branch: main
         why: "AGENTS.md Git policy: VerifySlip slip-* branches start from the latest main"
+      - match: ["agent-slip-api"]
+        start_branch: main
+        why: "VerifySlip repository outside the slip-* name pattern; same branch policy"
+    release_branches: [main, staging, prod]
   - name: Casper
     prefixes: [KAS]
   - name: Event gateway

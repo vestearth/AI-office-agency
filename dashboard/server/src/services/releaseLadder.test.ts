@@ -201,8 +201,8 @@ test('products group by prefix; done runs without gates land in noGates, counts 
     { run: run('TASK-VS-1'), gates: view([gate('production_acceptance', 'pass')]) },
     { run: run('TASK-VS-2'), gates: view([gate('implementation_verification', 'pending')], false) },
   ], new Date(), [
-    { name: 'Games Labs', prefixes: ['EAR'], repos: [], readOnlyRepos: [] },
-    { name: 'VerifySlip', prefixes: ['VS'], repos: [], readOnlyRepos: [] },
+    { name: 'Games Labs', prefixes: ['EAR'], repos: [], readOnlyRepos: [], releaseBranches: [] },
+    { name: 'VerifySlip', prefixes: ['VS'], repos: [], readOnlyRepos: [], releaseBranches: [] },
   ]);
   assert.deepEqual(ladder.products.map((p) => [p.name, p.tasks.length, p.noGates.length]), [['Games Labs', 2, 1], ['VerifySlip', 2, 0]]);
   const ear = ladder.products[0];
@@ -251,7 +251,7 @@ test('the knowledge_closeout gate every task carries is not a delivery gate: a t
 });
 
 test('products follow the office projects: several prefixes share one product, an unlisted prefix stands alone under its own code', () => {
-  const projects = [{ name: 'Alpha', prefixes: ['AL', 'AX'], repos: [], readOnlyRepos: [] }];
+  const projects = [{ name: 'Alpha', prefixes: ['AL', 'AX'], repos: [], readOnlyRepos: [], releaseBranches: [] }];
   const ladder = buildReleaseLadder(
     [{ run: run('TASK-AL-1'), gates: null }, { run: run('TASK-AX-2'), gates: null }, { run: run('TASK-ZZ-3'), gates: null }, { run: run('TASK-9'), gates: null }],
     new Date(), projects,

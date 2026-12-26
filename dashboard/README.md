@@ -113,6 +113,11 @@ The top-level keys, all optional:
 - `projects`: a list of `name` (required), `prefixes`, `repos` (a list of
   `match` and `start_branch`, both required, and `why`) and `read_only_repos`.
   `start_branch` is a branch on origin, written with or without `origin/`.
+  `release_branches` is the list of branches a change passes through, in order
+  (the last is the destination), written with or without `origin/`; one bad
+  entry drops the whole list.
+- `office`: `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
+  Asia/Bangkok).
 - `menu`: `release`, `knowledge_dir`, `knowledge_scope`.
 - `links`: a list of `label`, `href` (https), `title`.
 - `prod_signals`: the path of the production-signals config.
@@ -751,7 +756,7 @@ answers "what is failing in a running service that no run owns yet?".
 - `GET /api/analytics/flow?days=7|14|30` (invalid or missing `days` falls back to `7`) returns one read model built from `runs/`, the review model, and `status.yaml` history
 - Stuck now, Where it waits, and Flow health describe all open runs right now and ignore `days`, so a long-running block can never drop out of view
 - Flow health = 100 − 10 per validation-failed run − 5 per run idle past its phase threshold (the review model's stale rule) − 5 per unreadable `status.yaml` − 2 per blocked run, clamped to 0–100; ≥90 OK, ≥70 Attention, otherwise Stuck. Command's System Health shows the same score
-- Days are the office's local dates (`OFFICE_TZ`, default Asia/Bangkok): status.yaml's date-only fields mean local midnight, bars are local days, and the window starts at local midnight of the first bar, so the counts always equal the sum of the bars (in UTC a run opened after Bangkok midnight was missing until 07:00).
+- Days are the office's local dates (`OFFICE_TZ`, else `office.timezone` in the settings file, else Asia/Bangkok): status.yaml's date-only fields mean local midnight, bars are local days, and the window starts at local midnight of the first bar, so the counts always equal the sum of the bars (in UTC a run opened after Bangkok midnight was missing until 07:00).
 - The same rule holds wherever the dashboard counts from a date-only field (`server/src/services/officeTime.ts`; the client's `statusTimeMs` in `formatAge.ts` reads it as the viewer's local midnight, so it assumes the viewer is in the office zone):
   - the review model's `idle`, which drives Attention's `stale >Nd`, `stale_work`, and Flow health's idle penalty;
   - Oldest wait;

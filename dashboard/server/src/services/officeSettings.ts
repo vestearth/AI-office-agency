@@ -3,12 +3,14 @@ import path from 'path';
 import yaml from 'js-yaml';
 import type { OfficeLink, OfficeSettings, OfficeSettingsView, ProjectSettings, RepoRule } from '@shared/officeSettings';
 import { safeRefName } from './worktrees';
+import { isTimeZone } from './officeTime';
 import type { WorktreePolicy } from './worktrees';
 
 export const SETTINGS_FILE_NAME = 'office.dashboard.yaml';
 
-const KNOWN_KEYS = ['projects', 'menu', 'links', 'prod_signals', 'agent_rules'];
-const PROJECT_KEYS = ['name', 'prefixes', 'repos', 'read_only_repos'];
+const KNOWN_KEYS = ['office', 'projects', 'menu', 'links', 'prod_signals', 'agent_rules'];
+const PROJECT_KEYS = ['name', 'prefixes', 'repos', 'read_only_repos', 'release_branches'];
+const OFFICE_KEYS = ['timezone'];
 const REPO_KEYS = ['match', 'start_branch', 'why'];
 const MENU_KEYS = ['release', 'knowledge_dir', 'knowledge_scope'];
 const LINK_KEYS = ['label', 'href', 'title'];
@@ -16,7 +18,7 @@ const PREFIX = /^[A-Z][A-Z0-9]*$/;
 
 export function emptyOfficeSettings(): OfficeSettings {
   return {
-    source: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
+    source: null, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
     links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   };
 }
@@ -87,6 +89,38 @@ function parseRepos(raw: unknown, projectName: string, label: string, report: Re
   return repos;
 }
 
+/** Branch names a change passes through; one bad entry drops the whole list, since a shortened path would name the wrong destination. */
+function parseReleaseBranches(raw: unknown, place: string, report: Report): string[] {
+  if (absent(raw)) return [];
+  const branches = Array.isArray(raw)
+    ? raw.map((x) => (typeof x === 'string' ? x.replace(/^origin\//, '') : null))
+    : null;
+  if (branches === null || !branches.every((b): b is string => b !== null && safeRefName(b))) {
+    report.note(`${place}.release_branches: every entry must be a branch name (ignored)`);
+    return [];
+  }
+  return branches;
+}
+
+function parseOffice(raw: unknown, report: Report): string | null {
+  if (absent(raw)) return null;
+  if (!isMap(raw)) { report.rule('office: must be a mapping (ignored)'); return null; }
+  checkKeys(raw, OFFICE_KEYS, 'office', report);
+  const zone = textAt(raw.timezone, 'office.timezone', report);
+  if (zone === null) return null;
+  if (!isTimeZone(zone)) {
+    report.note(`office.timezone: ${JSON.stringify(zone)} is not a time zone this machine knows (ignored)`);
+    return null;
+  }
+  return zone;
+}
+
+/** The last release branch of a project: where a change ends up; null when none is set. */
+export function destinationBranch(project: ProjectSettings | undefined): string | null {
+  const branches = project?.releaseBranches ?? [];
+  return branches.length > 0 ? branches[branches.length - 1] : null;
+}
+
 function parseProjects(raw: unknown, report: Report): ProjectSettings[] {
   const projects: ProjectSettings[] = [];
   const owner = new Map<string, string>();
@@ -111,7 +145,7 @@ function parseProjects(raw: unknown, report: Report): ProjectSettings[] {
         prefixes.push(prefix);
       }
     }
-    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, place, report), readOnlyRepos: ruleList(entry.read_only_repos, `${place}.read_only_repos`, report) });
+    projects.push({ name, prefixes, repos: parseRepos(entry.repos, name, place, report), readOnlyRepos: ruleList(entry.read_only_repos, `${place}.read_only_repos`, report), releaseBranches: parseReleaseBranches(entry.release_branches, place, report) });
   });
   return projects;
 }
@@ -167,6 +201,7 @@ export function parseOfficeSettings(raw: unknown, officeRoot: string, source: st
   const doc = isMap(raw) ? raw : {};
   const report = reportInto(settings);
   checkKeys(doc, KNOWN_KEYS, '', report);
+  settings.timezone = parseOffice(doc.office, report);
   settings.projects = parseProjects(doc.projects, report);
   settings.menu = parseMenu(doc.menu, officeRoot, exists, report);
   settings.links = parseLinks(doc.links, report);

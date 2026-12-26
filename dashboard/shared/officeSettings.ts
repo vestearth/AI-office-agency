@@ -1,9 +1,13 @@
 export interface RepoRule { match: string[]; startBranch: string; why: string }
-export interface ProjectSettings { name: string; prefixes: string[]; repos: RepoRule[]; readOnlyRepos: string[] }
+export interface ProjectSettings { name: string; prefixes: string[]; repos: RepoRule[]; readOnlyRepos: string[];
+  /** Branches a change passes through, in order; the last is the destination. Empty when not set. */
+  releaseBranches: string[] }
 export interface OfficeLink { id: string; label: string; href: string; title?: string }
 export interface OfficeSettings {
   /** Absolute path of the settings file that was found; null when there is none. */
   source: string | null;
+  /** The office time zone named by the settings file; null when not set. OFFICE_TZ still outranks it. */
+  timezone: string | null;
   projects: ProjectSettings[];
   menu: { release: boolean; knowledgeDir: string | null; knowledgeScope: string | null };
   links: OfficeLink[];
