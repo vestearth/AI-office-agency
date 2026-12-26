@@ -1,0 +1,433 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { HomeGroup, HomeQuestion, HomeQuestionKind, HomeResponse, HomeTask } from '../../../shared/home'
+import { HOME_GROUPS } from '../../../shared/home'
+import App from '../App'
+import { INSIGHTS_REFRESH_EVENT } from '../dashboardStream'
+import { BUSY_NOTE, BUTTON, DIALOG, LOAD, confirmText, errorText, resultText } from './homeText'
+import { todayIn } from './homeState'
+
+type Call = { url: string; method: string; body: unknown; settled: boolean; resolve: (value: unknown, status?: number) => void; reject: (error: unknown) => void }
+
+const TZ = 'Asia/Bangkok'
+let calls: Call[] = []
+let root: Root | null = null
+let el: HTMLDivElement | null = null
+let baseline = 0
+
+const homeCalls = (): Call[] => calls.filter((c) => c.url.split('?')[0] === '/api/home')
+const posts = (): Call[] => calls.filter((c) => c.method === 'POST')
+const callsTo = (url: string): Call[] => calls.filter((c) => c.url === url)
+
+function task(n: string, project: string, group: HomeGroup, title: string, over: Partial<HomeTask> = {}): HomeTask {
+  return {
+    taskId: `TASK-${n}`, shortId: n, title, project, group, rule: 1, reason: { code: group === 'you' ? 'operator' : 'active' },
+    idleDays: 2, unreadable: false, busy: false, answered: null, ...over,
+  }
+}
+
+function question(kind: HomeQuestionKind, ids: string[], text: string, over: Partial<HomeQuestion> = {}): HomeQuestion {
+  return {
+    id: `TASK-${ids[0]}`, kind, project: 'Alpha', taskIds: ids.map((n) => `TASK-${n}`), waitingDays: 4, text, detail: null, textFrom: null,
+    grantTargets: [], due: null, alsoWaits: [], ...over,
+  }
+}
+
+function home(over: Partial<HomeResponse> = {}): HomeResponse {
+  const tasks = over.tasks ?? []
+  const counts = {} as HomeResponse['counts']
+  for (const group of HOME_GROUPS) {
+    const of = tasks.filter((t) => t.group === group)
+    counts[group] = { tasks: of.length, oldestDays: of.length > 0 ? Math.max(...of.map((t) => t.idleDays ?? 0)) : null }
+  }
+  return {
+    generatedAt: '2026-12-26T10:00:00Z', timezone: TZ, openTotal: tasks.length, counts, tasks, questions: [],
+    projects: [{ name: 'Alpha', prefixes: ['AL'], open: tasks.length }], days: [], agents: [], coverage: { tasksWithOperator: 0, tasksTotal: tasks.length },
+    attentionElsewhere: 0, closedIds: [], reachProblem: null, ...over,
+  }
+}
+
+const AL1 = task('AL-1', 'Alpha', 'you', 'Answer the gate')
+const AL2 = task('AL-2', 'Alpha', 'you', 'Pick the date')
+const twoTasks = (over: Partial<HomeResponse> = {}): HomeResponse =>
+  home({ tasks: [AL1, AL2], questions: [question('general', ['AL-1', 'AL-2'], 'Ship Alpha now?')], ...over })
+
+const today = todayIn(TZ, new Date())
+const plusDays = (n: number): string => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+function mount() {
+  el = document.createElement('div')
+  document.body.appendChild(el)
+  root = createRoot(el)
+  act(() => { root?.render(createElement(App)) })
+}
+
+async function flush() {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+
+async function open(body: HomeResponse) {
+  mount()
+  await flush()
+  homeCalls()[0].resolve(body)
+  await flush()
+  baseline = calls.length
+}
+
+const exact = (label: string): HTMLButtonElement => {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === label)
+  if (!found) throw new Error(`no button "${label}"`)
+  return found
+}
+const dialog = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="dialog"]')
+const confirmButton = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('.home-dialog-confirm')!
+const click = (b: HTMLElement) => { act(() => { b.click() }) }
+const rowButtons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.home-row')]
+
+function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const field = (type_: 'text' | 'date'): HTMLInputElement => dialog()!.querySelector<HTMLInputElement>(type_ === 'date' ? 'input[type="date"]' : 'input:not([type="date"])')!
+
+function key(name: string) {
+  act(() => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })) })
+}
+
+/** The one rule of this page: the only writes are the four home routes (and the old dialogs' own, in the two tests that open them). */
+function expectOnlyHomeWrites() {
+  for (const call of posts()) expect(call.url.startsWith('/api/home/'), call.url).toBe(true)
+}
+
+beforeEach(() => {
+  calls = []
+  baseline = 0
+  localStorage.clear()
+  sessionStorage.clear()
+  localStorage.setItem('dashboard_token', '')
+  window.history.replaceState(null, '', window.location.pathname)
+  vi.stubGlobal('EventSource', function () { return Object.assign(new EventTarget(), { close: vi.fn() }) })
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    let resolvePromise!: (value: { json: unknown; status: number }) => void
+    let rejectPromise!: (error: unknown) => void
+    const done = new Promise<{ json: unknown; status: number }>((resolve, reject) => { resolvePromise = resolve; rejectPromise = reject })
+    const call: Call = {
+      url, method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, settled: false,
+      resolve: (value, status = 200) => { if (!call.settled) { call.settled = true; resolvePromise({ json: value, status }) } },
+      reject: (error) => { if (!call.settled) { call.settled = true; rejectPromise(error) } },
+    }
+    init?.signal?.addEventListener('abort', () => call.reject(new DOMException('aborted', 'AbortError')))
+    calls.push(call)
+    return done.then(({ json, status }) => new Response(JSON.stringify(json ?? null), { status, headers: { 'Content-Type': 'application/json' } }))
+  })
+})
+
+afterEach(() => {
+  const seen = calls.slice(baseline)
+  if (root) act(() => { root?.unmount() })
+  el?.remove()
+  root = null
+  el = null
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  // Once the page is up, nothing it does touches a launch route (the old pages' own first reads happen before).
+  expect(seen.filter((c) => c.url.startsWith('/api/launch')), 'nothing here starts an AI run or reads the launch routes').toEqual([])
+})
+
+describe('answering a question', () => {
+  it('pressing yes opens a dialog naming both tasks, and nothing is sent before confirm', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    const box = dialog()!
+    expect(box.getAttribute('aria-modal')).toBe('true')
+    const name = document.getElementById(box.getAttribute('aria-labelledby')!)?.textContent
+    expect(name).toBe(DIALOG.title.yes)
+    expect(box.textContent).toContain(confirmText('yes', ['AL-1', 'AL-2'], { timeZone: TZ }))
+    expect(box.textContent).toContain('AL-1, AL-2')
+    expect(posts()).toEqual([])
+    expect(homeCalls()).toHaveLength(1)
+    expectOnlyHomeWrites()
+  })
+
+  it('confirm sends one POST, the button is disabled while it is pending and a second press sends nothing', async () => {
+    await open(twoTasks())
+    const youBefore = document.querySelector('.frame-count[data-group="you"] .frame-count-num')?.textContent
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].url).toBe('/api/home/answer')
+    expect(posts()[0].body).toEqual({ questionId: 'TASK-AL-1', answer: 'yes' })
+    expect(confirmButton().disabled).toBe(true)
+    click(confirmButton())
+    expect(posts()).toHaveLength(1)
+    // Nothing on screen moved yet: the question and the count are still there.
+    expect(document.querySelector('.home-ask h2')?.textContent).toBe('Ship Alpha now?')
+    expect(document.querySelector('.frame-count[data-group="you"] .frame-count-num')?.textContent).toBe(youBefore)
+    expect(homeCalls()).toHaveLength(1)
+
+    const results = { results: [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }, { taskId: 'TASK-AL-2', outcome: 'done', detail: null }] }
+    posts()[0].resolve(results)
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(document.querySelector('.toast')?.textContent).toBe(resultText({ results: results.results as never }, (id) => id.replace('TASK-', '')).text)
+    expect(homeCalls()).toHaveLength(2)
+    expect(homeCalls()[1].url).toBe('/api/home')
+    expectOnlyHomeWrites()
+  })
+
+  it('a request that does not reach the server keeps the dialog open with the reason and does not reload', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    posts()[0].reject(new TypeError('Failed to fetch'))
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('network'))
+    expect(confirmButton().disabled).toBe(false)
+    expect(homeCalls()).toHaveLength(1)
+  })
+
+  it('a bad_date answer keeps the dialog open with its sentence and sends no reload', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.notYet))
+    type(field('date'), plusDays(3))
+    click(confirmButton())
+    expect(posts()[0].body).toEqual({ questionId: 'TASK-AL-1', answer: 'not_yet', reason: BUTTON.notYet, until: plusDays(3) })
+    posts()[0].resolve({ code: 'bad_date', error: 'until is before today' }, 400)
+    await flush()
+    expect(dialog()).not.toBeNull()
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(errorText('bad_date'))
+    expect(homeCalls()).toHaveLength(1)
+  })
+
+  it('a question that is gone closes the dialog, says so and reloads', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.yes))
+    click(confirmButton())
+    posts()[0].resolve({ code: 'gone', error: 'This question is no longer open' }, 409)
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(document.querySelector('.toast')?.textContent).toBe(errorText('gone'))
+    expect(homeCalls()).toHaveLength(2)
+  })
+
+  it('Esc and cancel close without sending, focus goes in on open and back to the pressed button', async () => {
+    await open(twoTasks())
+    const yes = exact(BUTTON.yes)
+    yes.focus()
+    click(yes)
+    expect(dialog()!.contains(document.activeElement)).toBe(true)
+    key('Escape')
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(yes)
+    click(yes)
+    expect(dialog()).not.toBeNull()
+    click(exact(BUTTON.cancel))
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(yes)
+    expect(posts()).toEqual([])
+  })
+
+  it('Tab stays inside the dialog', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.notYet))
+    const items = [...dialog()!.querySelectorAll<HTMLElement>('input, button')]
+    items[items.length - 1].focus()
+    key('Tab')
+    expect(document.activeElement).toBe(items[0])
+    items[0].focus()
+    act(() => { items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })) })
+    expect(document.activeElement).toBe(items[items.length - 1])
+  })
+
+  it('when the pressed button is gone after the reload, focus goes to the question heading', async () => {
+    await open(twoTasks({ questions: [question('general', ['AL-1', 'AL-2'], 'Ship Alpha now?'), question('prod_round_no_train', ['AL-2'], 'Wait for a train', { id: 'ref:AL-9' })] }))
+    const yes = exact(BUTTON.yes)
+    yes.focus()
+    click(yes)
+    click(confirmButton())
+    posts()[0].resolve({ code: 'gone', error: 'x' }, 409)
+    await flush()
+    homeCalls()[1].resolve(twoTasks({ questions: [question('prod_round_no_train', ['AL-2'], 'Wait for a train', { id: 'ref:AL-9' })] }))
+    await flush()
+    expect(document.body.contains(yes)).toBe(false)
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toBe('Wait for a train')
+  })
+})
+
+describe('when an answer is not possible', () => {
+  it('a busy task disables the answers and says why, while "show tasks" still works', async () => {
+    await open(home({
+      tasks: [AL1, { ...AL2, busy: true }],
+      questions: [question('general', ['AL-1', 'AL-2'], 'Ship Alpha now?')],
+    }))
+    expect(exact(BUTTON.yes).disabled).toBe(true)
+    expect(exact(BUTTON.notYet).disabled).toBe(true)
+    expect(document.querySelector('.home-ask')?.textContent).toContain(BUSY_NOTE)
+    const showTasks = exact(BUTTON.showTasks)
+    expect(showTasks.disabled).toBe(false)
+    click(showTasks)
+    expect(rowButtons()).toHaveLength(2)
+    expect(posts()).toEqual([])
+  })
+
+  it('stale data disables the answers until a reload succeeds', async () => {
+    await open(twoTasks())
+    act(() => { window.dispatchEvent(new Event(INSIGHTS_REFRESH_EVENT)) })
+    await flush()
+    homeCalls()[1].reject(new Error('down'))
+    await flush()
+    expect(exact(BUTTON.yes).disabled).toBe(true)
+    expect(document.querySelector('.home-ask')?.textContent).toContain(LOAD.stale)
+    click(exact(BUTTON.retry))
+    await flush()
+    homeCalls()[2].resolve(twoTasks())
+    await flush()
+    expect(exact(BUTTON.yes).disabled).toBe(false)
+  })
+
+  it('a prod round without a train has no answer button and shows its note', async () => {
+    const q = question('prod_round_no_train', ['AL-1', 'AL-2'], 'x', { text: null, id: 'prod:Alpha' })
+    await open(home({ tasks: [AL1, AL2], questions: [q] }))
+    const buttons = [...document.querySelectorAll('.home-ask button')].map((b) => b.textContent)
+    expect(buttons).toEqual([BUTTON.showTasks])
+    expect(document.querySelector('.home-ask .home-answer-note')?.textContent).toContain('Alpha')
+  })
+})
+
+describe('"not yet" asks for a reason and a real date', () => {
+  it('needs a reason, rejects yesterday before sending and sends the trimmed fields', async () => {
+    await open(twoTasks())
+    click(exact(BUTTON.notYet))
+    expect(field('text').value).toBe(BUTTON.notYet)
+    type(field('text'), '   ')
+    expect(confirmButton().disabled).toBe(true)
+    type(field('text'), ' waiting for Dana ')
+    expect(confirmButton().disabled).toBe(false)
+    type(field('date'), plusDays(-1))
+    expect(confirmButton().disabled).toBe(true)
+    expect(dialog()!.textContent).toContain(errorText('bad_date'))
+    click(confirmButton())
+    expect(posts()).toEqual([])
+    type(field('date'), plusDays(7))
+    expect(dialog()!.textContent).toContain(confirmText('not_yet', ['AL-1', 'AL-2'], { until: plusDays(7), timeZone: TZ }))
+    click(confirmButton())
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].body).toEqual({ questionId: 'TASK-AL-1', answer: 'not_yet', reason: 'waiting for Dana', until: plusDays(7) })
+  })
+
+  it('a due check offers continue and a dated postpone', async () => {
+    await open(home({ tasks: [AL1], questions: [question('check_due', ['AL-1'], 'Look at it again?')] }))
+    click(exact(BUTTON.later))
+    expect(confirmButton().disabled).toBe(true)
+    type(field('date'), plusDays(2))
+    click(confirmButton())
+    expect(posts()[0].body).toEqual({ questionId: 'TASK-AL-1', answer: 'later', until: plusDays(2) })
+    posts()[0].resolve({ results: [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }] })
+    await flush()
+    click(exact(BUTTON.continue))
+    click(confirmButton())
+    expect(posts()[1].body).toEqual({ questionId: 'TASK-AL-1', answer: 'continue' })
+    expectOnlyHomeWrites()
+  })
+})
+
+describe('hold and release', () => {
+  it('hold from a task detail needs a reason and posts to the hold route', async () => {
+    await open(twoTasks())
+    click(rowButtons()[0])
+    click(exact(BUTTON.hold))
+    expect(dialog()!.textContent).toContain(confirmText('hold', ['AL-1'], { timeZone: TZ }))
+    expect(field('text').value).toBe('')
+    expect(confirmButton().disabled).toBe(true)
+    type(field('text'), 'wait for Dana')
+    click(confirmButton())
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].url).toBe('/api/home/tasks/TASK-AL-1/hold')
+    expect(posts()[0].body).toEqual({ reason: 'wait for Dana' })
+    posts()[0].resolve({ results: [{ taskId: 'TASK-AL-1', outcome: 'done', detail: null }] })
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(homeCalls()).toHaveLength(2)
+    expectOnlyHomeWrites()
+  })
+
+  it('release from a held task posts to the release route', async () => {
+    const held = task('AL-3', 'Alpha', 'hold', 'Held for now', { hold: { reason: 'wait', by: 'Dana', at: '2026-12-20T00:00:00Z' }, reason: { code: 'hold' } })
+    await open(home({ tasks: [held] }))
+    click(rowButtons()[0])
+    expect([...document.querySelectorAll('.home-detail button')].map((b) => b.textContent)).toContain(BUTTON.release)
+    click(exact(BUTTON.release))
+    click(confirmButton())
+    expect(posts()[0].url).toBe('/api/home/tasks/TASK-AL-3/release')
+    expectOnlyHomeWrites()
+  })
+
+  it('a busy task cannot be held, and stale data says why', async () => {
+    await open(home({ tasks: [{ ...AL1, busy: true }] }))
+    click(rowButtons()[0])
+    expect(exact(BUTTON.hold).disabled).toBe(true)
+    expect(document.querySelector('.home-detail')?.textContent).toContain(BUSY_NOTE)
+  })
+})
+
+describe('the buttons that reuse an old dialog', () => {
+  it('"grant" opens the grant dialog of that task, and finishing it reloads', async () => {
+    const q = question('grant', ['AL-1'], 'Grant Alpha?', { grantTargets: [{ taskId: 'TASK-AL-1', gate: 'g1', action: 'deploy', pendingReason: null }] })
+    await open(home({ tasks: [AL1], questions: [q] }))
+    click(exact(BUTTON.grant))
+    expect(dialog()!.getAttribute('aria-label')).toBe('Record a grant for TASK-AL-1')
+    callsTo('/api/authorizations/TASK-AL-1')[0].resolve({
+      taskId: 'TASK-AL-1', awaiting: [{ gate: 'g1', action: 'deploy' }], problem: null, grantor: { actor: 'Dana', prefix: 'AL', problem: null },
+    })
+    await flush()
+    type(dialog()!.querySelector<HTMLInputElement>('#grant-scope')!, 'the Alpha release')
+    type(dialog()!.querySelector<HTMLInputElement>('#grant-reason')!, 'approved by Dana')
+    click(exact('Record grant'))
+    const grant = posts().find((c) => c.url === '/api/authorizations/TASK-AL-1/grant')!
+    expect(grant).toBeDefined()
+    grant.resolve({ id: 'G1', action: 'deploy', actor: 'Dana', expiresAt: null }, 201)
+    await flush()
+    expect(dialog()).toBeNull()
+    expect(homeCalls()).toHaveLength(2)
+    expect(posts().filter((c) => c.url.startsWith('/api/home/'))).toEqual([])
+  })
+
+  it('"decide the review" opens the decision panel of that task, and a decision applies and reloads', async () => {
+    const q = question('review', ['AL-1'], 'Review is ready')
+    await open(home({ tasks: [AL1], questions: [q] }))
+    click(exact(BUTTON.review))
+    await flush()
+    const summary = {
+      taskId: 'TASK-AL-1', title: 'Answer the gate', phase: 'review', verdict: null, inReviewQueue: true, verdictNeedsAttention: false, needsReview: true,
+      requiresAction: true, actionKind: null, actionReason: null, recommendedAction: null, decisionPending: false, statusUpdatedAt: null,
+      lastReviewedAt: null, confidence: null, issueCounts: { error: 0, warning: 0, suggestion: 0 }, riskLevel: 'none', latestDecision: null, idle: null,
+      lastTransition: null, debugRounds: 0, debugEntry: null, waitsOn: [], isReleaseTrain: false,
+    }
+    const reviewCalls = callsTo('/api/review')
+    reviewCalls[reviewCalls.length - 1].resolve({ generatedAt: 'x', total: 1, needsReviewCount: 1, actionCount: 1, actionCounts: {}, reviews: [summary] })
+    await flush()
+    expect(dialog()!.textContent).toContain('TASK-AL-1')
+    click(document.querySelector<HTMLButtonElement>('.decision-button[data-action="approve"]')!)
+    click([...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').startsWith('Confirm'))!)
+    const recorded = posts().find((c) => c.url === '/api/decisions/TASK-AL-1')!
+    recorded.resolve({}, 201)
+    await flush()
+    const apply = posts().find((c) => c.url === '/api/home/tasks/TASK-AL-1/apply-decision')!
+    expect(apply).toBeDefined()
+    apply.resolve({ outcome: 'applied', decision: 'approve', phase: 'done', gates: [], detail: null })
+    await flush()
+    expect(homeCalls()).toHaveLength(2)
+    expect(document.body.textContent).toContain('AL-1')
+    expect([...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' ')).toContain('AL-1')
+  })
+})

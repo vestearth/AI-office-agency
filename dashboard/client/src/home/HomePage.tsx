@@ -11,6 +11,7 @@ import {
 } from './homeState'
 import { BUTTON, LOAD, agentFoot, attentionLine } from './homeText'
 import AgentStrip from './AgentStrip'
+import { AnswerButtons, AnswerLayer, HoldButton, useAnswerUi } from './Answers'
 import DaysGrid from './DaysGrid'
 import ProjectPicker from './ProjectPicker'
 import QuestionArea from './QuestionArea'
@@ -48,13 +49,18 @@ function Notice({ stale, reachProblem, attention, onRetry }: {
 }
 
 /**
- * The home page's areas and notice, for the frame. It only reads: the answer and hold buttons are
- * slots that render nothing yet. Call it once, unconditionally; `active` is true while the home
+ * The home page's areas and notice, for the frame. The answer and hold buttons and their dialogs
+ * write through the home routes; the screen changes only when the page reloads. Call it once, unconditionally; `active` is true while the home
  * section is open (the data loads only then).
  */
 export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNode } {
   const { load, reload } = useHome(active)
   const ready = load.status === 'ready' ? load.home : null
+  const stale = load.status === 'ready' && load.stale
+  const answers = useAnswerUi()
+  // Leaving the page closes whatever is open over it; a new answer settles where focus goes.
+  useEffect(() => { if (!active) answers.reset() }, [active, answers.reset])
+  useEffect(() => { if (ready) answers.settle() }, [ready, answers.settle])
   const homeRef = useRef<HomeResponse | null>(ready)
   homeRef.current = ready
   const [view, apply] = useReducer((v: HomeView, a: { action: HomeViewAction; home: HomeResponse }) => reduceView(v, a.action, a.home), INITIAL_VIEW)
@@ -99,7 +105,12 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
   const openMove = (move: HomeAgentMove) => (move.open ? dispatch({ type: 'select', taskId: move.taskId }) : open(move.taskId))
   const selected = view.selected === null ? null : home.tasks.find((t) => t.taskId === view.selected) ?? null
   return {
-    notice: !active ? null : <Notice stale={load.status === 'ready' && load.stale} reachProblem={home.reachProblem} attention={home.attentionElsewhere} onRetry={reload} />,
+    notice: !active ? null : (
+      <>
+        <Notice stale={stale} reachProblem={home.reachProblem} attention={home.attentionElsewhere} onRetry={reload} />
+        <AnswerLayer ui={answers.ui} home={home} close={answers.close} reload={reload} />
+      </>
+    ),
     home: {
       counts: cards,
       search: (
@@ -119,7 +130,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
           tasks={home.tasks}
           timeZone={tz}
           empty={centerText(home, view)}
-          renderAnswers={() => null}
+          renderAnswers={(q) => <AnswerButtons q={q} tasks={home.tasks} stale={stale} open={answers.open} />}
           onFocus={(questionId) => dispatch({ type: 'focus', questionId })}
           onShowTasks={(questionId) => dispatch({ type: 'show-tasks', questionId })}
         />
@@ -135,7 +146,7 @@ export function useHomePage(active: boolean): { home: FrameHome; notice: ReactNo
             onSelect={(taskId) => dispatch({ type: 'select', taskId })}
             onClearOnly={() => dispatch({ type: 'clear-only' })}
           />
-          <TaskDetail task={selected} timeZone={tz} renderHold={() => null} onOpenFull={open} />
+          <TaskDetail task={selected} timeZone={tz} renderHold={(t) => <HoldButton task={t} stale={stale} open={answers.open} />} onOpenFull={open} />
         </div>
       ),
       days: <DaysGrid days={home.days} today={todayIn(tz, new Date())} timeZone={tz} />,

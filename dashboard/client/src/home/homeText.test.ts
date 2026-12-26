@@ -20,6 +20,9 @@ import {
   COUNT_LABEL,
   DAYS_LEGEND,
   DAYS_TITLE,
+  DIALOG,
+  REVIEW_MISSING,
+  quoteRaw,
   EMPTY,
   FRAME_LABEL,
   GROUP_LABEL,
@@ -520,5 +523,24 @@ describe('page labels added for the read-only home pieces', () => {
     expect(agentSummaryText(12, 5)).toBe('30 วันล่าสุด 12 บันทึก ใน 5 งาน')
     expect(dateText('2026-12-26', 'Asia/Bangkok')).toBe('26 ธ.ค.')
     expect(dateText('2026-12-25T20:00:00Z', 'Asia/Bangkok')).toBe('26 ธ.ค.')
+  })
+})
+
+describe('dialog labels', () => {
+  it('the dialog titles, field labels and review notice are fixed sentences', () => {
+    expect(DIALOG.title).toEqual({
+      yes: 'ตอบ "ใช่"',
+      not_yet: 'ตอบ "ยังก่อน"',
+      continue: 'ทำต่อ',
+      later: 'เลื่อนวันที่นัด',
+      hold: 'พักงาน',
+      release: 'เลิกพักงาน',
+    })
+    expect(DIALOG.reason).toBe('เหตุผล (บังคับ)')
+    expect(DIALOG.until).toBe('วันที่ (บังคับ)')
+    expect(DIALOG.untilOptional).toBe('วันที่เตือน (ไม่บังคับ)')
+    expect(DIALOG.sending).toBe('กำลังบันทึก')
+    expect(REVIEW_MISSING).toBe('หาผลรีวิวของงานนี้ไม่เจอ ลองโหลดหน้าใหม่')
+    expect(quoteRaw('x y')).toBe('"x y"')
   })
 })

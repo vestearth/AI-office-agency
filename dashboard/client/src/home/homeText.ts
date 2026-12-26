@@ -294,6 +294,27 @@ export const agentSummaryText = (rows: number, tasks: number): string => `30 ว
 
 export const dayCellText = (date: string, opened: number, closed: number): string => `${date} · เปิด ${opened} ปิด ${closed}`
 
+/** Titles and field labels of the answer and hold dialogs. */
+export const DIALOG = {
+  title: {
+    yes: 'ตอบ "ใช่"',
+    not_yet: 'ตอบ "ยังก่อน"',
+    continue: 'ทำต่อ',
+    later: 'เลื่อนวันที่นัด',
+    hold: 'พักงาน',
+    release: 'เลิกพักงาน',
+  },
+  reason: 'เหตุผล (บังคับ)',
+  until: 'วันที่ (บังคับ)',
+  untilOptional: 'วันที่เตือน (ไม่บังคับ)',
+  sending: 'กำลังบันทึก',
+}
+
+export const REVIEW_MISSING = 'หาผลรีวิวของงานนี้ไม่เจอ ลองโหลดหน้าใหม่'
+
+/** The server's own words, shown after a sentence as quoted data and never merged into it. */
+export const quoteRaw = (raw: string): string => `"${raw}"`
+
 // ---- writing: confirm, result, error -------------------------------------
 
 export function confirmText(

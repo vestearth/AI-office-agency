@@ -162,3 +162,11 @@
   .home-ask { padding: 16px; }
   .home-ask h2 { font-size: 19px; }
 }
+
+/* Answer and hold buttons, their notes and dialogs. Colours come from the tokens, or from the old dialog's own classes. */
+.home-btn[data-primary="true"] { border-color: var(--tone-pick); font-weight: 600; }
+.home-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.home-btns .home-answer-note { flex-basis: 100%; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.home-dialog .form-button, .home-dialog .form-button-primary { min-height: 32px; }
+.home-dialog .form-input { min-height: 32px; }
+.home-dialog-sentence { margin: 0 0 12px; line-height: 1.6; overflow-wrap: anywhere; }
