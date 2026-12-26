@@ -1,6 +1,6 @@
 import type { AgentAction, HomeAgent, HomeAgentMove, HomeDay } from '@shared/home';
 import { closedAtMs, timestamp, type HistoryEntry } from './flowInsights';
-import { TASK_ORDER, isActivity, isOpen } from './homeGroups';
+import { TASK_ORDER, isOpen, isStripActivity } from './homeGroups';
 import { addDays, dayOf, localDay, mondayOf } from './officeTime';
 import type { ReviewScanRow } from './reviewModel';
 import { asObject, rowOperator } from './runScanner';
@@ -70,8 +70,8 @@ export function buildAgents(rows: ReviewScanRow[], now: Date): { agents: HomeAge
       const ms = timestamp(item.at);
       if (!operator || !Number.isFinite(ms)) continue;
       counted = true;
-      // Bookkeeping rows (a hold, a question, carries, an answer...) say nothing about what the tool did.
-      if (!isActivity(item)) continue;
+      // Bookkeeping rows (carries, an answer, a gate prerequisite or record requirement) say nothing about what the tool did.
+      if (!isStripActivity(item)) continue;
       const list = byOperator.get(operator) ?? [];
       list.push({ ms, taskId: row.summary.taskId, row, phase: item.phase });
       byOperator.set(operator, list);

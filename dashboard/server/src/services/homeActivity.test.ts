@@ -59,8 +59,8 @@ test('each agent shows its latest row from three different tasks, and only agent
     scanRow('TASK-AL-1', 'assigned', { history: [hist('claude', 'created -> assigned', ago(5)), hist('claude', 'assigned -> in_review', ago(1))] }),
     scanRow('TASK-AL-2', 'assigned', { history: [hist('claude', 'pending -> assigned', ago(2))] }),
     scanRow('TASK-AL-3', 'done', { history: [hist('claude', 'in_review -> done', ago(3))] }),
-    scanRow('TASK-AL-4', 'assigned', { history: [hist('claude', 'pending -> blocked', ago(4))] }),
-    scanRow('TASK-BE-1', 'assigned', { history: [hist('codex', 'assigned -> blocked', ago(0.5))] }),
+    scanRow('TASK-AL-4', 'assigned', { history: [hist('claude', 'hold: on', ago(4))] }),
+    scanRow('TASK-BE-1', 'assigned', { history: [hist('codex', 'waits_on: +qa', ago(0.5))] }),
     scanRow('TASK-BE-2', 'assigned', { history: [{ agent: 'dev', phase: 'x -> y', at: ago(1) }] }),
   ];
   const { agents } = buildAgents(rows, NOW);
@@ -72,7 +72,7 @@ test('each agent shows its latest row from three different tasks, and only agent
     at: ago(1), taskId: 'TASK-AL-1', title: 'Title TASK-AL-1', open: true, action: 'sent_to_review',
   });
   assert.deepEqual(claude.recent[2], { at: ago(3), taskId: 'TASK-AL-3', title: 'Title TASK-AL-3', open: false, action: 'closed' });
-  assert.deepEqual(agents[0].recent, [{ at: ago(0.5), taskId: 'TASK-BE-1', title: 'Title TASK-BE-1', open: true, action: 'moved', detail: 'blocked' }]);
+  assert.deepEqual(agents[0].recent, [{ at: ago(0.5), taskId: 'TASK-BE-1', title: 'Title TASK-BE-1', open: true, action: 'wait_added' }]);
   assert.deepEqual(claude.last30, { rows: 5, tasks: 4 });
 });
 
@@ -82,15 +82,15 @@ test('rows out of order, with a Date-typed at or no at, never throw and sort by 
     scanRow('TASK-AL-10', 'assigned', { history: [
       hist('claude', 'assigned -> in_review', ago(1)),
       hist('claude', 'created -> assigned', ago(6)),
-      { agent: 'dev', operator: 'claude', phase: 'x -> y' },
-      hist('claude', 'x -> y', '2026-12-20'),
-      hist('claude', 'x -> y', 'not a time'),
-      hist('claude', 'x -> y', 12345),
+      { agent: 'dev', operator: 'claude', phase: 'hold: on' },
+      hist('claude', 'hold: off', '2026-12-20'),
+      hist('claude', 'hold: off', 'not a time'),
+      hist('claude', 'hold: off', 12345),
       null,
       'text',
     ] }),
-    scanRow('TASK-AL-9', 'assigned', { history: [hist('claude', 'x -> y', when)] }),
-    scanRow('TASK-AL-8', 'assigned', { history: [hist('claude', 'x -> y', when)] }),
+    scanRow('TASK-AL-9', 'assigned', { history: [hist('claude', 'hold: on', when)] }),
+    scanRow('TASK-AL-8', 'assigned', { history: [hist('claude', 'hold: on', when)] }),
     scanRow('TASK-AL-7', 'assigned', { history: 'oops' }),
     scanRow('TASK-AL-6', 'assigned', {}),
     scanRow('TASK-AL-5', null, { history: [{ operator: 'claude', at: ago(0.2) }] }),
@@ -111,11 +111,11 @@ test('the 30-day summary counts rows and distinct tasks inside the window only',
   const rows = [
     scanRow('TASK-AL-1', 'assigned', { history: [
       hist('claude', 'created -> assigned', ago(31)),
-      hist('claude', 'x -> y', ago(30, 1000)),
-      hist('claude', 'y -> z', ago(30)),
-      hist('claude', 'z -> y', ago(2)),
+      hist('claude', 'hold: on', ago(30, 1000)),
+      hist('claude', 'hold: off', ago(30)),
+      hist('claude', 'hold: on', ago(2)),
     ] }),
-    scanRow('TASK-AL-2', 'assigned', { history: [hist('claude', 'x -> y', ago(31)), hist('codex', 'x -> y', ago(1))] }),
+    scanRow('TASK-AL-2', 'assigned', { history: [hist('claude', 'hold: on', ago(31)), hist('codex', 'hold: on', ago(1))] }),
   ];
   const { agents } = buildAgents(rows, NOW);
   const claude = agents.find((a) => a.operator === 'claude')!;
@@ -191,17 +191,20 @@ test('a task closed at 00:30 office time counts on the new day; gate rows never 
   assert.equal(JSON.stringify([midnight, twice]), input);
 });
 
-test('bookkeeping rows are not shown or counted in the 30-day summary, but the task still has an agent row', () => {
+test('the strip skips carries, answer and gate bookkeeping rows only', () => {
   const rows = [scanRow('TASK-AL-1', 'assigned', { history: [
     hist('claude', 'pending -> assigned', ago(5)),
-    hist('claude', 'hold: on', ago(1)),
-    hist('claude', 'carries: +TASK-AL-2', ago(1)),
+    hist('claude', 'carries: +TASK-AL-9', ago(1)),
     hist('claude', 'answer: yes', ago(1)),
+    hist('claude', 'gate review: after += qa', ago(1)),
     hist('claude', 'gate review: requires_record', ago(1)),
-    hist('claude', 'gate review: pending -> pass', ago(2)),
+    hist('claude', 'hold: on', ago(3)),
+    hist('claude', 'gate review: pending -> passed', ago(2)),
   ] })];
   const { agents, coverage } = buildAgents(rows, NOW);
-  assert.deepEqual(agents[0].recent.map((m) => [m.action, m.at]), [['gate_passed', ago(2)]]);
-  assert.deepEqual(agents[0].last30, { rows: 2, tasks: 1 });
+  assert.deepEqual(agents[0].recent.map((m) => [m.action, m.at]), [['gate_updated', ago(2)]]);
+  assert.deepEqual(agents[0].last30, { rows: 3, tasks: 1 });
+  const held = buildAgents([scanRow('TASK-AL-2', 'assigned', { history: [hist('claude', 'hold: on', ago(1))] })], NOW).agents[0];
+  assert.deepEqual(held.recent.map((m) => m.action), ['held']);
   assert.deepEqual(coverage, { tasksWithOperator: 1, tasksTotal: 1 });
 });

@@ -85,6 +85,10 @@ function prodGrantOf(gateView: GateView | null): HomeFacts['prodGrant'] {
 export const BOOKKEEPING = /^(?:(?:hold|question|check_after|waits_on|carries|answer):|gate\s+\S+?:\s*(?:after\s*\+=|requires_record\b))/;
 export const isActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && BOOKKEEPING.test(row.phase));
 
+/** What the AI strip does not show or count. Narrower than BOOKKEEPING: a hold, question, check or wait row is still something the AI did, though it does not make a task less idle. */
+export const STRIP_SKIPPED = /^(?:(?:carries|answer):|gate\s+\S+?:\s*(?:after\s*\+=|requires_record\b))/;
+export const isStripActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && STRIP_SKIPPED.test(row.phase));
+
 /** A status.yaml date field as epoch ms. A Date at exactly UTC midnight is how js-yaml reads a bare date, which means that day in the office's zone, as the same text does. */
 function dateMs(value: unknown): number {
   if (!(value instanceof Date)) return officeMs(text(value));
