@@ -1,0 +1,333 @@
+import { describe, expect, it } from 'vitest'
+import type {
+  AgentAction,
+  ApplyDecisionResponse,
+  HomeActionResponse,
+  HomeGroup,
+  HomeQuestion,
+  HomeQuestionKind,
+  HomeReasonCode,
+  HomeTask,
+} from '../../../shared/home'
+import { HOME_GROUPS } from '../../../shared/home'
+import { WAIT_KINDS } from '../../../shared/waitKinds'
+import {
+  BUSY_NOTE,
+  BUTTON,
+  COUNT_LABEL,
+  DAYS_TITLE,
+  EMPTY,
+  FRAME_LABEL,
+  GROUP_LABEL,
+  LOAD,
+  MENU_LABEL,
+  agentFoot,
+  agentMoveText,
+  attentionLine,
+  closedHitText,
+  confirmText,
+  countSub,
+  dayCellText,
+  daysText,
+  decisionText,
+  dueLine,
+  errorText,
+  noQuestionsText,
+  questionMeta,
+  questionText,
+  reachLine,
+  reachShort,
+  reasonText,
+  resultText,
+} from './homeText'
+
+const REASON_CODES: HomeReasonCode[] = [
+  'hold', 'operator', 'prod_round', 'check_due', 'reached', 'wait', 'blocked_on', 'review_wait',
+  'prod_round_granted', 'answer_recorded', 'answered', 'review_ready', 'grant', 'active', 'quiet',
+]
+
+function task(over: Partial<HomeTask> = {}): HomeTask {
+  return {
+    taskId: 'TASK-AL-012', shortId: 'AL-012', title: 'Alpha thing', project: 'Alpha',
+    group: 'you', rule: 1, reason: { code: 'operator' }, idleDays: 3, unreadable: false, busy: false,
+    answered: { answer: 'yes', by: 'Dana', at: '2026-12-20T03:00:00Z' },
+    hold: { reason: 'waiting for budget', by: 'Dana', at: '2026-12-19T03:00:00Z' },
+    checkAfter: { at: '2026-12-28', what: 'look at the rollout', due: false },
+    reach: {
+      state: 'reached', destination: 'main', repos: ['svc-a'], detail: '', fetchedAt: null,
+      sources: { recorded: 2, pulls: 1, named: 0 },
+    },
+    ...over,
+  }
+}
+
+function question(over: Partial<HomeQuestion> = {}): HomeQuestion {
+  return {
+    id: 'TASK-AL-012', kind: 'general', project: 'Alpha', taskIds: ['TASK-AL-012'], waitingDays: 4,
+    text: null, detail: null, textFrom: null, grantTargets: [], due: null, alsoWaits: [], ...over,
+  }
+}
+
+const SYSTEM_WORDS = /[a-z]+_[a-z]+/
+const shortOf = (id: string): string => id.replace('TASK-', '')
+
+describe('fixed labels', () => {
+  it('names every group once, and every count card', () => {
+    for (const g of HOME_GROUPS) {
+      expect(GROUP_LABEL[g]).not.toBe('')
+      expect(COUNT_LABEL[g]).not.toBe('')
+    }
+    expect(GROUP_LABEL.close).toBe('เสร็จแล้ว รอปิด')
+    expect(COUNT_LABEL.close).toBe('เสร็จ รอปิด')
+    expect(COUNT_LABEL.hold).toBe(GROUP_LABEL.hold)
+    expect(COUNT_LABEL.quiet).toBe(GROUP_LABEL.quiet)
+  })
+
+  it('gives the frame an accessible name for its menu and its count cards', () => {
+    expect(FRAME_LABEL.menu).not.toBe('')
+    expect(FRAME_LABEL.counts).not.toBe('')
+  })
+
+  it('carries the fixed copy verbatim', () => {
+    expect(MENU_LABEL.release).toBe('ขึ้น prod')
+    expect(MENU_LABEL['all-tasks']).toBe('งานทั้งหมด')
+    expect(BUTTON.grant).toBe('ให้สิทธิ์')
+    expect(BUTTON.cancel).toBe('ยกเลิก')
+    expect(BUSY_NOTE).toBe('มี AI กำลังทำงานนี้อยู่ ตอบได้เมื่อหยุดแล้ว')
+    expect(EMPTY.project).toBe('โปรเจกต์นี้ไม่มีงานเปิด')
+    expect(LOAD.failed).toBe('โหลดหน้าแรกไม่ได้')
+    expect(DAYS_TITLE).toBe('งานเปิดและปิดรายวัน 12 สัปดาห์')
+  })
+})
+
+describe('reasonText', () => {
+  it('every reason code has a sentence, with no system words', () => {
+    for (const code of REASON_CODES) {
+      const reasons = code === 'wait'
+        ? WAIT_KINDS.map((waitKind) => ({ code, waitKind }))
+        : [{ code, ref: 'TASK-AL-001', gate: 'stg', waitKind: undefined }]
+      for (const reason of reasons) {
+        const text = reasonText(task({ reason }))
+        expect(text, code).not.toBe('')
+        expect(text, code).not.toMatch(SYSTEM_WORDS)
+        expect(text.toLowerCase(), code).not.toContain('gate')
+      }
+    }
+  })
+
+  it('fills the sentences from the task', () => {
+    expect(reasonText(task({ reason: { code: 'hold' } }))).toBe('คุณสั่งพักไว้: waiting for budget (ดูอีกครั้ง 28 ธ.ค.)')
+    expect(reasonText(task({ reason: { code: 'hold' }, checkAfter: undefined }))).toBe('คุณสั่งพักไว้: waiting for budget')
+    expect(reasonText(task({ reason: { code: 'check_due' } }))).toBe('ถึงวันที่นัดไว้แล้ว: look at the rollout')
+    expect(reasonText(task({ reason: { code: 'reached' } }))).toBe('โค้ดถึง main แล้ว รอปิดงาน')
+    expect(reasonText(task({ reason: { code: 'blocked_on', ref: 'TASK-AL-001' } }))).toBe('รอ AL-001 เสร็จก่อน')
+    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'qa' } }))).toBe('รอ QA ตรวจ')
+    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'aws_permission' } }))).toBe('รอสิทธิ์ AWS')
+    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'external' } }))).toBe('รอคนนอกทีม')
+    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'prod_run' } }))).toBe('รอรอบ prod')
+    expect(reasonText(task({ reason: { code: 'wait', waitKind: 'operator_decision' } }))).toBe('รอคนอื่น')
+    expect(reasonText(task({ reason: { code: 'answered' } }))).toBe('คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ')
+    expect(reasonText(task({ reason: { code: 'active' }, idleDays: 0 }))).toBe('เคลื่อนไหวล่าสุด วันนี้')
+    expect(reasonText(task({ reason: { code: 'active' }, idleDays: 2 }))).toBe('เคลื่อนไหวล่าสุด 2 วัน')
+    expect(reasonText(task({ reason: { code: 'quiet' }, idleDays: 21 }))).toBe('ไม่มีความเคลื่อนไหว 21 วัน')
+  })
+
+  it('writes dates in the timezone it is given', () => {
+    const t = task({ reason: { code: 'answered' }, answered: { answer: 'yes', by: 'Dana', at: '2026-12-20T20:00:00Z' } })
+    expect(reasonText(t, 'Asia/Bangkok')).toBe('คุณตอบแล้ว (21 ธ.ค.) รอคนหยิบไปทำต่อ')
+    expect(reasonText(t, 'UTC')).toBe('คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ')
+  })
+
+  it('an unreadable task says so whatever its reason code', () => {
+    for (const code of REASON_CODES) {
+      expect(reasonText(task({ unreadable: true, reason: { code } }))).toBe('อ่านไฟล์งานไม่ได้ เปิดงานเต็มเพื่อดู')
+    }
+  })
+})
+
+describe('questions', () => {
+  const KINDS: HomeQuestionKind[] = ['grant', 'review', 'check_due', 'general', 'prod_round_no_train']
+  const one = [task()]
+  const three = [task({ taskId: 'TASK-AL-001', shortId: 'AL-001' }), task({ taskId: 'TASK-AL-002', shortId: 'AL-002' }), task()]
+
+  it('a question with no recorded text never comes back blank', () => {
+    for (const kind of KINDS) {
+      for (const [ids, tasks] of [[['TASK-AL-012'], one], [['TASK-AL-001', 'TASK-AL-002', 'TASK-AL-012'], three]] as const) {
+        for (const id of ['TASK-AL-012', 'prod:Alpha']) {
+          const out = questionText(question({ kind, id, taskIds: [...ids] }), tasks)
+          expect(out.text.trim(), `${kind} ${id}`).not.toBe('')
+          expect(out.recorded).toBe(false)
+          expect(out.detail).toBeNull()
+          expect(out.text.toLowerCase()).not.toContain('gate')
+        }
+      }
+    }
+  })
+
+  it('uses the recorded text and detail exactly when there is one', () => {
+    const out = questionText(question({ text: 'Ship it?', detail: 'Only the API' }), one)
+    expect(out).toEqual({ text: 'Ship it?', detail: 'Only the API', recorded: true })
+  })
+
+  it('composes the fallback sentence for each kind', () => {
+    expect(questionText(question({ kind: 'grant', id: 'prod:Alpha', taskIds: ['TASK-AL-001', 'TASK-AL-002', 'TASK-AL-012'] }), three).text)
+      .toBe('อนุมัติรอบ prod ของ Alpha ไหม (3 งานรออยู่)')
+    expect(questionText(question({ kind: 'grant' }), one).text).toBe('ให้สิทธิ์กับ AL-012 ไหม')
+    expect(questionText(question({ kind: 'review' }), one).text).toBe('ผลรีวิวของ AL-012 พร้อมแล้ว จะตัดสินว่าอย่างไร')
+    expect(questionText(question({ kind: 'check_due' }), one).text).toBe('ถึงวันที่นัดไว้ของ AL-012 แล้ว จะทำต่อหรือเลื่อน')
+    expect(questionText(question({ kind: 'general' }), one).text)
+      .toBe('AL-012 รอคำตอบจากคุณ แต่ไม่มีคำถามบันทึกไว้ เปิดงานเพื่อดูรายละเอียด')
+    expect(questionText(question({ kind: 'general', taskIds: ['a', 'b'] }), three).text)
+      .toBe('2 งานรอคำตอบเดียวกันจากคุณ แต่ไม่มีคำถามบันทึกไว้')
+    expect(questionText(question({ kind: 'prod_round_no_train', taskIds: ['a', 'b'] }), three).text)
+      .toBe('2 งานของ Alpha รอรอบ prod แต่ยังไม่มีชุดปล่อยที่ขอสิทธิ์ขึ้น prod')
+  })
+
+  it('still names the task when its row is missing from the list', () => {
+    expect(questionText(question({ kind: 'review', taskIds: ['TASK-AL-099'] }), one).text)
+      .toBe('ผลรีวิวของ AL-099 พร้อมแล้ว จะตัดสินว่าอย่างไร')
+  })
+
+  it('writes the meta line and the due line', () => {
+    expect(questionMeta(question(), one)).toBe('Alpha · AL-012 · รอ 4 วัน')
+    expect(questionMeta(question({ taskIds: ['a', 'b'], waitingDays: 0 }), three)).toBe('Alpha · 2 งาน · รอ วันนี้')
+    expect(dueLine({ at: '2026-12-25', what: 'look again' })).toBe('ถึงวันที่นัดไว้แล้ว (25 ธ.ค.): look again')
+  })
+})
+
+describe('counts and days', () => {
+  it('days read as today or a count', () => {
+    expect(daysText(0)).toBe('วันนี้')
+    expect(daysText(5)).toBe('5 วัน')
+  })
+
+  it('the you card counts questions and says how many tasks', () => {
+    expect(countSub('you', 7, 12)).toBe('7 งาน ค้างนานสุด 12 วัน')
+    expect(countSub('work', 0, null)).toBe('ไม่มีงาน')
+    expect(countSub('work', 3, 4)).toBe('ค้างนานสุด 4 วัน')
+    expect(countSub('work', 3, 0)).toBe('ขยับวันนี้ทั้งหมด')
+    expect(countSub('you', 2, 0)).toBe('2 งาน ขยับวันนี้ทั้งหมด')
+  })
+
+  it('the reach line skips empty sources', () => {
+    const reach = task().reach!
+    expect(reachLine(reach)).toBe('หลักฐาน: commit ที่บันทึก 2 · PR 1 (ไม่นับ branch ในเครื่องที่ยังไม่ push)')
+    expect(reachShort(reach)).toBe('commit 2 · PR 1')
+    const all = { ...reach, sources: { recorded: 1, pulls: 2, named: 3 } }
+    expect(reachLine(all)).toBe('หลักฐาน: commit ที่บันทึก 1 · PR 2 · commit ที่ระบุรหัสงาน 3 (ไม่นับ branch ในเครื่องที่ยังไม่ push)')
+    expect(reachShort(all)).toBe('commit 1 · PR 2 · ระบุรหัสงาน 3')
+    const none = { ...reach, sources: { recorded: 0, pulls: 0, named: 0 } }
+    expect(reachShort(none)).toBe('')
+  })
+
+  it('says what is empty and what is loading', () => {
+    expect(noQuestionsText(null, 0)).toBe('ไม่มีอะไรรอคุณ')
+    expect(noQuestionsText('work' as HomeGroup, 5)).toBe('ไม่มีอะไรรอคุณ กลุ่มที่มีงานมากที่สุดคือ กำลังทำ (5 งาน)')
+    expect(closedHitText('AL-001')).toBe('AL-001 ปิดไปแล้ว เปิดดูในหน้างานทั้งหมด')
+    expect(attentionLine(3)).toBe('มีอีก 3 เรื่องในหน้า เรื่องที่ต้องดู')
+    expect(agentFoot(4, 9)).toBe('แถบ AI มาจากบันทึกในงาน ไม่ใช่จอสด และมีชื่อ AI ที่ทำอยู่ใน 4 จาก 9 งาน')
+    expect(dayCellText('26 ธ.ค.', 2, 1)).toBe('26 ธ.ค. · เปิด 2 ปิด 1')
+  })
+})
+
+describe('agent moves', () => {
+  const ACTIONS: AgentAction[] = [
+    'opened', 'closed', 'aborted', 'sent_to_review', 'moved', 'review_recorded', 'knowledge_recorded',
+    'gate_passed', 'gate_added', 'gate_updated', 'check_scheduled', 'check_cleared',
+    'wait_added', 'wait_removed', 'held', 'released', 'question_set', 'question_cleared', 'updated',
+  ]
+
+  it('every agent action has a sentence', () => {
+    const seen = new Set<string>()
+    for (const action of ACTIONS) {
+      const text = agentMoveText({ at: '2026-12-26T01:00:00Z', taskId: 'TASK-AL-012', title: 'Alpha thing', open: true, action })
+      expect(text, action).not.toBe('')
+      expect(text, action).not.toMatch(SYSTEM_WORDS)
+      expect(text.toLowerCase(), action).not.toContain('gate')
+      seen.add(text)
+    }
+    expect(seen.size).toBe(ACTIONS.length)
+  })
+})
+
+describe('confirm and result sentences', () => {
+  const END = 'ไม่มีการสั่ง AI และไม่ deploy'
+
+  it('confirm sentences name every task and promise no run', () => {
+    const ids = ['AL-001', 'AL-002', 'AL-003']
+    const kinds = ['yes', 'not_yet', 'continue', 'later', 'hold', 'release'] as const
+    for (const kind of kinds) {
+      const text = confirmText(kind, ids, { until: '2026-12-30', hadDate: '2026-12-28' })
+      expect(text, kind).toMatch(new RegExp(`${END}$`))
+      for (const id of kind === 'hold' || kind === 'release' ? [ids[0]] : ids) expect(text, kind).toContain(id)
+    }
+    const yes = confirmText('yes', ids, {})
+    expect(yes).toContain('3 งาน')
+    expect(yes).toBe(`จะบันทึกว่าคุณตอบ "ใช่" และเลิกรอคำตอบของคุณใน 3 งาน: AL-001, AL-002, AL-003 ${END}`)
+  })
+
+  it('adds the reminder date only when there is one', () => {
+    expect(confirmText('not_yet', ['AL-001'], { until: '2026-12-30' })).toContain('แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
+    expect(confirmText('not_yet', ['AL-001'], {})).not.toContain('เตือน')
+    expect(confirmText('hold', ['AL-001'], { until: '2026-12-30' })).toContain('จะพัก AL-001 แล้วเตือนอีกครั้งวันที่ 30 ธ.ค.')
+    expect(confirmText('later', ['AL-001'], { until: '2026-12-30' })).toContain('จะเลื่อนวันที่นัดของ AL-001 เป็น 30 ธ.ค.')
+    expect(confirmText('continue', ['AL-001'], {})).toContain('จะเลิกพักและล้างวันที่นัดของ AL-001')
+  })
+
+  it('release says it also clears the date when there is one', () => {
+    expect(confirmText('release', ['AL-001'], { hadDate: '2026-12-28' })).toContain('จะเลิกพัก AL-001 และล้างวันที่นัด 28 ธ.ค.')
+    expect(confirmText('release', ['AL-001'], {})).not.toContain('ล้างวันที่นัด')
+  })
+
+  it('a mixed result names what failed and why', () => {
+    const response: HomeActionResponse = {
+      results: [
+        { taskId: 'TASK-AL-001', outcome: 'done', detail: null },
+        { taskId: 'TASK-AL-002', outcome: 'busy', detail: null },
+        { taskId: 'TASK-AL-003', outcome: 'failed', detail: null },
+      ],
+    }
+    const out = resultText(response, shortOf)
+    expect(out.tone).toBe('partial')
+    expect(out.text).toContain('1 งาน')
+    expect(out.text).toContain('AL-002')
+    expect(out.text).toContain('มี AI กำลังทำอยู่')
+    expect(out.text).toContain('AL-003')
+    expect(out.text).toContain('เขียนไม่สำเร็จ')
+    expect(out.text).not.toContain('AL-001')
+  })
+
+  it('all done is ok, none done is a problem, refused explains itself', () => {
+    const done = (n: number) => Array.from({ length: n }, (_, i) => ({ taskId: `TASK-AL-00${i + 1}`, outcome: 'done' as const, detail: null }))
+    expect(resultText({ results: done(2) }, shortOf)).toEqual({ tone: 'ok', text: 'บันทึกแล้ว 2 งาน' })
+    const refused = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'refused', detail: null }] }, shortOf)
+    expect(refused.tone).toBe('problem')
+    expect(refused.text).toContain('บันทึกไปก่อนแล้ว หรือไม่มีอะไรให้เปลี่ยน')
+  })
+
+  it('decision sentences cover every outcome', () => {
+    const r = (over: Partial<ApplyDecisionResponse>): ApplyDecisionResponse =>
+      ({ outcome: 'applied', decision: null, phase: null, gates: [], detail: null, ...over })
+    expect(decisionText(r({}), 'AL-001')).toEqual({ tone: 'ok', text: 'บันทึกคำตัดสินและปรับสถานะของ AL-001 แล้ว' })
+    expect(decisionText(r({ outcome: 'busy' }), 'AL-001').text).toBe('บันทึกคำตัดสินแล้ว จะนำไปใช้เมื่อ AI ที่ทำงานนี้อยู่หยุด')
+    for (const outcome of ['stale', 'noop', 'failed'] as const) {
+      expect(decisionText(r({ outcome }), 'AL-001').text).toBe('บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้')
+      expect(decisionText(r({ outcome, detail: 'moved on' }), 'AL-001').text).toContain('moved on')
+    }
+  })
+
+  it('a blocked decision lists branches and plain names without system words', () => {
+    const out = decisionText({ outcome: 'blocked', decision: null, phase: null, gates: ['branch:api', 'stg'], detail: null }, 'AL-001')
+    expect(out.tone).toBe('partial')
+    expect(out.text).toBe('บันทึกคำตัดสินแล้ว แต่ยังปิดงานไม่ได้ เพราะยังมีด่านที่ไม่ผ่าน: branch api, stg')
+  })
+
+  it('error sentences', () => {
+    expect(errorText('gone')).toBe('คำถามนี้ไม่อยู่แล้ว (มีคนตอบไปก่อน หรือสถานะของงานเปลี่ยน) กำลังโหลดใหม่')
+    expect(errorText('bad_date')).toBe('วันที่ต้องเป็นวันนี้หรือหลังจากนี้')
+    expect(errorText('bad_reason')).toBe('เหตุผลต้องมี 1 ถึง 200 ตัวอักษร ในบรรทัดเดียว')
+    expect(errorText('network')).toBe('ส่งไม่ถึง server ยังไม่มีอะไรถูกบันทึก')
+    expect(errorText('not_allowed')).toBe('บันทึกไม่สำเร็จ')
+    expect(errorText('server')).toBe('บันทึกไม่สำเร็จ')
+  })
+})
