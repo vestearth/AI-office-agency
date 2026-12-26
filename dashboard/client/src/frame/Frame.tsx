@@ -57,7 +57,14 @@ function MenuGroup({ item, newTab }: { item: FrameMenuItem; newTab: string }) {
   }, [open])
   const Icon = MENU_ICON[item.id] ?? MoreHorizontal
   return (
-    <li ref={box} className="frame-menu-entry">
+    <li
+      ref={box}
+      className="frame-menu-entry"
+      onKeyDown={(e) => {
+        // Tab out of the sheet closes it (a blur handler would also fire on a mouse click in Safari).
+        if (e.key === 'Tab') setTimeout(() => { if (!box.current?.contains(document.activeElement)) setOpen(false) }, 0)
+      }}
+    >
       <button
         ref={button}
         type="button"
@@ -74,7 +81,7 @@ function MenuGroup({ item, newTab }: { item: FrameMenuItem; newTab: string }) {
       {open && (
         <ul id={`frame-sheet-${item.id}`} className="frame-sheet">
           {item.children.map((child) => (
-            <li key={child.id}><SheetItem item={child} newTab={newTab} onChoose={() => setOpen(false)} /></li>
+            <li key={child.id}><SheetItem item={child} newTab={newTab} onChoose={() => { setOpen(false); button.current?.focus() }} /></li>
           ))}
         </ul>
       )}
@@ -103,9 +110,11 @@ function MenuLeaf({ item }: { item: FrameMenuItem }) {
 function CountCard({ count }: { count: FrameCount }) {
   return (
     <button type="button" className="frame-count" data-group={count.group} data-has={count.value !== null && count.value > 0} onClick={count.onSelect}>
-      {count.value === null
-        ? <span className="frame-count-num" aria-busy="true" data-pending="" />
-        : <span className="frame-count-num">{count.value}</span>}
+      {count.value !== null
+        ? <span className="frame-count-num">{count.value}</span>
+        : count.busy
+          ? <span className="frame-count-num" aria-busy="true" data-pending="" />
+          : <span className="frame-count-num">{'\u2013'}</span>}
       <span className="frame-count-meta">
         <span className="frame-count-label">{count.label}</span>
         {count.sub !== '' && <span className="frame-count-sub">{count.sub}</span>}
@@ -136,7 +145,7 @@ export default function Frame({ officeName, menu, labels, tools, notice, home, p
         </aside>
         <div className="frame-stage">
           <header className="frame-top">
-            <span className="frame-brand">{officeName}</span>
+            <span className="frame-brand" title={officeName}>{officeName}</span>
             {home && <div className="frame-search">{home.search}</div>}
             <div className="frame-tools">{tools}</div>
           </header>

@@ -22,6 +22,8 @@ export interface FrameCount {
   group: HomeGroup
   label: string
   value: number | null
+  /** With a null value: true while the load is under way (a skeleton), false when it failed (a dash). */
+  busy: boolean
   sub: string
   onSelect: () => void
 }

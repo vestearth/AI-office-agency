@@ -5,13 +5,12 @@
   position: relative;
   min-height: 100vh;
   background: var(--bg);
-  color: var(--text-1);
-  font: 15px/1.6 var(--font-sans);
-  -webkit-font-smoothing: antialiased;
 }
+/* The frame's own areas set their font; the old pages inside .frame-page keep the body's. */
+.frame-rail, .frame-top, .frame-home { color: var(--text-1); font: 15px/1.6 var(--font-sans); }
 .frame-root[data-mode="page"] { height: 100vh; overflow: hidden; }
 
-.frame-root :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
+.frame-rail :focus-visible, .frame-top :focus-visible, .frame-home :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
 .frame-rail :focus-visible { outline-color: #fff; }
 
 /* Light behind the frame: violet from the rail side, a thin gold at the top right corner. */
@@ -80,7 +79,7 @@
 .frame-sheet-item:hover { background: rgba(255,255,255,.07); }
 .frame-sheet-item[aria-current="page"] { background: rgba(183,162,255,.16); box-shadow: inset 2px 0 0 var(--tone-pick); }
 
-.frame-stage { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.frame-stage { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 
 /* Top bar: frosted glass. */
 .frame-top {
@@ -89,10 +88,12 @@
   -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
 }
-.frame-brand { font-weight: 600; font-size: 16px; white-space: nowrap; }
+.frame-brand { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 16px; white-space: nowrap; }
 .frame-search { flex: 1 1 280px; min-width: 0; margin-left: 6px; }
 .frame-tools { display: flex; align-items: center; min-width: 0; max-width: 100%; margin-left: auto; }
 .frame-tools .app-health { margin-left: 0; }
+.frame-tools .app-health-summary { color: var(--text-2); }
+.frame-tools .app-health-retry { min-height: 32px; padding: 4px 10px; }
 
 /* Older pages, full width under the top bar. */
 .frame-page {
@@ -147,7 +148,7 @@
 }
 
 /* A loading marker: an empty element that says it is busy. */
-.frame-root [aria-busy="true"]:empty:not([data-pending]) { min-height: 38px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.frame-top [aria-busy="true"]:empty:not([data-pending]), .frame-home [aria-busy="true"]:empty:not([data-pending]) { min-height: 38px; border-radius: 12px; background: rgba(255,255,255,.05); }
 .frame-search [aria-busy="true"]:empty { height: 38px; border: 1px solid var(--rim); background: rgba(0,0,0,.38); }
 .frame-col-center > [aria-busy="true"]:empty, .frame-tasks > [aria-busy="true"]:empty { min-height: 160px; }
 

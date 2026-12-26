@@ -319,7 +319,7 @@ describe('Office settings that could not be loaded', () => {
     const source = new EventTarget();
     vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
     window.history.replaceState(null, '', '?tab=knowledge');
-    const knowledgeOffice = { projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+    const knowledgeOffice = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
     const issue = () => document.querySelector('.app-health-issue')?.textContent ?? '';
     try {
       mount(createElement(App));
@@ -521,5 +521,92 @@ describe('External links in the frame menu', () => {
       unmount();
       window.history.replaceState(null, '', url);
     }
+  });
+});
+
+describe('Frame behaviour', () => {
+  const sourceOf = () => {
+    const source = new EventTarget();
+    vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
+    return source;
+  };
+  const office = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+  const inFrame = async (search: string, body: (source: EventTarget) => Promise<void>) => {
+    const url = window.location.href;
+    const source = sourceOf();
+    window.history.replaceState(null, '', search || window.location.pathname);
+    try { await body(source); } finally { unmount(); window.history.replaceState(null, '', url); }
+  };
+
+  it('a runs.changed event on Monitor sends no /api/home request', async () => {
+    await inFrame('?tab=monitor', async (source) => {
+      mount(createElement(App));
+      await flush();
+      act(() => {
+        source.dispatchEvent(new MessageEvent('runs.changed', { data: JSON.stringify({ type: 'runs.changed', events: ['change'], paths: ['runs/status.yaml'] }) }));
+      });
+      await flush();
+      expect(callsTo('/api/home')).toHaveLength(0);
+    });
+  });
+
+  it('a failed /api/home shows four cards with a dash and no busy marker', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      await flush();
+      expect(document.querySelectorAll('.frame-counts [aria-busy="true"]')).toHaveLength(4);
+      callsTo('/api/home')[0].reject(new Error('down'));
+      await flush();
+      expect(document.querySelectorAll('.frame-count')).toHaveLength(4);
+      expect([...document.querySelectorAll('.frame-count-num')].map((n) => n.textContent)).toEqual(['\u2013', '\u2013', '\u2013', '\u2013']);
+      expect(document.querySelectorAll('.frame-counts [aria-busy]')).toHaveLength(0);
+      expect(document.querySelectorAll('.frame-count-sub')).toHaveLength(0);
+    });
+  });
+
+  it('a choice in the More sheet puts focus back on the More button and closes the sheet', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      const more = document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!;
+      act(() => { more.click(); });
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-sheet button')!.click(); });
+      expect(document.querySelector('.frame-sheet')).toBeNull();
+      expect(document.activeElement).toBe(more);
+    });
+  });
+
+  it('the sheet closes when Tab leaves it', async () => {
+    await inFrame('', async () => {
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      act(() => { document.querySelector<HTMLButtonElement>('.frame-menu [aria-expanded]')!.click(); });
+      const item = document.querySelector<HTMLButtonElement>('.frame-sheet button')!;
+      item.focus();
+      item.blur();
+      act(() => { item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); });
+      await flush();
+      expect(document.querySelector('.frame-sheet')).toBeNull();
+    });
+  });
+
+  it('the tab title is the office name, and a missing name keeps the existing title', async () => {
+    await inFrame('', async () => {
+      document.title = 'Existing';
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve({ ...office, name: '' });
+      await flush();
+      expect(document.title).toBe('Existing');
+    });
+    calls = [];
+    await inFrame('', async () => {
+      document.title = 'Existing';
+      mount(createElement(App));
+      callsTo('/api/office')[0].resolve(office);
+      await flush();
+      expect(document.title).toBe('Example Office');
+    });
   });
 });

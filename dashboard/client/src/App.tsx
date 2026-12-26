@@ -337,11 +337,11 @@ const App: React.FC = () => {
     ? [{ key: 'active', label: null as string | null, runs: filteredRuns }]
     : groupByMonth(filteredRuns);
 
-  const officeName = office?.name ?? NO_OFFICE.name;
+  const officeName = office?.name || NO_OFFICE.name;
   // The tab title is the office's name once the office answers; until then the page keeps its own.
   const firstTitle = useRef(document.title);
   useEffect(() => {
-    document.title = office ? office.name : firstTitle.current;
+    document.title = office?.name ? office.name : firstTitle.current;
   }, [office]);
 
   const frameMenuItems = toFrameMenu(
@@ -674,6 +674,7 @@ function homeCounts(load: ReturnType<typeof useHome>['load']): FrameCount[] {
   return HOME_GROUPS.map((group): FrameCount => ({
     group,
     label: COUNT_LABEL[group],
+    busy: load.status === 'loading',
     value: shown ? (group === 'you' ? questions : shown[group].tasks) : null,
     sub: shown ? countSub(group, shown[group].tasks, shown[group].oldestDays) : '',
     onSelect: () => {},
