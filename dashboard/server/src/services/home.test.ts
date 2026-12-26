@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+import type { TaskReach } from '@shared/home';
+import type { ProjectSettings } from '@shared/officeSettings';
+import type { GateView, RunPhase } from '@shared/types';
+import { HOME_GROUPS } from '../../../shared/home';
+import { APPENDIX_NOW, APPENDIX_PROJECTS, appendixFacts, appendixReach, appendixScanRows } from '../testing/homeAppendix';
+import { makeOffice } from '../testing/officeFixture';
+import { HomeService, buildHome, type ReachLookup } from './home';
+import { factsFromScan, isOpen } from './homeGroups';
+import { officeTimeZone } from './officeTime';
+import { ReviewModelService, type ReviewScanRow } from './reviewModel';
+
+const ZONE = 'Asia/Bangkok';
+const clock = () => APPENDIX_NOW;
+/** A fixture row under another id, phase or attention flag. */
+const rowLike = (taskId: string, phase: RunPhase = 'assigned', requiresAction = false): ReviewScanRow => {
+  const [row] = appendixScanRows();
+  return { ...row, summary: { ...row.summary, taskId, phase, requiresAction, waitsOn: [] }, status: { ...row.status, phase } };
+};
+const build = (rows: ReviewScanRow[], projects: ProjectSettings[] = APPENDIX_PROJECTS) =>
+  buildHome(rows, projects, new Map(), APPENDIX_NOW, ZONE);
+
+test('the counts add up to the open tasks and match the rows of each group', () => {
+  const home = buildHome(appendixScanRows(), APPENDIX_PROJECTS, appendixReach(), APPENDIX_NOW, ZONE);
+  assert.equal(home.generatedAt, '2026-12-26T05:00:00.000Z');
+  assert.equal(home.timezone, ZONE);
+  assert.equal(home.openTotal, 28);
+  assert.equal(HOME_GROUPS.reduce((n, g) => n + home.counts[g].tasks, 0), 28);
+  for (const g of HOME_GROUPS) assert.equal(home.counts[g].tasks, home.tasks.filter((t) => t.group === g).length);
+  assert.deepEqual(HOME_GROUPS.map((g) => home.counts[g].tasks), [7, 0, 6, 11, 1, 3]);
+  assert.equal(home.counts.you.oldestDays, 72);
+  assert.equal(home.counts.work.oldestDays, null);
+  assert.deepEqual(home.projects, [{ name: 'Alpha', prefixes: ['AL'], open: 13 }, { name: 'Beta', prefixes: ['BE'], open: 15 }]);
+  assert.equal(home.questions.length, 3);
+  assert.equal(home.closedIds.length, 2);
+  assert.equal(home.coverage.tasksTotal, 30);
+});
+
+test('a group whose tasks record no time has no oldest day', () => {
+  const row = rowLike('TASK-AL-1');
+  const home = build([{ ...row, status: { phase: 'assigned' } }]);
+  assert.deepEqual(home.counts.quiet, { tasks: 1, oldestDays: null });
+});
+
+test('a prefix no project owns is listed under its own name, after the settings projects', () => {
+  const home = build([rowLike('TASK-ZZ-1'), rowLike('TASK-MM-1', 'done'), rowLike('TASK-7'), rowLike('TASK-AL-1')]);
+  assert.deepEqual(home.projects, [
+    { name: 'Alpha', prefixes: ['AL'], open: 1 },
+    { name: 'Beta', prefixes: ['BE'], open: 0 },
+    { name: 'MM', prefixes: ['MM'], open: 0 },   // seen in a closed run only
+    { name: 'TASK', prefixes: [], open: 1 },     // an id without a prefix
+    { name: 'ZZ', prefixes: ['ZZ'], open: 1 },
+  ]);
+});
+
+test('a settings project with no open task is still listed, with zero', () => {
+  const gamma: ProjectSettings = { name: 'Gamma', prefixes: ['GA'], repos: [], readOnlyRepos: [], releaseBranches: [] };
+  const home = build(appendixScanRows(), [APPENDIX_PROJECTS[0], gamma, APPENDIX_PROJECTS[1]]);
+  assert.deepEqual(home.projects, [
+    { name: 'Alpha', prefixes: ['AL'], open: 13 }, { name: 'Gamma', prefixes: ['GA'], open: 0 }, { name: 'Beta', prefixes: ['BE'], open: 15 },
+  ]);
+});
+
+test('closed tasks are listed by id only, in numeric order', () => {
+  const home = build([rowLike('TASK-AL-10', 'done'), rowLike('TASK-AL-9', 'aborted'), rowLike('TASK-AL-1')]);
+  assert.deepEqual(home.closedIds, ['TASK-AL-9', 'TASK-AL-10']);
+  assert.deepEqual(home.tasks.map((t) => t.taskId), ['TASK-AL-1']);
+});
+
+test('a task blocked on a closed task is not blocked', () => {
+  const blocked = rowLike('TASK-AL-1');
+  blocked.status = { ...blocked.status, blocked_on: ['TASK-AL-2'] };
+  assert.equal(build([blocked, rowLike('TASK-AL-2', 'done')]).tasks[0].group, 'quiet');
+  assert.deepEqual(build([blocked, rowLike('TASK-AL-2')]).tasks.find((t) => t.taskId === 'TASK-AL-1')!.reason, { code: 'blocked_on', ref: 'TASK-AL-2' });
+});
+
+test('the scan-row fixture and the facts fixture describe the same tasks', () => {
+  assert.deepEqual(appendixScanRows().filter(isOpen).map((row) => factsFromScan(row, APPENDIX_PROJECTS)), appendixFacts());
+});
+
+test('building the view leaves the shared scan rows unchanged', () => {
+  const rows = appendixScanRows();
+  buildHome(rows, APPENDIX_PROJECTS, appendixReach(), APPENDIX_NOW, ZONE);
+  assert.deepEqual(rows, appendixScanRows());
+});
+
+test('an office with no runs gives an empty view, never an error', () => {
+  const home = buildHome([], [], new Map(), APPENDIX_NOW, ZONE);
+  assert.equal(home.openTotal, 0);
+  assert.deepEqual(home.tasks, []); assert.deepEqual(home.questions, []); assert.deepEqual(home.agents, []);
+  assert.deepEqual(home.projects, []); assert.deepEqual(home.closedIds, []);
+  for (const g of HOME_GROUPS) assert.deepEqual(home.counts[g], { tasks: 0, oldestDays: null });
+  assert.equal(home.days.length, 83);
+});
+
+test('attentionElsewhere counts flagged tasks that are not in the you group', () => {
+  const mine = rowLike('TASK-AL-1', 'assigned', true);
+  mine.summary.waitsOn = [{ kind: 'operator_decision' }];
+  const home = build([mine, rowLike('TASK-AL-2', 'done', true), rowLike('TASK-AL-3', 'assigned', true), rowLike('TASK-AL-4')]);
+  assert.deepEqual(home.tasks.filter((t) => t.group === 'you').map((t) => t.taskId), ['TASK-AL-1']);
+  assert.equal(home.attentionElsewhere, 2);   // the closed one and the quiet one
+});
+
+const NO_GATES: GateView = {
+  readable: true, problem: null, finishedPhase: null, ledgerReadable: true,
+  summary: { total: 0, resolved: 0, passable: 0, byStatus: {} }, gates: [],
+};
+
+test('HomeService reads the runs once for everything it returns', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  const completion_gates = '{ implementation_verification: { status: pending } }';
+  office.task('TASK-BE-1', { completion_gates });
+  office.task('TASK-BE-2', { completion_gates, phase: 'done', state: 'completed' });
+  const gateReads: string[] = [];
+  const asked: Parameters<ReachLookup>[0][] = [];
+  const reached: TaskReach = { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null };
+  const service = new HomeService(new ReviewModelService(office.runs, undefined, clock), APPENDIX_PROJECTS, async (open) => {
+    asked.push(open);
+    return new Map([['TASK-BE-1', reached]]);
+  }, clock);
+
+  const home = await service.get(async (dir) => { gateReads.push(path.basename(dir)); return NO_GATES; });
+
+  assert.deepEqual(gateReads.sort(), ['TASK-BE-1', 'TASK-BE-2']);
+  assert.equal(asked.length, 1);
+  assert.deepEqual(asked[0].map((o) => [o.taskId, o.status.phase, o.project?.name]), [['TASK-BE-1', 'assigned', 'Beta']]);
+  assert.deepEqual(home.tasks.map((x) => [x.taskId, x.group, x.reach]), [['TASK-BE-1', 'close', reached]]);
+  assert.deepEqual(home.closedIds, ['TASK-BE-2']);
+  assert.equal(home.generatedAt, APPENDIX_NOW.toISOString());
+  assert.equal(home.timezone, officeTimeZone());
+});
+
+test('a failing reach lookup is logged and the view is built without it', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  office.task('TASK-ZZ-1');
+  const failure = new Error('lookup exploded');
+  const logged = t.mock.method(console, 'error', () => {});
+  const service = new HomeService(new ReviewModelService(office.runs), APPENDIX_PROJECTS, async (open) => {
+    assert.equal(open[0].project, undefined);
+    throw failure;
+  }, clock);
+  const home = await service.get();
+  assert.equal(home.openTotal, 1);
+  assert.equal('reach' in home.tasks[0], false);
+  assert.equal(logged.mock.callCount(), 1);
+  assert.equal(logged.mock.calls[0].arguments[1], failure);
+});
+
+test('a task whose status.yaml cannot be read is listed as open and unreadable', async (t) => {
+  const office = makeOffice();
+  t.after(() => office.cleanup());
+  fs.writeFileSync(path.join(office.task('TASK-AL-1'), 'status.yaml'), 'phase: [assigned\n');
+  const home = await new HomeService(new ReviewModelService(office.runs), APPENDIX_PROJECTS).get();
+  assert.equal(home.openTotal, 1);
+  assert.deepEqual(home.tasks.map((x) => [x.taskId, x.unreadable, x.group]), [['TASK-AL-1', true, 'quiet']]);
+});

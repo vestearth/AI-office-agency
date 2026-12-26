@@ -1,7 +1,8 @@
 import type { TaskReach } from '@shared/home';
 import type { ProjectSettings } from '@shared/officeSettings';
-import type { RunPhase, WaitsOnEntry } from '@shared/types';
+import type { GateView, ReviewSummary, RunPhase, WaitsOnEntry } from '@shared/types';
 import type { HomeFacts } from '../services/homeGroups';
+import type { ReviewScanRow } from '../services/reviewModel';
 
 // Test support (excluded from the build): the 28 open tasks of the design's appendix A
 // (26 Dec) under made-up names, shared by the home groups, questions and service tests.
@@ -72,4 +73,46 @@ export function appendixReach(): Map<string, TaskReach> {
   return new Map(APPENDIX_REACHED.map((id): [string, TaskReach] => [
     id, { state: 'reached', destination: 'prod', repos: ['svc-beta'], detail: 'on prod', fetchedAt: null },
   ]));
+}
+
+/** A summary with the fields the home view reads; every other field is empty. */
+function summaryOf(row: Row): ReviewSummary {
+  return {
+    taskId: row.id, title: `Task ${row.id.match(/\d+$/)![0]}`, phase: row.phase,
+    verdict: null, inReviewQueue: false, verdictNeedsAttention: false, needsReview: false,
+    requiresAction: false, actionKind: null, actionReason: null, recommendedAction: null, decisionPending: false,
+    statusUpdatedAt: null, lastReviewedAt: null, confidence: null, issueCounts: { error: 0, warning: 0, suggestion: 0 },
+    riskLevel: 'none', latestDecision: null, idle: null, lastTransition: null, debugRounds: 0, debugEntry: null,
+    waitsOn: (row.waits ?? []).map((wait) => ({ ...wait })), isReleaseTrain: row.train ?? false,
+  };
+}
+
+/** One pending gate bound to the action, its grant missing and nothing else to wait on. */
+function awaitingView(action: string): GateView {
+  return {
+    readable: true, problem: null, finishedPhase: null, ledgerReadable: true,
+    summary: { total: 1, resolved: 0, passable: 0, byStatus: { pending: 1 } },
+    gates: [{
+      name: action, status: 'pending', resolved: false, waitsOn: [], requiresAuthorization: action, grant: 'missing', grantValidUntil: null,
+      requiresRecord: false, ran: null, passable: false, unresolvedReason: null, detail: '',
+    }],
+  };
+}
+
+/** The review model's scan of the same office: the 28 open tasks in order, then two closed ones. Fresh objects on every call. */
+export function appendixScanRows(): ReviewScanRow[] {
+  const closed: Row[] = [A(901), B(901)].map((id) => ({ id, phase: 'done', last: '2026-12-20T03:00:00Z' }));
+  return [...APPENDIX_ROWS, ...closed].map((row) => ({
+    summary: summaryOf(row),
+    status: {
+      task_id: row.id,
+      phase: row.phase,
+      history: [{ agent: 'dev', phase: `created -> ${row.phase}`, at: row.last }],
+      ...(row.hold ? { hold: { reason: 'set aside', by: 'operator', at: row.last } } : {}),
+      ...(row.check ? { check_after: { at: row.check, what: 'check' } } : {}),
+    },
+    statusProblem: null,
+    gateView: row.awaiting ? awaitingView(row.awaiting) : null,
+    hasReviewerOutput: false,
+  }));
 }

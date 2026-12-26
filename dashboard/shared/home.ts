@@ -49,3 +49,19 @@ export interface HomeAgentMove { at: string; taskId: string; title: string; open
 export interface HomeAgent { operator: string; recent: HomeAgentMove[]; last30: { rows: number; tasks: number } }
 /** One office calendar day of the twelve-week grid. */
 export interface HomeDay { date: string; opened: number; closed: number }
+
+/** GET /api/home: everything the home screen shows, built from one scan of the runs. */
+export interface HomeResponse {
+  generatedAt: string; timezone: string;
+  openTotal: number;
+  counts: Record<HomeGroup, { tasks: number; oldestDays: number | null }>;
+  tasks: HomeTask[]; questions: HomeQuestion[];
+  /** Settings projects first, in file order, then prefixes found in open or closed runs that no project owns. */
+  projects: { name: string; prefixes: string[]; open: number }[];
+  days: HomeDay[]; agents: HomeAgent[];
+  coverage: { tasksWithOperator: number; tasksTotal: number };
+  /** Tasks the review model flags (requiresAction) that are not in the you group: they show on the Attention page only. */
+  attentionElsewhere: number;
+  /** Ids of closed tasks, for the search box. */
+  closedIds: string[];
+}

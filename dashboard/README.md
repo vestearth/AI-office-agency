@@ -779,3 +779,25 @@ answers "what is failing in a running service that no run owns yet?".
 - Tasks recording `waits_on` kind `prod_run` (`scripts/update-waits-on.rb`) are listed as what a production run would also unblock
 - Runs without `completion_gates` (the contract started 2026-10-07) are listed under "No gates recorded": readiness unknown, never assumed — unless a train carries them. Products with no gated task at all (Legacy, PKG, Casper) share one "No gated tasks yet" card, one toggle per product. Complete tasks fold under one "N complete" row at the end of their product's table, so open work leads: production acceptance passed, or done with every gate the task declared passed or not applicable (a test-only fix that declares only implementation_verification is complete at Verified); the row says how many of them are proven in production
 - There is no cache; each request reads every run's `status.yaml` and runs `gate-view-json.rb` only for gated runs
+
+## Home: open tasks in six groups
+
+- `GET /api/home` returns everything the home screen shows in one response, built from one scan of `runs/` (the review model's, so a request within a second of another one reads nothing again, and a changed run drops it). It keeps no cache of its own
+- The route has no way to write: it has one handler, a `GET`, and it changes no run, starts no AI tool and deploys nothing. A failure answers 500 with a generic message, and the cause goes to the server log
+- Every open task (`phase` is neither `done` nor `aborted`) is in exactly one group, so the six `counts` always add up to `openTotal`. The first rule that fits decides:
+  1. `hold`: the task is set aside (`hold`) and its `check_after` has not come due
+  2. `you`: it waits on a production run that is not granted yet, or on the operator's decision or approval, or its `check_after` is due
+  3. `close`: its code is on the project's destination branch, so it can be closed
+  4. `other`: it waits on someone or something else: `waits_on` of another kind, an open task in `blocked_on`, a review with no reviewer output, a production run that is already granted, or a recorded answer that is not applied yet
+  5. `you`: the review has a reviewer output to read, or a gate waits for a grant
+  6. `work`: `history` has a row from the last three office days
+  7. `quiet`: none of these. A task whose `status.yaml` cannot be read is here too, marked `unreadable`
+- The destination-branch check of rule 3 is not connected yet, so `close` stays empty. When the check fails, the response is built without it
+- Where each part comes from:
+  - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row, and `oldestDays` is the longest of its group
+  - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
+  - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
+  - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
+  - `days`: runs opened and closed per office day, from the Monday eleven weeks before this one to today
+  - `attentionElsewhere`: tasks Attention flags that are not in `you`
+  - `closedIds`: ids of finished runs, for search
