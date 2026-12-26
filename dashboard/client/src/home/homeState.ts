@@ -88,6 +88,22 @@ export function heatCells(days: HomeDay[]): { date: string; opened: number; clos
   })
 }
 
+/** The cell a key moves to in the day grid (a column is a week, a row a weekday); null for a key the grid does not handle. */
+export function moveCell(index: number, key: string, length: number): number | null {
+  if (length <= 0) return null
+  const last = length - 1
+  const within = (n: number): number => (n < 0 || n > last ? index : n)
+  switch (key) {
+    case 'ArrowUp': return within(index - 1)
+    case 'ArrowDown': return within(index + 1)
+    case 'ArrowLeft': return within(index - 7)
+    case 'ArrowRight': return within(index + 7)
+    case 'Home': return 0
+    case 'End': return last
+    default: return null
+  }
+}
+
 /** The calendar date (YYYY-MM-DD) in the office's time zone; the UTC date when the runtime does not know the zone. */
 export function todayIn(timezone: string, now: Date): string {
   try {

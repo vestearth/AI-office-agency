@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeGroup, HomeResponse, HomeTask } from '../../../shared/home'
 import {
-  INITIAL_VIEW, LIST_ORDER, busiestGroup, heatCells, reduceView, searchResult, taskGroups, todayIn,
+  INITIAL_VIEW, LIST_ORDER, busiestGroup, heatCells, moveCell, reduceView, searchResult, taskGroups, todayIn,
   visibleCounts, visibleQuestions, visibleTasks, type HomeView, type HomeViewAction,
 } from './homeState'
 
@@ -198,5 +198,26 @@ describe('home view state', () => {
     expect(searchResult(EMPTY, { ...view, query: 'a' })).toEqual({ kind: 'missing' })
     expect(heatCells([])).toEqual([])
     expect(todayIn('Asia/Bangkok', new Date('2026-12-26T00:00:00Z'))).toBe('2026-12-26')
+  })
+})
+
+describe('moveCell', () => {
+  it('moves by day with up and down, by week with left and right, and stays inside the grid', () => {
+    expect(moveCell(10, 'ArrowDown', 83)).toBe(11)
+    expect(moveCell(10, 'ArrowUp', 83)).toBe(9)
+    expect(moveCell(10, 'ArrowRight', 83)).toBe(17)
+    expect(moveCell(10, 'ArrowLeft', 83)).toBe(3)
+    expect(moveCell(2, 'ArrowLeft', 83)).toBe(2)
+    expect(moveCell(80, 'ArrowRight', 83)).toBe(80)
+    expect(moveCell(0, 'ArrowUp', 83)).toBe(0)
+    expect(moveCell(82, 'ArrowDown', 83)).toBe(82)
+    expect(moveCell(10, 'Home', 83)).toBe(0)
+    expect(moveCell(10, 'End', 83)).toBe(82)
+  })
+
+  it('leaves every other key alone', () => {
+    expect(moveCell(10, 'a', 83)).toBeNull()
+    expect(moveCell(10, 'Tab', 83)).toBeNull()
+    expect(moveCell(0, 'End', 0)).toBeNull()
   })
 })

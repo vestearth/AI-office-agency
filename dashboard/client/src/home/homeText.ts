@@ -85,6 +85,24 @@ export const LOAD = {
 
 export const DAYS_TITLE = 'งานเปิดและปิดรายวัน 12 สัปดาห์'
 
+/** What each shade of the day grid means, from level 0 to level 4 (the same thresholds as heatCells). */
+export const DAYS_LEGEND: readonly string[] = ['ไม่มีงาน', '1 งาน', '2-3 งาน', '4-6 งาน', '7 งานขึ้นไป']
+
+/** Headings, accessible names and field labels of the read-only pieces of the home page. */
+export const PAGE_LABEL = {
+  questions: 'เรื่องที่รอคุณตอบ',
+  tasks: 'งานเปิด',
+  projects: 'โปรเจกต์',
+  agents: 'AI ทำอะไรล่าสุด',
+  search: 'ค้นหางานด้วยรหัสหรือชื่อ',
+  searchHint: 'ค้นหางาน',
+  backToAll: 'กลับไปดูทุกงาน',
+  waiting: 'รออะไร',
+  idle: 'ค้างกี่วัน',
+  project: 'โปรเจกต์',
+  days: 'วันในตาราง',
+}
+
 // ---- small helpers -------------------------------------------------------
 
 /** `26 ธ.ค.`. A bare date is taken as it is; a timestamp is read in the given time zone. */
@@ -114,6 +132,9 @@ export const shortId = (taskId: string): string => taskId.replace(/^TASK-/, '')
 function shortOfTask(taskId: string, tasks: HomeTask[]): string {
   return tasks.find((t) => t.taskId === taskId)?.shortId ?? shortId(taskId)
 }
+
+/** `26 ธ.ค.` for a date or timestamp, read in the office's time zone. */
+export const dateText = (value: string, timeZone: string): string => formatDate(value, timeZone)
 
 export function daysText(n: number): string {
   return n === 0 ? 'วันนี้' : `${n} วัน`
@@ -193,6 +214,8 @@ export function questionMeta(q: HomeQuestion, tasks: HomeTask[]): string {
   return parts.join(' · ')
 }
 
+export const waitText = (days: number): string => `รอ ${daysText(days)}`
+
 export function dueLine(due: { at: string; what: string }, timeZone: string): string {
   return `ถึงวันที่นัดไว้แล้ว (${formatDate(due.at, timeZone)}): ${due.what}`
 }
@@ -255,6 +278,10 @@ const AGENT_TEXT: Record<AgentAction, string> = {
 }
 
 export const agentMoveText = (move: HomeAgentMove): string => AGENT_TEXT[move.action]
+
+export const searchCountText = (n: number): string => `${n} งาน`
+
+export const agentSummaryText = (rows: number, tasks: number): string => `30 วันล่าสุด ${rows} บันทึก ใน ${tasks} งาน`
 
 export const dayCellText = (date: string, opened: number, closed: number): string => `${date} · เปิด ${opened} ปิด ${closed}`
 

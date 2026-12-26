@@ -17,18 +17,22 @@ import {
   BUSY_NOTE,
   BUTTON,
   COUNT_LABEL,
+  DAYS_LEGEND,
   DAYS_TITLE,
   EMPTY,
   FRAME_LABEL,
   GROUP_LABEL,
   LOAD,
+  PAGE_LABEL,
   MENU_LABEL,
   agentFoot,
   agentMoveText,
+  agentSummaryText,
   attentionLine,
   closedHitText,
   confirmText,
   countSub,
+  dateText,
   dayCellText,
   daysText,
   decisionText,
@@ -39,8 +43,10 @@ import {
   questionText,
   reachLine,
   reachShort,
+  searchCountText,
   reasonText,
   resultText,
+  waitText,
 } from './homeText'
 
 const REASON_CODES: HomeReasonCode[] = [
@@ -474,5 +480,33 @@ describe('fix round 1', () => {
     expect(dueLine({ at: '2026-12-20T03:00:00Z', what: 'w' }, 'Nowhere/Land')).toBe('ถึงวันที่นัดไว้แล้ว (2026-12-20T03:00:00Z): w')
     const t = task({ reason: { code: 'answered' }, answered: { answer: 'yes', by: 'Dana', at: 'not-a-date' } })
     expect(reasonText(t, 'Nowhere/Land')).toBe('คุณตอบแล้ว (not-a-date) รอคนหยิบไปทำต่อ')
+  })
+})
+
+describe('page labels added for the read-only home pieces', () => {
+  it('pins every label and the legend whole', () => {
+    expect(PAGE_LABEL).toEqual({
+      questions: 'เรื่องที่รอคุณตอบ',
+      tasks: 'งานเปิด',
+      projects: 'โปรเจกต์',
+      agents: 'AI ทำอะไรล่าสุด',
+      search: 'ค้นหางานด้วยรหัสหรือชื่อ',
+      searchHint: 'ค้นหางาน',
+      backToAll: 'กลับไปดูทุกงาน',
+      waiting: 'รออะไร',
+      idle: 'ค้างกี่วัน',
+      project: 'โปรเจกต์',
+      days: 'วันในตาราง',
+    })
+    expect(DAYS_LEGEND).toEqual(['ไม่มีงาน', '1 งาน', '2-3 งาน', '4-6 งาน', '7 งานขึ้นไป'])
+  })
+
+  it('formats the wait, the search count, the agent summary and a date', () => {
+    expect(waitText(4)).toBe('รอ 4 วัน')
+    expect(waitText(0)).toBe('รอ วันนี้')
+    expect(searchCountText(3)).toBe('3 งาน')
+    expect(agentSummaryText(12, 5)).toBe('30 วันล่าสุด 12 บันทึก ใน 5 งาน')
+    expect(dateText('2026-12-26', 'Asia/Bangkok')).toBe('26 ธ.ค.')
+    expect(dateText('2026-12-25T20:00:00Z', 'Asia/Bangkok')).toBe('26 ธ.ค.')
   })
 })

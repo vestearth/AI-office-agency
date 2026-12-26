@@ -35,11 +35,9 @@ import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
 import { useOfficeSettings } from './hooks/useOfficeSettings';
 import { activeMenuId, allowedState, frameMenu, insightsOptions, NO_OFFICE, type MenuEntry } from './officeMenu';
 import Frame from './frame/Frame';
-import type { FrameCount, FrameHome, FrameMenuItem } from './home/frameContract';
-import { HOME_GROUPS } from '../../shared/home';
-import { useHome } from './home/useHome';
-import { INITIAL_VIEW, visibleCounts, visibleQuestions } from './home/homeState';
-import { COUNT_LABEL, FRAME_LABEL, MENU_LABEL, countSub } from './home/homeText';
+import type { FrameMenuItem } from './home/frameContract';
+import { useHomePage } from './home/HomePage';
+import { FRAME_LABEL, MENU_LABEL } from './home/homeText';
 import { healthIssues } from './healthIssues';
 
 const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
@@ -395,21 +393,7 @@ const App: React.FC = () => {
     return `${s}s`;
   };
 
-  // ---- home areas (task 11 replaces this block with useHomePage(): { home: FrameHome; notice: ReactNode }) ----
-  const { load: homeLoad } = useHome(activeSection === 'home');
-  const pending = <div aria-busy="true" />;
-  const counts = homeCounts(homeLoad);
-  const home: FrameHome = {
-    counts,
-    search: pending,
-    projectPicker: pending,
-    questions: pending,
-    tasks: pending,
-    days: pending,
-    agents: pending,
-    foot: pending,
-  };
-  // ---- end of the home block ----
+  const { home, notice } = useHomePage(activeSection === 'home');
 
   return (
     <ToastProvider>
@@ -417,7 +401,7 @@ const App: React.FC = () => {
       officeName={officeName}
       menu={frameMenuItems}
       labels={FRAME_LABEL}
-      notice={null}
+      notice={notice}
       tools={
         <div className="app-health" role="status" aria-live="polite" title={issues.join(' · ') || undefined}>
           <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', backgroundColor: healthAccent }} />
@@ -664,21 +648,6 @@ export function toFrameMenu(entries: MenuEntry[], active: MenuActive, office: Of
     }];
   };
   return entries.flatMap((entry) => convert(entry, false));
-}
-
-/** All six groups, as the frame's count cards; null values while the home page loads or has failed. */
-function homeCounts(load: ReturnType<typeof useHome>['load']): FrameCount[] {
-  const ready = load.status === 'ready' ? load.home : null;
-  const shown = ready ? visibleCounts(ready, INITIAL_VIEW) : null;
-  const questions = ready ? visibleQuestions(ready, INITIAL_VIEW).length : null;
-  return HOME_GROUPS.map((group): FrameCount => ({
-    group,
-    label: COUNT_LABEL[group],
-    busy: load.status === 'loading',
-    value: shown ? (group === 'you' ? questions : shown[group].tasks) : null,
-    sub: shown ? countSub(group, shown[group].tasks, shown[group].oldestDays) : '',
-    onSelect: () => {},
-  }));
 }
 
 function WorkspaceTabs({
