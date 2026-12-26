@@ -147,7 +147,7 @@ function placeTask(facts: HomeFacts, ctx: Context): Pick<HomeTask, 'group' | 'ru
   const inReview = facts.phase === 'review' || facts.phase === 'in_review';
   const otherWait = (['aws_permission', 'qa', 'external'] as const).find((kind) => waitsFor(facts, kind));
   if (otherWait) return place(4, 'other', { code: 'wait', waitKind: otherWait });
-  const blocker = facts.blockedOn.find((id) => ctx.openIds.has(id));
+  const blocker = facts.blockedOn.find((id) => id !== facts.taskId && ctx.openIds.has(id));
   if (blocker) return place(4, 'other', { code: 'blocked_on', ref: blocker });
   if (inReview && !facts.hasReviewerOutput) return place(4, 'other', { code: 'review_wait' });
   if (waitsOnRound) return place(4, 'other', { code: 'prod_round_granted' });

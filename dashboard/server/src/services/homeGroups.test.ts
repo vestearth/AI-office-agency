@@ -116,6 +116,10 @@ test('blocked_on counts only a task that is still open; an empty list counts for
     const free = classify(list);
     assert.deepEqual([free.group, free.rule, free.reason], ['quiet', 7, { code: 'quiet' }]);
   }
+  // A task's own id is not another open task.
+  const own = classify(['TASK-AL-1']);
+  assert.deepEqual([own.group, own.rule, own.reason], ['quiet', 7, { code: 'quiet' }]);
+  assert.deepEqual(classify(['TASK-AL-1', 'TASK-BE-7']).reason, { code: 'blocked_on', ref: 'TASK-BE-7' });
 });
 test('idle days use the latest history row by time and never throw on a missing or Date-typed at', () => {
   const idle = (status: Record<string, any>) => {
