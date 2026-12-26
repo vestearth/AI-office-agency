@@ -178,10 +178,21 @@ assert_eq "$out" "answered:granted" "granted output"
 assert_eq "$(yq "$S8" '%w[question hold check_after].map { |k| data.key?(k) }')" '[false,false,false]' "granted clears"
 assert_eq "$(yq "$S8" 'data["waits_on"].size')" '1' "granted leaves waits_on"
 assert_eq "$(rows "$S8" granted)" '1' "one granted row"
+# a grant with nothing to clear still records its row, and changes nothing else:
+# the file is the one before plus exactly that row, byte for byte
 cp "$S8" "$RUNS/g.before"
 out="$(run TASK-AL-008 granted --by Dana --reason "again")"
-assert_eq "$out" "noop" "granted noop output"
-cmp -s "$RUNS/g.before" "$S8" || fail "granted noop changed the file"
+assert_eq "$out" "answered:granted" "granted with nothing to clear output"
+assert_eq "$(rows "$S8" granted)" '2' "granted with nothing to clear adds one granted row"
+assert_eq "$(yq "$S8" 'data["history"].last.reject { |k, _| k == "at" }')" '{"phase":"answer: granted","agent":"Dana","reason":"again"}' "granted row with nothing to clear"
+assert_eq "$(yq "$S8" 'data["history"].last["at"] =~ /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/ ? true : false')" 'true' "granted row at is UTC"
+ruby -ryaml -rdate - "$S8" "$RUNS/g.after" <<'RUBY'
+data = YAML.safe_load(File.read(ARGV[0]), permitted_classes: [Date, Time], aliases: true)
+data["history"].pop
+File.write(ARGV[1], YAML.dump(data))
+RUBY
+cmp -s "$RUNS/g.before" "$RUNS/g.after" || fail "granted with nothing to clear changed more than its history row: $(diff "$RUNS/g.before" "$RUNS/g.after")"
+validate "$S8" || fail "validate after granted: $(cat "$RUNS/validate.log")"
 
 # 9. bad input leaves the file alone
 task TASK-AL-009 assigned "$FULL_EXTRA"
@@ -247,4 +258,4 @@ ruby "$WRITER" TASK-AL-019 not_yet --by Dana --reason r >/dev/null
 assert_eq "$(yq "$RUNS/TASK-AL-019/status.yaml" 'data["history"].last.key?("operator")')" 'false' "no operator without marker"
 
 SUITE_DONE=1
-echo "[PASS] answer: yes/not_yet/continue/later/granted, refusals, noop, Thai, ownership fence, concurrency, operator"
+echo "[PASS] answer: yes/not_yet/continue/later/granted, refusals, Thai, ownership fence, concurrency, operator"

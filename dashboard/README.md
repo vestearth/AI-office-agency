@@ -222,7 +222,8 @@ fails instead of downgrading every audit to a malformed file.
   (`reconcile-decision.rb`). The writer is the `office.team.yaml` owner, else
   `operator`; a name sent by the client is ignored. None of them starts an AI
   step or a deploy. A grant recorded from the Action Center also clears the
-  task's question, hold and check date (`record-answer.rb … granted`).
+  task's question, hold and check date and adds an `answer: granted` history
+  row, also when there was nothing to clear (`record-answer.rb … granted`).
 - Recommended next actions remain previews. Task details offer **Start or open
   task** (slice 4 of `docs/start-task-redesign-spec.md`, D1/D15): two actions,
   **Run** (the default) and **Open**, sharing the role (defaulted from
@@ -824,7 +825,7 @@ Answer buttons never start an AI run and never deploy: they record the answer an
 
 | Button | Offered when | Request | What is written, and by which script |
 |---|---|---|---|
-| `ให้สิทธิ์` | a `grant` question; with several tasks the label carries the short id | opens the older `GrantDialog`: `GET /api/authorizations/:taskId`, then `POST /api/authorizations/:taskId/grant` | the grant in `authorization.yaml` by `scripts/record-authorization.rb`, then `scripts/record-answer.rb <task> granted`, which removes the task's `question`, `hold` and `check_after` |
+| `ให้สิทธิ์` | a `grant` question; with several tasks the label carries the short id | opens the older `GrantDialog`: `GET /api/authorizations/:taskId`, then `POST /api/authorizations/:taskId/grant` | the grant in `authorization.yaml` by `scripts/record-authorization.rb`, then `scripts/record-answer.rb <task> granted`, which removes the task's `question`, `hold` and `check_after` when present and always adds one history row `answer: granted` |
 | `ตัดสินผลรีวิว` | a `review` question (the reviewer output is ready) | opens the older `QuickDecisionPanel` (`views/QuickDecisionPanel.tsx`, reads `/api/review` and `/api/runs/:id`); its decision dialog sends `POST /api/decisions/:taskId`, then the home page sends `POST /api/home/tasks/:id/apply-decision` | the decision in `decision.yaml` (written by the older decisions route, not by a script), then `scripts/reconcile-decision.rb` applies it to `status.yaml` |
 | `ใช่` | a `general` question | `POST /api/home/answer` with `yes` | `scripts/record-answer.rb yes`: removes the operator wait from `waits_on` and the `question`, `hold` and `check_after`; one history row `answer: yes` |
 | `ยังก่อน` | a `general` question | `POST /api/home/answer` with `not_yet`, a required reason (the dialog starts with `ยังก่อน`) and an optional date | `scripts/record-answer.rb not_yet`: sets `hold` when there is none, and `check_after` when a date is given |
@@ -853,7 +854,7 @@ Answer buttons never start an AI run and never deploy: they record the answer an
 - The AI strip shows recorded `history` rows with an `operator`, not what is running now
 - When a load fails after one has succeeded, the last data stays on screen with a banner and a retry button, and the answer and hold buttons are off until a load succeeds. When the first load fails there is only the retry button
 - A task whose `status.yaml` cannot be read is listed and counted, and its hold button is off
-- A `history` row whose `phase` starts with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or is a gate row that adds a prerequisite (`after +=`) or a record requirement (`requires_record`), is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after a hold, question, check date or answer. A grant writes no `history` row (`scripts/record-authorization.rb` appends a `meta.yaml` event); the `answer: granted` row that follows it is the one that counts as bookkeeping
+- A `history` row whose `phase` starts with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or is a gate row that adds a prerequisite (`after +=`) or a record requirement (`requires_record`), is not activity (`BOOKKEEPING` in `server/src/services/homeGroups.ts`), so it does not reset `idleDays`: when no earlier group rule fits, a task can sit in `quiet` right after a released hold, a question, a check date or a `later` answer. After `yes`, `continue` or a grant the task waits under `other` (rule 4 below) until real activity follows, unless an earlier rule fits, it is in review, or a gate still waits for a grant. The grant itself writes no `history` row (`scripts/record-authorization.rb` appends a `meta.yaml` event); the `answer: granted` row that `scripts/record-answer.rb` always adds after it is what places the task
 - The first load takes several seconds while the destination-branch check runs; the 8 s limit is described under "Has the code reached the destination branch?" below
 
 ### What GET /api/home returns

@@ -5,6 +5,8 @@ import express from 'express';
 import type { AddressInfo } from 'net';
 import { config } from '../config';
 import { authorizationRoutes } from './authorizations';
+import { HomeService } from '../services/home';
+import { ReviewModelService } from '../services/reviewModel';
 import { answerRows, OFFICE_ROOT, operatorWait, scratchRuns, type ScratchRuns } from '../testing/homeActionsFixture';
 
 const ORIGIN = config.allowedOrigins[0];
@@ -42,6 +44,19 @@ test('granting clears the question, the hold and the check date', async (t) => {
   assert.deepEqual(answerRows(status), ['answer: granted']);
   assert.equal(status.history.at(-1).agent, 'Dana');
   assert.equal(status.history.at(-1).reason, 'Grant authz-1 recorded from the dashboard');
+});
+
+test('a task with no question, hold or check date waits under other as answered right after its grant, not under quiet', async (t) => {
+  const runs = scratchRuns(); t.after(runs.cleanup);
+  runs.task('TASK-AL-1', { updated_at: '2026-01-01' });
+  const placed = async () => {
+    const [task] = (await new HomeService(new ReviewModelService(runs.runsDir), []).get()).tasks;
+    return { group: task.group, reason: task.reason, answered: task.answered && [task.answered.answer, task.answered.by] };
+  };
+  assert.deepEqual(await placed(), { group: 'quiet', reason: { code: 'quiet' }, answered: null });
+  assert.equal(await grant(t, runs), 201);
+  assert.deepEqual(answerRows(runs.read('TASK-AL-1')), ['answer: granted']);
+  assert.deepEqual(await placed(), { group: 'other', reason: { code: 'answered' }, answered: ['granted', 'Dana'] });
 });
 
 test('a grant still answers 201 when record-answer.rb fails', async (t) => {

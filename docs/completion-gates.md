@@ -516,9 +516,9 @@ ruby scripts/record-answer.rb TASK-AL-001 granted  --by Dana --reason "granted"
 | `not_yet` | already on hold and no `--until` (`already on hold`) | no `hold`: sets `hold` {reason, by, at}; a `hold` already there is kept; with `--until`: sets `check_after` {at, what: reason} |
 | `continue` | no `hold` and no `check_after` (`nothing to continue`) | removes `hold`, `check_after`, `question` |
 | `later` | no `--until`, no `hold` and no `check_after`, or the date is the one already set (`nothing to move`) | sets `check_after.at` to the date and keeps its `what` (the reason when there was no `check_after`) |
-| `granted` | never | removes `question`, `hold`, `check_after` where present; when none is present it writes nothing and prints `noop` |
+| `granted` | never | removes `question`, `hold`, `check_after` where present; the history row is recorded even when none is present |
 
-It prints `answered:<answer>` (or `noop`) and exits 0; 2 refused (bad arguments,
+It prints `answered:<answer>` and exits 0; 2 refused (bad arguments,
 the table, a finished task), 3 no such task or unreadable, 9 another run owns
 the task. `--by` is 1 to 80 characters and `--reason` 1 to 500, each one line;
 `--until` is a real `YYYY-MM-DD` date (no time). The script does not check that

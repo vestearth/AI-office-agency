@@ -10,7 +10,7 @@
 # ruby scripts/record-answer.rb TASK-ID later    --by NAME --reason TEXT --until YYYY-MM-DD
 # ruby scripts/record-answer.rb TASK-ID granted  --by NAME --reason TEXT
 #
-# Prints `answered:<answer>`, or `noop` when a `granted` finds nothing to clear.
+# Prints `answered:<answer>`. A `granted` with nothing to clear still records its row.
 # Exit 0 done, 2 refused, 3 no such task or unreadable, 9 another run owns the task.
 # The answer changes hold, question, check_after and waits_on only. It does not
 # touch updated_at, phase, current_agent, ready or any gate. It does not check
@@ -128,12 +128,7 @@ when "later"
   what = check_what.is_a?(String) && !check_what.strip.empty? ? check_what : reason
   status["check_after"] = { "at" => until_date, "what" => what }
 when "granted"
-  present = %w[question hold check_after].select { |key| status.key?(key) }
-  if present.empty?
-    puts "noop"
-    exit 0
-  end
-  present.each { |key| status.delete(key) }
+  %w[question hold check_after].each { |key| status.delete(key) }
 end
 
 # updated_at is not touched: an answer is not progress on the task, and the
