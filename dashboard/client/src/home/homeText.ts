@@ -89,13 +89,23 @@ export const DAYS_TITLE = 'งานเปิดและปิดรายว�
 
 /** `26 ธ.ค.`. A bare date is taken as it is; a timestamp is read in the given time zone. */
 function formatDate(value: string, timeZone: string): string {
-  const bare = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (bare) return `${Number(bare[3])} ${MONTHS[Number(bare[2]) - 1]}`
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, day: 'numeric', month: 'numeric' }).formatToParts(new Date(value))
-  const day = parts.find((p) => p.type === 'day')?.value
-  const month = Number(parts.find((p) => p.type === 'month')?.value)
-  if (!day || !month) return value
-  return `${day} ${MONTHS[month - 1]}`
+  try {
+    const bare = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+    if (bare) {
+      const month = Number(bare[2])
+      const day = Number(bare[3])
+      return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? `${day} ${MONTHS[month - 1]}` : value
+    }
+    const at = new Date(value)
+    if (value === '' || Number.isNaN(at.getTime())) return value
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone, day: 'numeric', month: 'numeric' }).formatToParts(at)
+    const day = parts.find((p) => p.type === 'day')?.value
+    const month = Number(parts.find((p) => p.type === 'month')?.value)
+    return day && month >= 1 && month <= 12 ? `${day} ${MONTHS[month - 1]}` : value
+  } catch {
+    // An unknown time zone: show the value as it was given rather than break the page.
+    return value
+  }
 }
 
 /** A task id without its `TASK-` prefix. */
@@ -295,26 +305,27 @@ export function resultText(response: HomeActionResponse, shortIdOf: (taskId: str
     .join(', ')
   return done > 0
     ? { tone: 'partial', text: `บันทึกแล้ว ${done} งาน ส่วนที่ไม่สำเร็จ: ${why}` }
-    : { tone: 'problem', text: `ยังไม่ได้บันทึก: ${why}` }
+    : { tone: 'problem', text: `ไม่มีงานที่ถูกบันทึกในรอบนี้: ${why}` }
 }
 
 /** A gate entry `branch:<name>` is an unresolved branch; a plain name is a gate. */
 const gateName = (entry: string): string => (entry.startsWith('branch:') ? `branch ${entry.slice('branch:'.length)}` : entry)
 
-export function decisionText(r: ApplyDecisionResponse, shortIdText: string): { tone: Tone; text: string } {
+const NOT_APPLIED = 'บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้'
+
+/** The sentence never carries the server's `detail`; it comes back as `raw` for a caller that shows it as quoted data. */
+export function decisionText(r: ApplyDecisionResponse, shortIdText: string): { tone: Tone; text: string; raw: string | null } {
+  const raw = r.detail
   switch (r.outcome) {
-    case 'applied': return { tone: 'ok', text: `บันทึกคำตัดสินและปรับสถานะของ ${shortIdText} แล้ว` }
+    case 'applied': return { tone: 'ok', text: `บันทึกคำตัดสินและปรับสถานะของ ${shortIdText} แล้ว`, raw }
     case 'blocked': {
       const base = 'บันทึกคำตัดสินแล้ว แต่ยังปิดงานไม่ได้ เพราะยังมีด่านที่ไม่ผ่าน'
-      return { tone: 'partial', text: r.gates.length > 0 ? `${base}: ${r.gates.map(gateName).join(', ')}` : base }
+      return { tone: 'partial', text: r.gates.length > 0 ? `${base}: ${r.gates.map(gateName).join(', ')}` : base, raw }
     }
-    case 'busy': return { tone: 'partial', text: 'บันทึกคำตัดสินแล้ว จะนำไปใช้เมื่อ AI ที่ทำงานนี้อยู่หยุด' }
-    case 'stale':
-    case 'noop':
-    case 'failed': {
-      const base = 'บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้'
-      return { tone: r.outcome === 'failed' ? 'problem' : 'partial', text: r.detail ? `${base}: ${r.detail}` : base }
-    }
+    case 'busy': return { tone: 'partial', text: 'บันทึกคำตัดสินแล้ว จะนำไปใช้เมื่อ AI ที่ทำงานนี้อยู่หยุด', raw }
+    case 'stale': return { tone: 'partial', text: `${NOT_APPLIED} เพราะงานเปลี่ยนไปหลังคำตัดสินนี้`, raw }
+    case 'noop': return { tone: 'partial', text: `${NOT_APPLIED} เพราะไม่มีอะไรต้องปรับ`, raw }
+    case 'failed': return { tone: 'problem', text: `${NOT_APPLIED} เพราะเขียนไม่สำเร็จ`, raw }
   }
 }
 

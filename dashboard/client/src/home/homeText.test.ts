@@ -335,11 +335,10 @@ describe('confirm and result sentences', () => {
   it('decision sentences cover every outcome', () => {
     const r = (over: Partial<ApplyDecisionResponse>): ApplyDecisionResponse =>
       ({ outcome: 'applied', decision: null, phase: null, gates: [], detail: null, ...over })
-    expect(decisionText(r({}), 'AL-001')).toEqual({ tone: 'ok', text: 'บันทึกคำตัดสินและปรับสถานะของ AL-001 แล้ว' })
+    expect(decisionText(r({}), 'AL-001')).toEqual({ tone: 'ok', text: 'บันทึกคำตัดสินและปรับสถานะของ AL-001 แล้ว', raw: null })
     expect(decisionText(r({ outcome: 'busy' }), 'AL-001').text).toBe('บันทึกคำตัดสินแล้ว จะนำไปใช้เมื่อ AI ที่ทำงานนี้อยู่หยุด')
     for (const outcome of ['stale', 'noop', 'failed'] as const) {
-      expect(decisionText(r({ outcome }), 'AL-001').text).toBe('บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้')
-      expect(decisionText(r({ outcome, detail: 'moved on' }), 'AL-001').text).toContain('moved on')
+      expect(decisionText(r({ outcome }), 'AL-001').text).toContain('บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้')
     }
   })
 
@@ -356,5 +355,124 @@ describe('confirm and result sentences', () => {
     expect(errorText('network')).toBe('ส่งไม่ถึง server ยังไม่มีอะไรถูกบันทึก')
     expect(errorText('not_allowed')).toBe('บันทึกไม่สำเร็จ')
     expect(errorText('server')).toBe('บันทึกไม่สำเร็จ')
+  })
+})
+
+describe('copy pinned whole', () => {
+  it('constant maps equal the brief', () => {
+    expect(GROUP_LABEL).toEqual({ you: 'รอคุณ', work: 'กำลังทำ', other: 'รอคนอื่น', hold: 'คุณสั่งพักไว้', quiet: 'เงียบไปนาน', close: 'เสร็จแล้ว รอปิด' })
+    expect(COUNT_LABEL).toEqual({ you: 'เรื่องรอคุณ', work: 'กำลังทำ', other: 'รอคนอื่น', close: 'เสร็จ รอปิด', hold: 'คุณสั่งพักไว้', quiet: 'เงียบไปนาน' })
+    expect(FRAME_LABEL).toEqual({ menu: 'เมนูหลัก', counts: 'สรุปงานเปิด' })
+    expect(MENU_LABEL).toEqual({
+      home: 'หน้าแรก', overview: 'ภาพรวม', release: 'ขึ้น prod', more: 'เพิ่มเติม', 'all-tasks': 'งานทั้งหมด',
+      attention: 'เรื่องที่ต้องดู', operations: 'สั่งงาน', knowledge: 'ความรู้', office3d: '3D Office',
+    })
+    expect(BUTTON).toEqual({
+      grant: 'ให้สิทธิ์', review: 'ตัดสินผลรีวิว', yes: 'ใช่', notYet: 'ยังก่อน', continue: 'ทำต่อ', later: 'เลื่อน',
+      keepHold: 'พักต่อ', showTasks: 'ดูงาน', hold: 'พัก', release: 'เลิกพัก', openFull: 'เปิดงานเต็ม',
+      retry: 'ลองใหม่', confirm: 'ยืนยัน', cancel: 'ยกเลิก',
+    })
+    expect(EMPTY).toEqual({
+      office: 'ยังไม่มีงานใน office นี้ เปิดงานแรกได้จากเมนู เพิ่มเติม › สั่งงาน',
+      project: 'โปรเจกต์นี้ไม่มีงานเปิด',
+      search: 'ไม่เจองานที่ตรงกับคำค้น',
+    })
+    expect(LOAD).toEqual({
+      loading: 'กำลังโหลด',
+      failed: 'โหลดหน้าแรกไม่ได้',
+      stale: 'ข้อมูลบนจออาจเก่า โหลดครั้งล่าสุดไม่สำเร็จ',
+      reachTimeout: 'ยังเช็กไม่เสร็จว่าโค้ดถึงปลายทางหรือยัง กลุ่ม "เสร็จแล้ว รอปิด" อาจไม่ครบ',
+      reachFailed: 'เช็กไม่ได้ว่าโค้ดถึงปลายทางหรือยัง กลุ่ม "เสร็จแล้ว รอปิด" อาจไม่ครบ',
+    })
+  })
+
+  it('every reason row and wait kind is an exact sentence', () => {
+    const rows: [HomeReasonCode, string][] = [
+      ['hold', 'คุณสั่งพักไว้: waiting for budget (ดูอีกครั้ง 28 ธ.ค.)'],
+      ['operator', 'รอคำตอบจากคุณ'],
+      ['prod_round', 'รอคุณอนุมัติรอบ prod'],
+      ['check_due', 'ถึงวันที่นัดไว้แล้ว: look at the rollout'],
+      ['reached', 'โค้ดถึง main แล้ว รอปิดงาน'],
+      ['wait', 'รอคนอื่น'],
+      ['blocked_on', 'รอ AL-001 เสร็จก่อน'],
+      ['review_wait', 'รอผลรีวิว'],
+      ['prod_round_granted', 'อนุมัติแล้ว รอรอบ prod'],
+      ['answer_recorded', 'ตอบแล้ว รอนำไปใช้'],
+      ['answered', 'คุณตอบแล้ว (20 ธ.ค.) รอคนหยิบไปทำต่อ'],
+      ['review_ready', 'ผลรีวิวพร้อม รอคุณตัดสิน'],
+      ['grant', 'รอคุณให้สิทธิ์'],
+      ['active', 'เคลื่อนไหวล่าสุด 3 วัน'],
+      ['quiet', 'ไม่มีความเคลื่อนไหว 3 วัน'],
+    ]
+    for (const [code, text] of rows) {
+      expect(rt(task({ reason: { code, ref: 'TASK-AL-001' } })), code).toBe(text)
+    }
+    const waits: Record<string, string> = {
+      qa: 'รอ QA ตรวจ', aws_permission: 'รอสิทธิ์ AWS', external: 'รอคนนอกทีม', prod_run: 'รอรอบ prod',
+      operator_decision: 'รอคนอื่น', operator_approval: 'รอคนอื่น',
+    }
+    expect(Object.keys(waits).sort()).toEqual([...WAIT_KINDS].sort())
+    for (const kind of WAIT_KINDS) expect(rt(task({ reason: { code: 'wait', waitKind: kind } })), kind).toBe(waits[kind])
+  })
+
+  it('all 19 strip sentences', () => {
+    const actions: AgentAction[] = [
+      'opened', 'closed', 'aborted', 'sent_to_review', 'moved', 'review_recorded', 'knowledge_recorded',
+      'gate_passed', 'gate_added', 'gate_updated', 'check_scheduled', 'check_cleared',
+      'wait_added', 'wait_removed', 'held', 'released', 'question_set', 'question_cleared', 'updated',
+    ]
+    const got = Object.fromEntries(actions.map((action) => [action, agentMoveText({ at: '', taskId: 'TASK-AL-012', title: 'x', open: true, action })]))
+    expect(got).toEqual({
+      opened: 'เปิดงาน', closed: 'ปิดงาน', aborted: 'ยกเลิกงาน', sent_to_review: 'ส่งเข้ารีวิว', moved: 'ย้ายไปขั้นถัดไป',
+      review_recorded: 'บันทึกผลรีวิว', knowledge_recorded: 'จดความรู้', gate_passed: 'ผ่านด่าน', gate_added: 'เพิ่มด่าน',
+      gate_updated: 'แก้ข้อมูลด่าน', check_scheduled: 'นัดวันดูอีกครั้ง', check_cleared: 'ล้างวันที่นัด',
+      wait_added: 'บันทึกว่ารออะไร', wait_removed: 'เลิกรอ', held: 'พักงาน', released: 'เลิกพัก',
+      question_set: 'ตั้งคำถามถึงคุณ', question_cleared: 'ล้างคำถาม', updated: 'อัปเดตงาน',
+    })
+  })
+
+  it('each confirm kind is one whole sentence', () => {
+    const ids = ['AL-001', 'AL-002']
+    const extra = { until: '2026-12-30', hadDate: '2026-12-28' }
+    const end = 'ไม่มีการสั่ง AI และไม่ deploy'
+    expect(ct('yes', ids, extra)).toBe(`จะบันทึกว่าคุณตอบ "ใช่" และเลิกรอคำตอบของคุณใน 2 งาน: AL-001, AL-002 ${end}`)
+    expect(ct('not_yet', ids, extra)).toBe(`จะบันทึกว่าคุณตอบ "ยังก่อน" และพัก 2 งาน: AL-001, AL-002 แล้วเตือนอีกครั้งวันที่ 30 ธ.ค. ${end}`)
+    expect(ct('continue', ids, extra)).toBe(`จะเลิกพักและล้างวันที่นัดของ AL-001, AL-002 ${end}`)
+    expect(ct('later', ids, extra)).toBe(`จะเลื่อนวันที่นัดของ AL-001, AL-002 เป็น 30 ธ.ค. ${end}`)
+    expect(ct('hold', ['AL-001'], extra)).toBe(`จะพัก AL-001 แล้วเตือนอีกครั้งวันที่ 30 ธ.ค. ${end}`)
+    expect(ct('release', ['AL-001'], extra)).toBe(`จะเลิกพัก AL-001 และล้างวันที่นัด 28 ธ.ค. ${end}`)
+  })
+})
+
+describe('fix round 1', () => {
+  it('a result with nothing saved leads with one clear sentence', () => {
+    const refused = resultText({ results: [{ taskId: 'TASK-AL-001', outcome: 'refused', detail: null }] }, shortOf)
+    expect(refused).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-001 (บันทึกไปก่อนแล้ว หรือไม่มีอะไรให้เปลี่ยน)' })
+    const busy = resultText({ results: [{ taskId: 'TASK-AL-002', outcome: 'busy', detail: null }] }, shortOf)
+    expect(busy).toEqual({ tone: 'problem', text: 'ไม่มีงานที่ถูกบันทึกในรอบนี้: AL-002 (มี AI กำลังทำอยู่)' })
+  })
+
+  it('a decision sentence never carries server text; it comes back as raw', () => {
+    const r = (outcome: ApplyDecisionResponse['outcome'], gates: string[] = []): ApplyDecisionResponse =>
+      ({ outcome, decision: null, phase: null, gates, detail: 'lock_held by pid 42' })
+    const base = 'บันทึกคำตัดสินแล้ว แต่ยังไม่ได้นำไปใช้'
+    expect(decisionText(r('stale'), 'AL-001').text).toBe(`${base} เพราะงานเปลี่ยนไปหลังคำตัดสินนี้`)
+    expect(decisionText(r('noop'), 'AL-001').text).toBe(`${base} เพราะไม่มีอะไรต้องปรับ`)
+    expect(decisionText(r('failed'), 'AL-001').text).toBe(`${base} เพราะเขียนไม่สำเร็จ`)
+    for (const outcome of ['applied', 'noop', 'blocked', 'stale', 'busy', 'failed'] as const) {
+      const out = decisionText(r(outcome, ['stg']), 'AL-001')
+      expect(out.text, outcome).not.toContain('lock_held')
+      expect(out.raw, outcome).toBe('lock_held by pid 42')
+    }
+    expect(decisionText({ outcome: 'applied', decision: null, phase: null, gates: [], detail: null }, 'AL-001').raw).toBeNull()
+  })
+
+  it('a value that is not a date, or a zone that does not exist, comes back as given', () => {
+    for (const at of ['not-a-date', '2026-13-40', '']) {
+      expect(dueLine({ at, what: 'w' }, TZ)).toBe(`ถึงวันที่นัดไว้แล้ว (${at}): w`)
+    }
+    expect(dueLine({ at: '2026-12-20T03:00:00Z', what: 'w' }, 'Nowhere/Land')).toBe('ถึงวันที่นัดไว้แล้ว (2026-12-20T03:00:00Z): w')
+    const t = task({ reason: { code: 'answered' }, answered: { answer: 'yes', by: 'Dana', at: 'not-a-date' } })
+    expect(reasonText(t, 'Nowhere/Land')).toBe('คุณตอบแล้ว (not-a-date) รอคนหยิบไปทำต่อ')
   })
 })
