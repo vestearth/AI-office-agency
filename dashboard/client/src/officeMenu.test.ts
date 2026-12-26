@@ -4,7 +4,7 @@ import { MENU_LABEL } from './home/homeText';
 import type { OfficeSettingsView } from '../../shared/officeSettings';
 import { parseUrlState } from './navigation';
 
-const on = { release: true, knowledge: true, signals: true };
+const on = { release: true, knowledge: true, signals: true, usage: false };
 const off = NO_OFFICE.menu;
 
 describe('office menu', () => {

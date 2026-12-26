@@ -59,3 +59,10 @@ links:
 prod_signals: dashboard/config/prod-signals.yaml
 agent_rules:
   - "Do not scale *-prod ECS above 0 or start RDS without the operator's approval."
+# ai_usage: which AI tools the usage page reads (claude, codex, grok); share: true lets the
+# page be shared (default false). prices are US dollars per million tokens, per model, with
+# input, cache_read, cache_write, cache_write_1h and output; put a source link and the date
+# of the price on a comment beside each one. No price here means no cost is shown.
+ai_usage:
+  tools: [claude, codex, grok]
+  prices: {}

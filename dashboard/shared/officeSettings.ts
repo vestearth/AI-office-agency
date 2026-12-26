@@ -1,3 +1,5 @@
+import type { ModelPrice, UsageTool } from './usage';
+
 export interface RepoRule {
   match: string[]; startBranch: string; why: string;
   /** Branches a change in this group passes through; the last is the destination. null when the group does not set them. */
@@ -6,6 +8,7 @@ export interface ProjectSettings { name: string; prefixes: string[]; repos: Repo
   /** Branches a change passes through, in order; the last is the destination. Empty when not set. */
   releaseBranches: string[] }
 export interface OfficeLink { id: string; label: string; href: string; title?: string }
+export interface AiUsageSettings { tools: UsageTool[]; share: boolean; prices: Record<string, ModelPrice> }
 export interface OfficeSettings {
   /** Absolute path of the settings file that was found; null when there is none. */
   source: string | null;
@@ -16,6 +19,8 @@ export interface OfficeSettings {
   projects: ProjectSettings[];
   menu: { release: boolean; knowledgeDir: string | null; knowledgeScope: string | null };
   links: OfficeLink[];
+  /** The ai_usage section; null when the file has none. */
+  aiUsage: AiUsageSettings | null;
   prodSignalsFile: string | null;
   agentRules: string[];
   problems: string[];
@@ -25,7 +30,7 @@ export interface OfficeSettings {
 export interface OfficeSettingsView {
   name: string;
   projects: { name: string; prefixes: string[] }[];
-  menu: { release: boolean; knowledge: boolean; signals: boolean };
+  menu: { release: boolean; knowledge: boolean; signals: boolean; usage: boolean };
   links: OfficeLink[];
   problems: string[];
 }

@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import yaml from 'js-yaml';
-import type { OfficeLink, OfficeSettings, OfficeSettingsView, ProjectSettings, RepoRule } from '@shared/officeSettings';
+import type { AiUsageSettings, OfficeLink, OfficeSettings, OfficeSettingsView, ProjectSettings, RepoRule } from '@shared/officeSettings';
+import { USAGE_TOOLS } from '../../../shared/usage';
+import type { ModelPrice, UsageTool } from '@shared/usage';
 import { globMatches, safeRefName } from './worktrees';
 import { isTimeZone } from './officeTime';
 import type { WorktreePolicy } from './worktrees';
@@ -10,7 +12,9 @@ export const SETTINGS_FILE_NAME = 'office.dashboard.yaml';
 export const DEFAULT_OFFICE_NAME = 'AI Dev Office';
 const MAX_OFFICE_NAME = 40;
 
-const KNOWN_KEYS = ['office', 'projects', 'menu', 'links', 'prod_signals', 'agent_rules'];
+const KNOWN_KEYS = ['office', 'projects', 'menu', 'links', 'prod_signals', 'agent_rules', 'ai_usage'];
+const AI_USAGE_KEYS = ['tools', 'share', 'prices'];
+const PRICE_KEYS: Record<string, keyof ModelPrice> = { input: 'input', cache_read: 'cacheRead', cache_write: 'cacheWrite', cache_write_1h: 'cacheWrite1h', output: 'output' };
 const PROJECT_KEYS = ['name', 'prefixes', 'repos', 'read_only_repos', 'release_branches'];
 const OFFICE_KEYS = ['name', 'timezone'];
 const REPO_KEYS = ['match', 'start_branch', 'why', 'release_branches'];
@@ -21,7 +25,7 @@ const PREFIX = /^[A-Z][A-Z0-9]*$/;
 export function emptyOfficeSettings(): OfficeSettings {
   return {
     source: null, name: DEFAULT_OFFICE_NAME, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
-    links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
+    links: [], aiUsage: null, prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   };
 }
 
@@ -196,6 +200,47 @@ function parseLinks(raw: unknown, report: Report): OfficeLink[] {
   return links;
 }
 
+/** Dollars per million tokens for each model; a bad value is dropped and the model's other prices stay. */
+function parsePrices(raw: unknown, report: Report): Record<string, ModelPrice> {
+  const prices: Record<string, ModelPrice> = {};
+  if (absent(raw)) return prices;
+  if (!isMap(raw)) { report.note('ai_usage.prices: must be a mapping (ignored)'); return prices; }
+  for (const [model, entry] of Object.entries(raw)) {
+    const place = `ai_usage.prices.${model}`;
+    if (!isMap(entry)) { report.note(`${place}: must be a mapping (ignored)`); continue; }
+    const price: ModelPrice = {};
+    for (const [key, value] of Object.entries(entry)) {
+      const field = PRICE_KEYS[key];
+      if (field === undefined) { report.note(`${place}: unknown key "${key}" (ignored)`); continue; }
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        report.note(`${place}.${key}: must be a number of at least 0 (ignored)`);
+        continue;
+      }
+      price[field] = value;
+    }
+    prices[model] = price;
+  }
+  return prices;
+}
+
+/** Never a rule problem: nothing here can drop a rule an agent must follow. */
+function parseAiUsage(raw: unknown, report: Report): AiUsageSettings | null {
+  if (absent(raw)) return null;
+  if (!isMap(raw)) { report.note('ai_usage: must be a mapping (ignored)'); return null; }
+  for (const key of Object.keys(raw)) {
+    if (!AI_USAGE_KEYS.includes(key)) report.note(`ai_usage: unknown key "${key}" (ignored)`);
+  }
+  const tools: UsageTool[] = [];
+  for (const tool of listAt(raw.tools, 'ai_usage.tools', report.note)) {
+    const known = USAGE_TOOLS.find((t) => t === tool);
+    if (known === undefined) report.note(`ai_usage.tools: ${JSON.stringify(tool)} is not a tool the dashboard reads (ignored)`);
+    else if (tools.includes(known)) report.note(`ai_usage.tools: "${known}" is listed more than once (ignored)`);
+    else tools.push(known);
+  }
+  if (!absent(raw.share) && typeof raw.share !== 'boolean') report.note('ai_usage.share: must be true or false (ignored)');
+  return { tools, share: raw.share === true, prices: parsePrices(raw.prices, report) };
+}
+
 function parseMenu(raw: unknown, officeRoot: string, exists: (p: string) => boolean, report: Report): OfficeSettings['menu'] {
   const menu = isMap(raw) ? raw : {};
   if (!isMap(raw) && !absent(raw)) report.note('menu: must be a mapping (ignored)');
@@ -229,6 +274,7 @@ export function parseOfficeSettings(raw: unknown, officeRoot: string, source: st
   settings.projects = parseProjects(doc.projects, report);
   settings.menu = parseMenu(doc.menu, officeRoot, exists, report);
   settings.links = parseLinks(doc.links, report);
+  settings.aiUsage = parseAiUsage(doc.ai_usage, report);
   settings.prodSignalsFile = resolveExisting(doc.prod_signals, 'prod_signals', officeRoot, exists, report);
   settings.agentRules = ruleList(doc.agent_rules, 'agent_rules', report).map((r) => r.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
   return settings;
@@ -264,7 +310,7 @@ export function officeSettingsView(settings: OfficeSettings): OfficeSettingsView
   return {
     name: settings.name,
     projects: settings.projects.map((p) => ({ name: p.name, prefixes: p.prefixes })),
-    menu: { release: settings.menu.release, knowledge: settings.menu.knowledgeDir !== null, signals: settings.prodSignalsFile !== null },
+    menu: { release: settings.menu.release, knowledge: settings.menu.knowledgeDir !== null, signals: settings.prodSignalsFile !== null, usage: settings.aiUsage !== null && settings.aiUsage.tools.length > 0 },
     links: settings.links,
     problems: settings.problems,
   };

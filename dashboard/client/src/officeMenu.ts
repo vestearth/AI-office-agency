@@ -9,7 +9,7 @@ export type OfficeMenu = OfficeSettingsView['menu'];
 export const NO_OFFICE: OfficeSettingsView = {
   name: 'AI Dev Office',
   projects: [],
-  menu: { release: false, knowledge: false, signals: false },
+  menu: { release: false, knowledge: false, signals: false, usage: false },
   links: [],
   problems: [],
 };

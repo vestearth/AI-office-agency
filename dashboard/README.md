@@ -127,6 +127,14 @@ The top-level keys, all optional:
 - `links`: a list of `label`, `href` (https), `title`.
 - `prod_signals`: the path of the production-signals config.
 - `agent_rules`: a list of lines added to every task prompt.
+- `ai_usage`: `tools`, a list of `claude`, `codex` and `grok` (an unknown or
+  repeated name is dropped and noted; an empty list hides the Usage menu entry),
+  `share`, `true` or `false` (default `false`), and `prices`, a map from model
+  name to `input`, `cache_read`, `cache_write`, `cache_write_1h` and `output`,
+  each a number of at least 0 in US dollars per million tokens (a bad value is
+  dropped and noted, the model's other prices stay). Without the section the
+  Usage menu entry is hidden. Problems in this section are noted only; they
+  never stop an agent start. Keep a source link and a date beside every price.
 
 A bad entry or an unknown key is ignored and reported as a problem, at every
 level; so is a file that cannot be parsed, a file whose top level is not a
