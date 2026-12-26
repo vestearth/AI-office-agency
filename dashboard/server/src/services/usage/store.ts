@@ -35,6 +35,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isStrOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
 const isNumOrNull = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v));
+const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v);
+/** The one test for a mark: setMark stores only what load accepts. */
+const isMark = (v: unknown): v is FileMark => isObj(v) && isWhole(v.size) && isWhole(v.offset) && typeof v.mtimeMs === 'number' && Number.isFinite(v.mtimeMs);
 const isTool = (v: unknown): v is UsageTool => typeof v === 'string' && (USAGE_TOOLS as readonly string[]).includes(v);
 
 function readTokens(v: unknown): TokenCounts | null {
@@ -49,7 +53,7 @@ function readTokens(v: unknown): TokenCounts | null {
 }
 
 function readPart(v: unknown): Part | null {
-  if (!isObj(v) || !isTool(v.tool) || typeof v.day !== 'string' || !DAY.test(v.day) || typeof v.model !== 'string') return null;
+  if (!isObj(v) || !isTool(v.tool) || !isDay(v.day) || typeof v.model !== 'string') return null;
   const tokens = readTokens(v.tokens);
   return tokens ? { tool: v.tool, day: v.day, model: v.model, tokens } : null;
 }
@@ -109,12 +113,13 @@ export class UsageStore {
   }
 
   setMark(file: string, mark: FileMark): void {
+    if (!isMark(mark)) return;
     this.files.set(file, { size: mark.size, mtimeMs: mark.mtimeMs, offset: mark.offset });
   }
 
   add(tool: UsageTool, file: string, row: UsageRow): boolean {
     const day = this.dayOf(row.at);
-    if (!day || /[\r\n]/.test(row.id)) return false;
+    if (!isDay(day) || !isTool(tool) || !readTokens(row.tokens) || /[\r\n]/.test(row.id)) return false;
     const key = `${tool}:${row.id}`;
     const own = this.ownOf(file);
     const last = own.last;
@@ -138,13 +143,13 @@ export class UsageStore {
     own.last = null;
     for (const row of rows) {
       const day = this.dayOf(row.at);
-      if (day) this.put(own, { tool, day, model: row.model, tokens: copy(row.tokens) });
+      if (isDay(day) && isTool(tool) && readTokens(row.tokens)) this.put(own, { tool, day, model: row.model, tokens: copy(row.tokens) });
     }
   }
 
   setCodexQuota(at: string, quota: ToolQuota): void {
     const time = Date.parse(at);
-    if (Number.isNaN(time)) return;
+    if (Number.isNaN(time) || !readQuota(quota)) return;
     if (this.quota && Date.parse(this.quota.at) > time) return;
     this.quota = { at, quota };
   }
@@ -252,11 +257,11 @@ export class UsageStore {
     if (!isObj(doc.files) || !isObj(doc.days) || !isObj(doc.own)) return false;
 
     for (const [file, raw] of Object.entries(doc.files)) {
-      if (!isObj(raw) || !isCount(raw.size) || !isCount(raw.mtimeMs) || !isCount(raw.offset)) return false;
+      if (!isMark(raw)) return false;
       this.files.set(file, { size: raw.size, mtimeMs: raw.mtimeMs, offset: raw.offset });
     }
     for (const [day, rawTools] of Object.entries(doc.days)) {
-      if (!DAY.test(day) || !isObj(rawTools)) return false;
+      if (!isDay(day) || !isObj(rawTools)) return false;
       for (const [tool, rawModels] of Object.entries(rawTools)) {
         if (!isTool(tool) || !isObj(rawModels)) return false;
         for (const [model, rawTokens] of Object.entries(rawModels)) {

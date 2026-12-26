@@ -284,3 +284,60 @@ test('nothing but numbers, names, ids and days is written', (t) => {
   const doc = JSON.parse(fs.readFileSync(path.join(dir, TOTALS), 'utf8'));
   assert.deepEqual(Object.keys(doc).sort(), ['codexQuota', 'days', 'files', 'own', 'v', 'zone']);
 });
+
+test('a row whose day is not a calendar day is not counted and does not endanger what is saved', (t) => {
+  const dir = tmp(t);
+  // Behaves like the office day function: it does not pad a year below 1000 or above 9999.
+  const loose = (iso: string): string | undefined => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return undefined;
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  };
+  assert.equal(loose('0001-01-01T00:00:00Z'), '1-01-01');
+  const s = make(dir, 'UTC', loose);
+  assert.equal(s.add('claude', '/f/a', row('good', '2026-01-05T10:00:00Z', 'model-a', { input: 3 })), true);
+  assert.equal(s.add('claude', '/f/a', row('zero', '0001-01-01T00:00:00Z', 'model-a', { input: 9 })), false);
+  assert.equal(s.add('claude', '/f/a', row('far', '+010000-01-01T00:00:00Z', 'model-a', { input: 9 })), false);
+  s.replaceFile('grok', '/f/g', [row('g1', '0001-01-01T00:00:00Z', 'model-a', { input: 9 }), row('g2', '2026-01-05T10:00:00Z', 'model-a', { input: 1 })]);
+  s.save();
+  const again = make(dir, 'UTC', loose);
+  again.load();
+  assert.deepEqual(again.today('claude', '2026-01-05'), tokens({ input: 3 }));
+  assert.deepEqual(again.today('grok', '2026-01-05'), tokens({ input: 1 }));
+  assert.equal(fs.existsSync(path.join(dir, TOTALS)), true);
+  assert.equal(fs.existsSync(path.join(dir, IDS)), true);
+});
+
+test('a mark load would refuse is never saved', (t) => {
+  const dir = tmp(t);
+  const s = make(dir);
+  s.add('claude', '/f/a', row('good', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
+  s.setMark('/f/a', { size: 10, mtimeMs: 5, offset: 4 });
+  s.setMark('/f/a', { size: 10, mtimeMs: 5, offset: -1 });
+  s.setMark('/f/a', { size: 1.5, mtimeMs: 5, offset: 1 });
+  s.setMark('/f/a', { size: 1, mtimeMs: Number.NaN, offset: 1 });
+  s.setMark('/f/b', { size: 10, mtimeMs: -86400000, offset: 4 });
+  s.setMark('/f/c', { size: -1, mtimeMs: 5, offset: 4 });
+  assert.deepEqual(s.mark('/f/a'), { size: 10, mtimeMs: 5, offset: 4 });
+  assert.deepEqual(s.mark('/f/b'), { size: 10, mtimeMs: -86400000, offset: 4 });
+  assert.equal(s.mark('/f/c'), undefined);
+  s.save();
+  const again = make(dir);
+  again.load();
+  assert.deepEqual(again.today('claude', '2026-01-05'), tokens({ input: 3 }));
+  assert.deepEqual(again.mark('/f/b'), { size: 10, mtimeMs: -86400000, offset: 4 });
+});
+
+test('a codex quota reading or token counts load would refuse are not stored', (t) => {
+  const dir = tmp(t);
+  const s = make(dir);
+  s.add('claude', '/f/a', row('good', '2026-01-05T10:00:00Z', 'model-a', { input: 3 }));
+  s.setCodexQuota('2026-01-05T10:00:00Z', { state: 'bogus' } as unknown as ToolQuota);
+  assert.equal(s.codexQuota(), null);
+  assert.equal(s.add('claude', '/f/a', row('bad', '2026-01-05T10:00:00Z', 'model-a', { input: -1 })), false);
+  assert.equal(s.add('claude', '/f/a', row('bad2', '2026-01-05T10:00:00Z', 'model-a', { input: Number.NaN })), false);
+  s.save();
+  const again = make(dir);
+  again.load();
+  assert.deepEqual(again.today('claude', '2026-01-05'), tokens({ input: 3 }));
+});
