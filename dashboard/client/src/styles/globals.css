@@ -1,19 +1,19 @@
 :root {
-  --bg-color: #0d1117;
-  --sidebar-bg: #161b22;
-  --card-bg: #21262d;
-  --card-bg-elevated: #262c36;
-  --text-primary: #c9d1d9;
-  --text-secondary: #8b949e;
-  --text-muted: #6e7681;
-  --accent-color: #58a6ff;
-  --accent-cyan: #22d3ee;
-  --border-color: #30363d;
-  --status-success: #238636;
-  --status-error: #da3633;
-  --status-warning: #d29922;
-  --status-running: #1f6feb;
-  --status-queued: #8b949e;
+  --bg-color: var(--bg);
+  --sidebar-bg: var(--surface-solid);
+  --card-bg: var(--surface-solid);
+  --card-bg-elevated: var(--surface-raised);
+  --text-primary: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-color: var(--tone-pick);
+  --accent-cyan: var(--tone-done);
+  --border-color: var(--rim);
+  --status-success: var(--tone-done);
+  --status-error: var(--tone-problem);
+  --status-warning: var(--tone-you);
+  --status-running: var(--g-work);
+  --status-queued: var(--text-3);
 }
 
 * {
@@ -22,7 +22,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   background-color: var(--bg-color);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -446,7 +446,7 @@ body {
 .status-waiting_review { background-color: color-mix(in srgb, var(--accent-cyan) 70%, #000); color: white; }
 .status-cancelled { background-color: #4b5563; color: #e5e7eb; }
 /* status.yaml phase shown as the contract value, not a label. */
-.phase-code { font-family: ui-monospace, 'SF Mono', monospace; font-size: 0.92em; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--border-color) 55%, transparent); }
+.phase-code { font-family: var(--font-mono); font-size: 0.92em; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--border-color) 55%, transparent); }
 
 .sidebar-footer {
   padding: 12px;
@@ -890,7 +890,7 @@ body {
 }
 
 .knowledge-review-repos {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -1047,7 +1047,7 @@ body {
 }
 
 .knowledge-path-list {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.6;
   color: var(--text-secondary);
@@ -1056,7 +1056,7 @@ body {
 
 .knowledge-note-path {
   display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-muted);
   overflow-wrap: anywhere;
@@ -1648,7 +1648,7 @@ body {
 .log-terminal {
   background-color: var(--bg-color);
   color: var(--text-primary);
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.55;
   padding: 16px;
@@ -1846,7 +1846,7 @@ body {
 .dialog-task {
   font-size: 12px;
   color: var(--text-secondary);
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 .dialog-body {
@@ -2858,14 +2858,14 @@ body {
 .desktop-handoff .dialog-header { position: sticky; top: 0; z-index: 1; background: var(--sidebar-bg); }
 .handoff-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .handoff-fields > div { display: grid; gap: 6px; }
-.handoff-prompt { font: 12px/1.6 monospace; resize: vertical; }
+.handoff-prompt { font: 12px/1.6 var(--font-mono); resize: vertical; }
 .handoff-help { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .handoff-status { margin: 0; color: #8fe7f4; font-size: 12px; line-height: 1.5; }
 .cli-panel { border-top: 1px solid var(--border-color); padding-top: 14px; display: grid; gap: 10px; }
 .cli-command { overflow-wrap: anywhere; color: #8fe7f4; font-size: 12px; }
 .cli-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .cli-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
-.cli-output { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-color); padding: 12px; font: 11px/1.6 monospace; }
+.cli-output { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-color); padding: 12px; font: 11px/1.6 var(--font-mono); }
 /* Launches (Monitor › Start or open task › Run, Knowledge › Run re-check now) */
 .launch-status { display: grid; gap: 8px; border-left: 3px solid var(--status-running); padding-left: 12px; }
 .launch-status.launch-succeeded { border-left-color: var(--status-success); }
