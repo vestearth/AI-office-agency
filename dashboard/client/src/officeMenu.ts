@@ -7,6 +7,7 @@ export type OfficeMenu = OfficeSettingsView['menu'];
 type UrlState = { tab: DashboardSection | null; run: string | null; panel: DashboardPanel };
 
 export const NO_OFFICE: OfficeSettingsView = {
+  name: 'AI Dev Office',
   projects: [],
   menu: { release: false, knowledge: false, signals: false },
   links: [],

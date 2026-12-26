@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { destinationBranch, emptyOfficeSettings, loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, startRefusal, worktreePolicy } from './officeSettings';
+import { destinationBranch, destinationFor, emptyOfficeSettings, loadOfficeSettings, officeSettingsView, parseOfficeSettings, projectForPrefix, startRefusal, worktreePolicy } from './officeSettings';
 import { REAL_OFFICE } from '../testing/officeFixture';
 
 const OFFICE = '/office';
@@ -13,7 +13,7 @@ const tmpOffice = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-settings-'
 
 test('no file: the dashboard runs with nothing configured and reports no problem', () => {
   assert.deepEqual(loadOfficeSettings(tmpOffice()), {
-    source: null, timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
+    source: null, name: 'AI Dev Office', timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
     links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   });
 });
@@ -44,8 +44,8 @@ test('a full file is read into settings, paths resolved against the office root'
   assert.deepEqual(s.projects, [{
     name: 'Alpha', prefixes: ['AL', 'AX'], readOnlyRepos: ['alpha-ref'], releaseBranches: [],
     repos: [
-      { match: ['alpha-*'], startBranch: 'staging', why: 'office.dashboard.yaml: Alpha repositories matching alpha-* start from staging' },
-      { match: ['alpha-web'], startBranch: 'main', why: 'web ships from main' },
+      { match: ['alpha-*'], startBranch: 'staging', why: 'office.dashboard.yaml: Alpha repositories matching alpha-* start from staging', releaseBranches: null },
+      { match: ['alpha-web'], startBranch: 'main', why: 'web ships from main', releaseBranches: null },
     ],
   }]);
   assert.deepEqual(s.menu, { release: true, knowledgeDir: '/notes', knowledgeScope: 'alpha' });
@@ -100,7 +100,7 @@ test('the client view carries names and switches, never a filesystem path', () =
     projects: [{ name: 'Alpha', prefixes: ['AL'], repos: [{ match: ['alpha-*'], start_branch: 'main' }] }],
     menu: { release: true, knowledge_dir: '../notes' }, prod_signals: 'p.yaml',
   }));
-  assert.deepEqual(view, { projects: [{ name: 'Alpha', prefixes: ['AL'] }], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
+  assert.deepEqual(view, { name: 'AI Dev Office', projects: [{ name: 'Alpha', prefixes: ['AL'] }], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
 });
 
 const REAL_FILE = path.join(REAL_OFFICE, 'office.dashboard.yaml');
@@ -238,3 +238,71 @@ test('an unknown key under office is a rule problem, like any unknown key', () =
   const s = parseOfficeSettings({ office: { tz: 'x' } }, '/o', '/o/f', () => true);
   assert.deepEqual(s.ruleProblems, ['office: unknown key "tz" (ignored)']);
 });
+
+test('office.name is read, trimmed, and shown in the view', () => {
+  const s = parse({ office: { name: '  Alpha Office ' } });
+  assert.equal(s.name, 'Alpha Office');
+  assert.equal(officeSettingsView(s).name, 'Alpha Office');
+  assert.deepEqual(s.problems, []);
+});
+
+test('office.name falls back to AI Dev Office and notes a bad value', () => {
+  const unset = parse({ office: { timezone: 'Asia/Tokyo' } });
+  assert.equal(unset.name, 'AI Dev Office');
+  assert.deepEqual(unset.problems, []);
+  for (const bad of ['', '   ', 'x'.repeat(41), 'two\nlines', 42]) {
+    const s = parse({ office: { name: bad } });
+    assert.equal(s.name, 'AI Dev Office', JSON.stringify(bad));
+    assert.equal(s.problems.length, 1, JSON.stringify(bad));
+    assert.deepEqual(s.ruleProblems, [], JSON.stringify(bad));
+  }
+  assert.equal(parse({ office: { name: 'x'.repeat(40) } }).name, 'x'.repeat(40));
+});
+
+test('a repo group may carry its own release_branches', () => {
+  const s = parse({ projects: [{ name: 'Alpha', prefixes: ['AL'], repos: [
+    { match: ['svc-lib'], start_branch: 'main', why: 'x', release_branches: ['main'] },
+    { match: ['svc-*'], start_branch: 'staging', why: 'x', release_branches: ['staging', 'origin/prod'] },
+    { match: ['other-*'], start_branch: 'main', why: 'x' },
+  ] }] });
+  assert.deepEqual(s.projects[0].repos.map((r) => r.releaseBranches), [['main'], ['staging', 'prod'], null]);
+  assert.deepEqual(s.problems, []);
+});
+
+test('release_branches in a repo group with a non-branch entry is ignored with a note', () => {
+  const s = parse({ projects: [{ name: 'Alpha', prefixes: ['AL'], repos: [
+    { match: ['svc-*'], start_branch: 'main', why: 'x', release_branches: ['main', 'bad..name'] },
+  ] }] });
+  assert.equal(s.projects[0].repos[0].releaseBranches, null);
+  assert.deepEqual(s.problems, ['projects[0].repos[0].release_branches: every entry must be a branch name (ignored)']);
+  assert.deepEqual(s.ruleProblems, []);
+});
+
+test("destinationFor picks the repo group's last branch, then the project's", () => {
+  const withProject = parse({ projects: [{ name: 'Alpha', prefixes: ['AL'], release_branches: ['main', 'staging'], repos: [
+    { match: ['svc-lib'], start_branch: 'main', why: 'x', release_branches: ['main'] },
+    { match: ['svc-*'], start_branch: 'staging', why: 'x', release_branches: ['staging', 'prod'] },
+    { match: ['unset-*'], start_branch: 'main', why: 'x' },
+  ] }] }).projects[0];
+  assert.equal(destinationFor(withProject, 'svc-lib'), 'main');
+  assert.equal(destinationFor(withProject, 'svc-api'), 'prod');
+  assert.equal(destinationFor(withProject, 'unset-one'), 'staging');
+  assert.equal(destinationFor(withProject, 'nothing-matches'), 'staging');
+  const bare = parse({ projects: [{ name: 'Beta', prefixes: ['BE'], repos: [{ match: ['unset-*'], start_branch: 'main', why: 'x' }] }] }).projects[0];
+  assert.equal(destinationFor(bare, 'unset-one'), null);
+  assert.equal(destinationFor(bare, 'nothing-matches'), null);
+});
+
+test("the repository's own office.dashboard.yaml loads without problems and gives the planned destinations",
+  { skip: !fs.existsSync(REAL_FILE) && 'this office has no office.dashboard.yaml' }, () => {
+    const real = loadOfficeSettings(REAL_OFFICE);
+    assert.deepEqual(real.problems.filter((p) => !/^menu\.knowledge_dir: .* does not exist$/.test(p)), []);
+    const games = real.projects.find((p) => p.name === 'Games Labs')!;
+    const slip = real.projects.find((p) => p.name === 'VerifySlip')!;
+    assert.deepEqual(
+      ['shared-lib', 'Games-Labs-backoffice', 'Games-Labs-Wallet', 'api-gateway'].map((r) => destinationFor(games, r)),
+      ['main', 'prod', 'prod', 'prod'],
+    );
+    assert.equal(destinationFor(slip, 'slip-api'), 'prod');
+    assert.equal(real.name, 'AI Dev Office');
+  });

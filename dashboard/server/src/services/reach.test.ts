@@ -13,7 +13,7 @@ process.env.GIT_CONFIG_GLOBAL = '/dev/null';
 process.env.GIT_CONFIG_NOSYSTEM = '1';
 
 const BETA: ProjectSettings = {
-  name: 'Beta', prefixes: ['BE'], repos: [{ match: ['svc-*'], startBranch: 'main', why: 'test' }], readOnlyRepos: [], releaseBranches: ['main', 'prod'],
+  name: 'Beta', prefixes: ['BE'], repos: [{ match: ['svc-*'], startBranch: 'main', why: 'test', releaseBranches: null }], readOnlyRepos: [], releaseBranches: ['main', 'prod'],
 };
 const ALPHA: ProjectSettings = { name: 'Alpha', prefixes: ['AL'], repos: [], readOnlyRepos: [], releaseBranches: [] };
 const TASK = 'TASK-BE-205';

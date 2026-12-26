@@ -112,12 +112,16 @@ read-only, every worktree starts from the repository's default branch (unless
 The top-level keys, all optional:
 
 - `projects`: a list of `name` (required), `prefixes`, `repos` (a list of
-  `match` and `start_branch`, both required, and `why`) and `read_only_repos`.
+  `match` and `start_branch`, both required, `why`, and an optional
+  `release_branches` that follows the same rules as the project's and wins for
+  the repositories that group matches) and `read_only_repos`.
   `start_branch` is a branch on origin, written with or without `origin/`.
   `release_branches` is the list of branches a change passes through, in order
   (the last is the destination), written with or without `origin/`; one bad
   entry drops the whole list.
-- `office`: `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
+- `office`: `name`, the office's display name (one line, 1-40 characters;
+  default AI Dev Office; a bad value is noted and the default is used), and
+  `timezone`, an IANA zone name (`OFFICE_TZ` outranks it; default
   Asia/Bangkok).
 - `menu`: `release`, `knowledge_dir`, `knowledge_scope`.
 - `links`: a list of `label`, `href` (https), `title`.

@@ -5,24 +5,34 @@
 # the repository's default branch, and prompts carry no office rules. A mistake in this file
 # that may drop a rule (an unknown key counts) stops every agent start until it is fixed.
 # office.timezone is the zone for dates and days (OFFICE_TZ overrides it); a project's release_branches
-# lists the branches a change passes through, in order, and the last one is where it ends up.
+# lists the branches a change passes through, in order, and the last one is where it ends up;
+# a repos group may set its own release_branches, which wins for the repositories it matches.
+# office.name is the office's display name (one line, up to 40 characters).
 # Read once when the dashboard server starts: restart it after an edit.
 # Relative paths start from this folder.
 office:
+  name: AI Dev Office
   timezone: Asia/Bangkok
 projects:
   - name: Games Labs
     prefixes: [EAR]
     repos:
-      - match: [shared-lib, Games-Labs-backoffice]
+      - match: [shared-lib]
         start_branch: main
         why: "AGENTS.md Git policy: shared-lib and Games-Labs-backoffice target main"
+        release_branches: [main]
+      - match: [Games-Labs-backoffice]
+        start_branch: main
+        why: "AGENTS.md Git policy: shared-lib and Games-Labs-backoffice target main"
+        release_branches: [main, prod]
       - match: ["Games-Labs-*"]
         start_branch: staging
         why: "AGENTS.md Git policy: Games-Labs-* service repositories target staging, never main"
+        release_branches: [staging, prod]
       - match: [api-gateway]
         start_branch: staging
         why: "AGENTS.md Git policy: api-gateway targets staging, never main"
+        release_branches: [staging, prod]
     read_only_repos: [Games-Lab-Android]
   - name: VerifySlip
     prefixes: [VS]
