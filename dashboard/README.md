@@ -933,13 +933,15 @@ The home page and the older pages are the base. The frame is what is drawn aroun
 - A build holds one frame: the code and styles of the other frame are not in `dist/`. The server does not read `DASHBOARD_FRAME`; it serves the `dist/` that was built
 - `App.tsx` always imports `frame/Frame`. With `DASHBOARD_FRAME=a` the `dashboard-frame` plugin in `client/vite.config.ts` swaps that one file for `frame-a/Frame.tsx`, by the rules in `client/frameChoice.ts`
 
-What a frame must provide (`src/home/seam.test.ts` and `src/home/tokens.test.ts` check every frame folder that exists):
+What a frame must provide. `src/home/seam.test.ts` and `src/home/tokens.test.ts` run over the folders of their `FRAME_DIRS` list that exist (today `frame` and `frame-a`). The six area classes and the count classes (third and fourth bullets) are checked by the home page tests (`src/home/homePage.test.ts`, `src/home/answers.test.ts`), which run against the frame that `DASHBOARD_FRAME` picks, and no other:
 
 - `Frame.tsx` with a default export that takes `FrameProps` from `src/home/frameContract.ts`. That file is the only one of the base a frame may import, and a frame imports nothing from another frame
 - every CSS variable named in `TOKEN_NAMES` (`src/home/tokens.ts`), with text colours that reach 4.5:1 on its own surfaces
 - the skeleton classes `frame-root` (with `data-mode`, `home` or `page`), `frame-home` and `frame-page`, and one class per area of the home layout: `frame-col-center`, `frame-tasks`, `frame-projects`, `frame-days`, `frame-search` and `frame-agents`
-- styles for the two marks the base puts on its own elements: `data-glass="ask"` (the main question card) and `data-dock="detail"` (the detail of the selected task, which a frame may pin)
-- CSS that names no class of the base, creates no stacking context on `.frame-stage` or `.frame-page` (so a dialog of an older page covers the menu), sets no font on the root, and animates only inside `@media (prefers-reduced-motion: no-preference)`
+- one `frame-count` per count card, carrying `data-group`, with the number inside a `frame-count-num`
+- `data-glass="ask"` (the main question card) is a mark the contract asks the frame to style; both frames do, and no test checks it. `data-dock="detail"` (the detail of the selected task) is a mark a frame may style: frame A pins it at the bottom edge on a phone, frame B has no rule for it
+- CSS that names no `.home-…` or `.usage-…` class. The one place a frame styles a class of the app shell is the health line inside `.frame-tools` (`.app-health`, `.app-health-summary` and `.app-health-retry`)
+- CSS that creates no stacking context on `.frame-stage` or `.frame-page` (so a dialog of an older page covers the menu), sets no font on the root, and animates only inside `@media (prefers-reduced-motion: no-preference)`
 
 When the office splits, each set keeps one frame. These steps are done by hand, once per set; they were tried on two copies of `client/` on 2026-12-27 (tests and build pass in both):
 
@@ -952,6 +954,7 @@ When the office splits, each set keeps one frame. These steps are done by hand, 
   2. in `client/src/home/tokens.test.ts`, delete the `'frame-a'` entry of `FRAME_VALUES`
   3. remove the frame choice (below)
 - Remove the frame choice, in both sets: delete `client/frameChoice.ts` and `client/tests/frameChoice.test.ts`. In `client/vite.config.ts` delete the import of `./frameChoice`, the `frame` and `srcDir` constants and the `dashboardFrame` plugin, and take `dashboardFrame` out of `plugins`
+- Delete this section ("Two frames until the office splits") from this README, and reword the comments that still speak of two frames: the first comment of `src/home/seam.test.ts` (names `src/frame/` and `src/frame-a/`), "same point as the other frame" in `src/frame-a/frame.css` (the personal set keeps this file), and the "Frame A" / "Frame B" label in the first comment of the kept `frame.css`
 - `FRAME_DIRS` in `seam.test.ts` and `tokens.test.ts` keeps only the folders that exist, so it needs no change; the name `'frame-a'` can be dropped from both lists
 - Then run `npm test` and `npm run build` in `client/` with `DASHBOARD_FRAME` unset. Until step 2 is done, `tokens.test.ts` fails and names the frame it cannot find
 
