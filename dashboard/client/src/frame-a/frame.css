@@ -117,6 +117,45 @@
   border: 1px solid var(--rim); background: var(--bg);
 }
 
+/* Tablet: two columns, the left panel becomes a row along the bottom, the menu takes its own row. */
+@media (max-width: 1180px) {
+  .frame-main { grid-template-columns: minmax(0, 1fr) 340px; height: auto; }
+  .frame-side { grid-column: 1 / -1; order: 3; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .frame-side .frame-projects { flex: 1 1 280px; overflow: visible; }
+  .frame-side .frame-days { flex: 1 1 280px; margin-top: 0; border-top: 0; }
+  .frame-tasks { max-height: 640px; }
+  .frame-col-center { overflow: visible; }
+  .frame-nav { margin-left: 0; width: 100%; }
+}
+
+/* Older pages scroll inside the frame once it narrows (same point as the other frame). */
+@media (max-width: 820px) {
+  .frame-page { overflow: auto; }
+}
+
+/* Phone: one column in the order of the design doc; the selected task docks at the bottom edge of the screen. */
+@media (max-width: 760px) {
+  .frame-root[data-mode="page"] { height: auto; min-height: 100vh; overflow: visible; }
+  .frame-root[data-mode="page"] .frame-shell { height: auto; }
+  .frame-shell { padding: 8px 8px 16px; }
+  .frame-root[data-mode="page"] .frame-shell { padding: 8px; }
+  .frame-stage { padding: 8px; border-radius: 20px; }
+  .frame-counts { width: 100%; margin: 0; justify-content: space-between; }
+  .frame-count { padding: 3px 8px; }
+  .frame-menu { flex-wrap: wrap; }
+  .frame-menu-entry { position: static; }
+  .frame-sheet { left: 8px; right: 8px; min-width: 0; }
+  .frame-main { display: contents; }
+  .frame-col-center { order: 1; }
+  .frame-search { order: 2; }
+  .frame-tasks { order: 3; max-height: none; overflow: visible; }
+  .frame-side { order: 4; }
+  .frame-side .frame-days { flex-basis: 100%; padding: 0 14px 12px; }
+  .frame-agents { order: 5; }
+  .frame-foot { order: 6; }
+  .frame-tasks [data-dock="detail"] { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; border-radius: 0 0 16px 16px; }
+}
+
 /* One beat when the page opens. Not filled forwards: a kept animation would cut the glass off from the light behind it. */
 @media (prefers-reduced-motion: no-preference) {
   .frame-home, .frame-light { animation: frame-open .5s cubic-bezier(.2,.7,.2,1) backwards; }
