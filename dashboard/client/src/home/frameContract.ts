@@ -31,7 +31,11 @@ export interface FrameCount {
 /**
  * The areas of the home layout. `counts` carries all six groups; the frame decides how many to draw.
  * An element of the base that wants the frosted glass of the main question card carries
- * `data-glass="ask"`; the frame styles it.
+ * `data-glass="ask"`; the frame styles it. The base marks the detail of the selected task with
+ * `data-dock="detail"`; a frame may dock it (pin it beside or below the lists).
+ *
+ * Structural classes a frame must provide: `frame-root` (carries `data-mode`, "home" or "page"),
+ * `frame-home` and `frame-page`. The base CSS in home/home.css and usage/usage.css names `.frame-home`.
  */
 export interface FrameHome {
   counts: FrameCount[]

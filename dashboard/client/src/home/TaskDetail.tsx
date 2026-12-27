@@ -13,7 +13,7 @@ export interface TaskDetailProps {
 export default function TaskDetail({ task, timeZone, renderHold, onOpenFull }: TaskDetailProps) {
   if (!task) return null
   return (
-    <section className="home-detail" aria-label={task.shortId}>
+    <section className="home-detail" data-dock="detail" aria-label={task.shortId}>
       <h3 tabIndex={-1}>{task.title !== '' ? task.title : task.taskId}</h3>
       <dl>
         <dt>{PAGE_LABEL.waiting}</dt><dd>{reasonText(task, timeZone)}</dd>
