@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { config } from './config';
 import healthRoutes from './routes/health';
@@ -19,9 +20,12 @@ import authorizationRoutes from './routes/authorizations';
 import officeRoutes from './routes/office';
 import homeRoutes, { homeBusy, freshHomeView } from './routes/home';
 import { homeActionRoutes } from './routes/homeActions';
+import { usageRoutes } from './routes/usage';
+import { createUsageService } from './services/usage/runtime';
+import type { UsageService } from './services/usage/service';
 import { officeSettings } from './office';
 import { SETTINGS_FILE_NAME, startRefusal } from './services/officeSettings';
-import { localDay, setOfficeTimeZone } from './services/officeTime';
+import { dayOf, localDay, officeTimeZone, setOfficeTimeZone } from './services/officeTime';
 import { resolveGrantor } from './services/authorizationGrants';
 import { globalWatcher } from './services/watcher';
 import { globalScanner } from './services/runScanner';
@@ -73,6 +77,25 @@ app.use('/api/home', homeActionRoutes({
   home: freshHomeView,
   today: () => localDay(Date.now()),
   by: async () => (await resolveGrantor(config.aiOfficeRoot)).actor ?? 'operator',
+}));
+// The usage store and service are built on the first request that needs them, then reused.
+let usageService: UsageService | undefined;
+app.use('/api/usage', usageRoutes({
+  settings: officeSettings.aiUsage,
+  service: () => {
+    const usage = officeSettings.aiUsage;
+    if (!usage) throw new Error('ai_usage is not set up');
+    usageService ??= createUsageService({
+      home: os.homedir(),
+      cacheDir: config.usageCacheDir,
+      zone: officeTimeZone(),
+      dayOf: (iso) => dayOf(iso),
+      tools: usage.tools,
+      prices: usage.prices,
+      today: () => localDay(Date.now()),
+    });
+    return usageService;
+  },
 }));
 
 // Serve the built client same-origin when a build exists. Guarded on the dist

@@ -1,0 +1,86 @@
+/* AI usage: the quota card (home strip and usage page) and the usage page. Like home.css, colours and
+   fonts come only from the frame's tokens (var(--...)), never from a value written here. */
+
+/* The quota card. */
+.usage-card { display: block; padding: 8px 14px 10px; color: var(--text-1); font: 13.5px/1.5 var(--font-sans); text-decoration: none; }
+.usage-card p { margin: 0; }
+.home-lane .usage-card { border-top: 1px solid var(--rim); }
+.home-lane .usage-card:hover { background: var(--rim); }
+/* The lane clips what is outside it, so the ring goes inside. */
+.frame-home .usage-card:focus-visible { outline-offset: -2px; }
+.usage-windows { margin: 0; padding: 0; list-style: none; }
+/* A stale reading: its bars and numbers recede; the label that says so (.usage-stale) keeps its contrast. */
+.usage-old { opacity: .6; }
+.usage-window { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 44px; gap: 0 10px; align-items: center; padding: 2px 0; }
+.usage-window > :first-child { color: var(--text-2); }
+.usage-bar { height: 6px; overflow: hidden; border-radius: 3px; background: var(--rim-strong); }
+.usage-bar-fill { height: 100%; border-radius: 3px; }
+.usage-ok { background: var(--usage-ok); }
+.usage-warn { background: var(--usage-warn); }
+.usage-full { background: var(--usage-full); }
+.usage-num { font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.usage-when, .usage-reset { grid-column: 2 / -1; font-size: 12.5px; color: var(--text-2); }
+.usage-state { color: var(--text-2); }
+.usage-hint { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.usage-detail { overflow: hidden; font-size: 12.5px; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
+.usage-foot { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12.5px; color: var(--text-3); }
+.usage-card .usage-foot { margin-top: 4px; }
+.usage-stale { color: var(--tone-you); }
+
+/* The page. It scrolls down inside the frame and never sideways; only a table box scrolls sideways. */
+.usage-page {
+  display: flex; flex-direction: column; flex: 1; gap: 12px; min-width: 0; min-height: 0; padding: 16px; overflow: hidden auto;
+  color: var(--text-1); font: 14px/1.6 var(--font-sans);
+}
+.usage-page :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
+.usage-page p { margin: 0; }
+.usage-page > * { flex: none; }
+.usage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.usage-head h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.45; }
+.usage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.usage-ranges { display: flex; gap: 6px; }
+.usage-btn {
+  min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--rim-strong); background: var(--rim);
+  color: var(--text-1); font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer;
+}
+.usage-btn:hover { border-color: var(--text-2); }
+.usage-btn[aria-pressed="true"] { border-color: var(--tone-pick); background: var(--surface-raised); font-weight: 600; }
+.usage-toggle { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13.5px; color: var(--text-2); cursor: pointer; }
+.usage-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--tone-pick); }
+.usage-failed {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 14px; border-radius: 12px;
+  background: var(--surface-panel); border: 1px solid var(--tone-problem);
+}
+.usage-scan, .usage-note, .usage-empty { font-size: 13px; color: var(--text-2); }
+
+/* One section per tool: the card beside its chart and table. */
+.usage-tool {
+  display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); overflow: hidden;
+  border-radius: 16px; background: var(--surface-panel); border: 1px solid var(--rim);
+}
+.usage-side { min-width: 0; border-right: 1px solid var(--rim); }
+.usage-side h2 { margin: 0; padding: 8px 14px; font: 500 14px/1.6 var(--font-mono); background: var(--surface-raised); border-bottom: 1px solid var(--rim); }
+.usage-days { min-width: 0; padding: 12px 14px; }
+.usage-chart { margin: 0 0 12px; }
+.usage-chart svg { display: block; width: 100%; height: 120px; border-block: 1px solid var(--rim); }
+.usage-day-main { fill: var(--g-work); }
+.usage-day-cache { fill: var(--g-work); fill-opacity: .3; }
+.usage-axis, .usage-dates { font: 12px/1.6 var(--font-mono); color: var(--text-3); }
+.usage-dates { display: flex; justify-content: space-between; gap: 12px; }
+.usage-table-box { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--rim-strong) transparent; }
+.usage-page .usage-table-box:focus-visible { outline-offset: -2px; }
+.usage-table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.usage-table th, .usage-table td { padding: 5px 10px; border-bottom: 1px solid var(--rim); text-align: right; font: 13px/1.6 var(--font-mono); font-variant-numeric: tabular-nums; }
+.usage-table thead th { font-family: var(--font-sans); color: var(--text-2); }
+.usage-table th:first-child { padding-left: 0; text-align: left; }
+.usage-table th:last-child, .usage-table td:last-child { padding-right: 0; }
+.usage-page .usage-note { margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .usage-tool { grid-template-columns: minmax(0, 1fr); }
+  .usage-side { border-right: 0; border-bottom: 1px solid var(--rim); }
+}
+
+@media (max-width: 760px) {
+  .usage-page { padding: 12px; }
+}

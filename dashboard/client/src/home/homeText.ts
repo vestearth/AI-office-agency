@@ -46,6 +46,7 @@ export const MENU_LABEL: Record<string, string> = {
   'all-tasks': 'งานทั้งหมด',
   attention: 'เรื่องที่ต้องดู',
   operations: 'สั่งงาน',
+  usage: 'การใช้ AI',
   knowledge: 'ความรู้',
   office3d: '3D Office',
 }

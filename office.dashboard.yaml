@@ -59,3 +59,33 @@ links:
 prod_signals: dashboard/config/prod-signals.yaml
 agent_rules:
   - "Do not scale *-prod ECS above 0 or start RDS without the operator's approval."
+# ai_usage: which AI tools the usage page reads (claude, codex, grok); share: true lets the
+# page be shared (default false). prices are US dollars per million tokens, per model, with
+# input, cache_read, cache_write, cache_write_1h and output; put a source link and the date
+# of the price on a comment beside each one. No price here means no cost is shown.
+ai_usage:
+  tools: [claude, codex, grok]
+  prices:
+    # Anthropic list prices, read 2026-12-27 from
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    # (cache_write = 5-minute write, cache_write_1h = 1-hour write, cache_read = hits).
+    claude-fable-5-2: { input: 8, cache_read: 0.2, cache_write: 10, cache_write_1h: 16, output: 40 }
+    claude-fable-5-1: { input: 10, cache_read: 0.25, cache_write: 12.5, cache_write_1h: 20, output: 50 }
+    claude-opus-5-6: { input: 4, cache_read: 0.2, cache_write: 5, cache_write_1h: 8, output: 20 }
+    claude-opus-5-5: { input: 4, cache_read: 0.2, cache_write: 5, cache_write_1h: 8, output: 20 }
+    claude-sonnet-5-5: { input: 2, cache_read: 0.1, cache_write: 2.5, cache_write_1h: 4, output: 10 }
+    claude-sonnet-5: { input: 2, cache_read: 0.2, cache_write: 2.5, cache_write_1h: 4, output: 10 }
+    # Haiku 5.5 is priced by prompt length; these are the prices for prompts up to 100,000
+    # tokens. A longer prompt costs five times as much, so this estimate is a lower bound.
+    claude-haiku-5-5: { input: 0.1, cache_read: 0.01, cache_write: 0.125, cache_write_1h: 0.2, output: 0.5 }
+    claude-haiku-4-5-20251001: { input: 1, cache_read: 0.1, cache_write: 1.25, cache_write_1h: 2, output: 5 }
+    # OpenAI list prices, read 2026-12-27 from https://developers.openai.com/api/docs/pricing
+    # (Standard speed, Short context: requests up to 272,000 input tokens; longer requests
+    # cost more). Codex logs record no cache writes, so no write price is set.
+    gpt-6.3-astra: { input: 8, cache_read: 0.4, output: 40 }
+    gpt-6.2-sol: { input: 2, cache_read: 0.1, output: 10 }
+    # xAI list prices, read 2026-12-27 from https://docs.grok.com/developers/pricing
+    # (short context: prompts under 200,000 tokens; longer prompts cost twice as much).
+    grok-4.7: { input: 2, cache_read: 0.5, output: 6 }
+    grok-4.6: { input: 2, cache_read: 0.5, output: 6 }
+    # No list price found for: codex-auto-review, default (Grok's unnamed model).

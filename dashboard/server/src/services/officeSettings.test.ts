@@ -14,7 +14,7 @@ const tmpOffice = () => fs.mkdtempSync(path.join(os.tmpdir(), 'office-settings-'
 test('no file: the dashboard runs with nothing configured and reports no problem', () => {
   assert.deepEqual(loadOfficeSettings(tmpOffice()), {
     source: null, name: 'AI Dev Office', timezone: null, projects: [], menu: { release: false, knowledgeDir: null, knowledgeScope: null },
-    links: [], prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
+    links: [], aiUsage: null, prodSignalsFile: null, agentRules: [], problems: [], ruleProblems: [],
   });
 });
 
@@ -100,7 +100,7 @@ test('the client view carries names and switches, never a filesystem path', () =
     projects: [{ name: 'Alpha', prefixes: ['AL'], repos: [{ match: ['alpha-*'], start_branch: 'main' }] }],
     menu: { release: true, knowledge_dir: '../notes' }, prod_signals: 'p.yaml',
   }));
-  assert.deepEqual(view, { name: 'AI Dev Office', projects: [{ name: 'Alpha', prefixes: ['AL'] }], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
+  assert.deepEqual(view, { name: 'AI Dev Office', projects: [{ name: 'Alpha', prefixes: ['AL'] }], menu: { release: true, knowledge: true, signals: true, usage: false }, links: [], problems: [] });
 });
 
 const REAL_FILE = path.join(REAL_OFFICE, 'office.dashboard.yaml');
@@ -305,4 +305,59 @@ test("the repository's own office.dashboard.yaml loads without problems and give
     );
     assert.equal(destinationFor(slip, 'slip-api'), 'prod');
     assert.equal(real.name, 'AI Dev Office');
+  });
+
+test('ai_usage is null when the section is absent, and the menu hides usage', () => {
+  const s = parse({ projects: [] });
+  assert.equal(s.aiUsage, null);
+  assert.deepEqual(s.problems, []);
+  assert.equal(officeSettingsView(s).menu.usage, false);
+});
+
+test('ai_usage reads tools, share and prices', () => {
+  const s = parse({ ai_usage: { tools: ['claude', 'grok'], share: true, prices: { 'model-a': { input: 3, cache_read: 0.3, output: 15 } } } });
+  assert.deepEqual(s.aiUsage, { tools: ['claude', 'grok'], share: true, prices: { 'model-a': { input: 3, cacheRead: 0.3, output: 15 } } });
+  assert.deepEqual(s.problems, []);
+  assert.equal(officeSettingsView(s).menu.usage, true);
+});
+
+test('unknown and repeated tools are dropped with a note', () => {
+  const s = parse({ ai_usage: { tools: ['claude', 'gemini', 'claude'] } });
+  assert.deepEqual(s.aiUsage?.tools, ['claude']);
+  assert.equal(s.problems.length, 2);
+  assert.match(s.problems[0], /ai_usage\.tools: "gemini" is not a tool/);
+  assert.match(s.problems[1], /ai_usage\.tools: "claude" is listed more than once/);
+  assert.deepEqual(s.ruleProblems, []);
+});
+
+test('share that is not a boolean falls back to false with a note', () => {
+  const s = parse({ ai_usage: { tools: ['claude'], share: 'yes' } });
+  assert.equal(s.aiUsage?.share, false);
+  assert.deepEqual(s.problems, ['ai_usage.share: must be true or false (ignored)']);
+  assert.equal(parse({ ai_usage: { tools: ['claude'] } }).aiUsage?.share, false);
+});
+
+test("a price that is negative or not a number is dropped with a note; the model's other prices stay", () => {
+  const s = parse({ ai_usage: { tools: ['claude'], prices: { 'model-a': { input: -1, output: 'free', cache_read: 0.3, cache_write: 3.75, cache_write_1h: 6, bogus: 1 } } } });
+  assert.deepEqual(s.aiUsage?.prices, { 'model-a': { cacheRead: 0.3, cacheWrite: 3.75, cacheWrite1h: 6 } });
+  assert.deepEqual(s.problems, [
+    'ai_usage.prices.model-a.input: must be a number of at least 0 (ignored)',
+    'ai_usage.prices.model-a.output: must be a number of at least 0 (ignored)',
+    'ai_usage.prices.model-a: unknown key "bogus" (ignored)',
+  ]);
+  assert.deepEqual(s.ruleProblems, []);
+});
+
+test('an empty tools list hides the menu entry', () => {
+  const s = parse({ ai_usage: { tools: [] } });
+  assert.deepEqual(s.aiUsage, { tools: [], share: false, prices: {} });
+  assert.equal(officeSettingsView(s).menu.usage, false);
+});
+
+test("the repository's own office.dashboard.yaml enables the three tools and reads without a note",
+  { skip: !fs.existsSync(REAL_FILE) && 'this office has no office.dashboard.yaml' }, () => {
+    const real = loadOfficeSettings(REAL_OFFICE);
+    assert.deepEqual(real.aiUsage?.tools, ['claude', 'codex', 'grok']);
+    assert.equal(real.aiUsage?.share, false);
+    assert.deepEqual(real.problems.filter((p) => p.startsWith('ai_usage')), []);
   });

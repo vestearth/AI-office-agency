@@ -133,3 +133,11 @@ describe('the home page is the start page', () => {
     }
   });
 });
+
+describe('the AI usage page in the URL', () => {
+  it('?tab=usage opens the usage page', () => {
+    expect(parseUrlState('?tab=usage')).toEqual({ tab: 'usage', run: null, panel: null });
+    expect(parseUrlState('?tab=usage&view=operations').panel).toBeNull();
+    expect(defaultPanel('usage')).toBeNull();
+  });
+});

@@ -9,14 +9,16 @@ export type OfficeMenu = OfficeSettingsView['menu'];
 export const NO_OFFICE: OfficeSettingsView = {
   name: 'AI Dev Office',
   projects: [],
-  menu: { release: false, knowledge: false, signals: false },
+  menu: { release: false, knowledge: false, signals: false, usage: false },
   links: [],
   problems: [],
 };
 
 export function visibleSections(menu: OfficeMenu | null): (typeof DASHBOARD_SECTIONS)[number][] {
   // The old header has no home tab; the frame draws its own menu (frameMenu).
-  return DASHBOARD_SECTIONS.filter((section) => section.id !== 'home' && (section.id !== 'knowledge' || menu?.knowledge === true));
+  return DASHBOARD_SECTIONS.filter((section) => section.id !== 'home'
+    && (section.id !== 'knowledge' || menu?.knowledge === true)
+    && (section.id !== 'usage' || menu?.usage === true));
 }
 
 export function insightsOptions(menu: OfficeMenu | null): { id: 'readiness' | null; label: string }[] {
@@ -29,6 +31,7 @@ export function insightsOptions(menu: OfficeMenu | null): { id: 'readiness' | nu
 export function allowedState(state: UrlState, menu: OfficeMenu | null): UrlState {
   if (!menu) return state;
   if (state.tab === 'knowledge' && !menu.knowledge) return { tab: 'home', run: state.run, panel: null };
+  if (state.tab === 'usage' && !menu.usage) return { tab: 'home', run: state.run, panel: null };
   if (state.panel === 'readiness' && !menu.release) return { ...state, panel: null };
   return state;
 }
@@ -50,6 +53,7 @@ export function frameMenu(view: OfficeSettingsView): MenuEntry[] {
     entry('all-tasks', page('monitor')),
     entry('attention', page('command', 'attention')),
     entry('operations', page('command', 'operations')),
+    ...(view.menu.usage ? [entry('usage', page('usage'))] : []),
     ...(view.menu.knowledge ? [entry('knowledge', page('knowledge'))] : []),
     entry('office3d', page('command', 'office')),
     ...view.links.map((link, i): MenuEntry => ({ id: `link:${i}`, target: null, href: link.href, children: [] })),
@@ -69,6 +73,7 @@ export function activeMenuId(state: UrlState): { top: string; child: string | nu
     case 'analytics': return { top: state.panel === 'readiness' ? 'release' : 'overview', child: null };
     case 'monitor': return { top: 'more', child: 'all-tasks' };
     case 'knowledge': return { top: 'more', child: 'knowledge' };
+    case 'usage': return { top: 'more', child: 'usage' };
     case 'command':
       return { top: 'more', child: state.panel === 'operations' ? 'operations' : state.panel === 'office' ? 'office3d' : 'attention' };
   }

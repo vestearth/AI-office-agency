@@ -55,6 +55,9 @@ const FRAME_B: Record<string, string> = {
   '--g-hold': '#8d89a3',
   '--g-quiet': 'var(--tone-problem)',
   '--g-close': 'var(--tone-done)',
+  '--usage-ok': 'var(--g-other)',
+  '--usage-warn': 'var(--tone-you)',
+  '--usage-full': 'var(--tone-problem)',
   '--rail-from': '#6657f5',
   '--rail-to': '#3b2db8',
   '--rail-width': '68px',
@@ -85,6 +88,7 @@ const LEGACY: Record<string, string> = {
 describe('frame tokens', () => {
   it('the frame defines every token the base uses', () => {
     expect(TOKEN_NAMES.length).toBeGreaterThan(0)
+    expect(TOKEN_NAMES).toEqual(expect.arrayContaining(['--usage-ok', '--usage-warn', '--usage-full']))
     for (const name of TOKEN_NAMES) expect(tokens.has(name), name).toBe(true)
   })
 

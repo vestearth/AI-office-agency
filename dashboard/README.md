@@ -46,6 +46,8 @@ To pass Vite dev-server flags to the client, put them after `--`:
 npm run dev -- --host
 ```
 
+Pages opened through the dev server by a LAN address reach the API with that address as their Host, so routes that only answer this machine (the AI usage routes) refuse them; `http://localhost:3000` is unaffected.
+
 Or separately:
 
 ```bash
@@ -88,6 +90,7 @@ DASHBOARD_CHAINS_FILE=               # optional; default <tmp>/ai-dev-office-das
 DASHBOARD_NEW_TASKS_FILE=            # optional; default <tmp>/ai-dev-office-dashboard/launches/new-tasks-<root hash>.json
 DASHBOARD_SETTINGS_FILE=             # optional; absolute path; default <AI_OFFICE_ROOT>/office.dashboard.yaml
 DASHBOARD_REPOS_DIR=                 # optional; the local clones the home view reads; default the folder that holds AI_OFFICE_ROOT
+DASHBOARD_USAGE_CACHE_DIR=           # optional; where the AI usage totals are kept; default ~/.cache/ai-dev-office-dashboard
 ```
 
 Use `server/.env.example` as the starting point.
@@ -127,6 +130,14 @@ The top-level keys, all optional:
 - `links`: a list of `label`, `href` (https), `title`.
 - `prod_signals`: the path of the production-signals config.
 - `agent_rules`: a list of lines added to every task prompt.
+- `ai_usage`: `tools`, a list of `claude`, `codex` and `grok` (an unknown or
+  repeated name is dropped and noted; an empty list hides the Usage menu entry),
+  `share`, `true` or `false` (default `false`), and `prices`, a map from model
+  name to `input`, `cache_read`, `cache_write`, `cache_write_1h` and `output`,
+  each a number of at least 0 in US dollars per million tokens (a bad value is
+  dropped and noted, the model's other prices stay). Without the section the
+  Usage menu entry is hidden. Problems in this section are noted only; they
+  never stop an agent start. Keep a source link and a date beside every price.
 
 A bad entry or an unknown key is ignored and reported as a problem, at every
 level; so is a file that cannot be parsed, a file whose top level is not a
@@ -911,3 +922,47 @@ What the check does not know:
 - Only a revert that names an evidence commit is seen: a revert of its cherry-picked copy is not, and a change that was reverted and landed again stays `unknown`
 - Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in a gate field)
 - The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1
+
+## AI usage
+
+### Turn on Claude quota collection
+
+Claude Code gives its quota (the 5-hour and 7-day windows) only to the status line command, so the dashboard cannot ask for it. `scripts/claude-usage-snapshot.sh` takes it from there: it reads the status line JSON on stdin, keeps `rate_limits.five_hour` and `rate_limits.seven_day`, and writes them to `~/.claude/usage-snapshot.json` (set `CLAUDE_USAGE_SNAPSHOT` to use another path). The file is written to a temporary file in the same folder and renamed, the folder is never created, and the script prints nothing and always exits 0, so it cannot break your status line. It needs `jq`.
+
+Each person does this on their own machine. In your own `~/.claude/statusline.sh`, add one line right after the `input=$(cat)` line:
+
+```bash
+printf '%s' "$input" | <path>/scripts/claude-usage-snapshot.sh
+```
+
+`<path>` is the absolute path of this repository. Nothing edits your status line for you.
+
+### Who can see the numbers
+
+The numbers describe the person whose machine runs the server, so by default only requests from that same machine are answered. A request is local when its socket address is `127.0.0.1`, `::1` or `::ffff:127.0.0.1`, every address in its `X-Forwarded-For` header (if it has one) is one of those too, and its `Host` header names this machine (`localhost`, `127.0.0.1` or `[::1]`, with or without a port). The forwarding header can only refuse a request, never make a remote one local, and the Host check stops a web page whose name was re-pointed at this machine from reading the numbers through your browser. A request that fails any of these gets 403 (`local_only`) and its screens hide the feature. A proxy or tunnel on the same machine that rewrites `Host` and adds no `X-Forwarded-For` (a default nginx `proxy_pass`, or SSH port forwarding) looks local, so do not expose the dashboard that way unless that is intended. To let other machines see the numbers, set `ai_usage.share: true` in the office settings file. An office without an `ai_usage` section (or with an empty `tools` list) answers 404 (`not_set_up`).
+
+The dev server's proxy forwards the original address (`xfwd`), so opening the Vite page from another machine is refused as well.
+
+### Where the totals are kept
+
+Daily totals are kept in `~/.cache/ai-dev-office-dashboard/` (two files), outside the repository. They hold per-day token totals by tool and model, the model names, session file paths with how far each was read, message ids (the ids file), and the latest Codex quota reading including the plan name. They never hold conversation text. Set `DASHBOARD_USAGE_CACHE_DIR` to use another folder.
+
+The tools delete their own old logs, so these files can hold days that cannot be counted again, and the server never deletes them. Totals it cannot use (damaged, or written by another version) are renamed to `ai-usage-v1.json.old` and `ai-usage-ids-v1.txt.old`, replacing an earlier `.old` pair, and counting starts again. A file that is there but cannot be read is left as it is: the routes answer 500 until it can be read. A folder belongs to one office time zone: changing the zone starts the totals again and keeps the previous files as `.old`.
+
+### Routes
+
+- `GET /api/usage/summary` answers the quota of each tool and today's totals.
+- `GET /api/usage?days=7|30|90` answers the daily rows for that many days (default 30; any other value is 400 `bad_days`).
+
+Both answer 500 `{ "error": "failed" }` when the service fails.
+
+### Limits
+
+- Claude's quota is as fresh as the last time Claude Code drew its status line.
+- Codex's quota is as fresh as Codex's last answer.
+- Grok's quota depends on the text `grok usage` prints, which can change when Grok updates.
+- Tokens are counted for this machine only. Dollar amounts are estimates from API list prices, not a bill.
+- Logs a tool deleted before they were ever read are missing from past totals; what was read stays in the cache files.
+- A tool folder that is a symbolic link (`~/.claude`, `~/.codex`, `~/.grok`, or the log folders below them) is not read; the server log names it once per read.
+- A log file replaced at the same path by different content at least as long as what was already read loses the part before the point where the last read stopped.
+- Two servers that share one cache folder overwrite each other's totals: give each its own `DASHBOARD_USAGE_CACHE_DIR`.

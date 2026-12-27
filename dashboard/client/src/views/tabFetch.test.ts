@@ -282,7 +282,7 @@ describe('Insights refresh on runs.changed', () => {
     try {
       mount(createElement(App));
       // The office answers with every menu switch on, so Readiness is offered.
-      callsTo('/api/office')[0].resolve({ projects: [], menu: { release: true, knowledge: true, signals: true }, links: [], problems: [] });
+      callsTo('/api/office')[0].resolve({ projects: [], menu: { release: true, knowledge: true, signals: true, usage: false }, links: [], problems: [] });
       await flush();
       const initial = callsTo(endpoint)[0];
       expect(initial).toBeDefined();
@@ -319,7 +319,7 @@ describe('Office settings that could not be loaded', () => {
     const source = new EventTarget();
     vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
     window.history.replaceState(null, '', '?tab=knowledge');
-    const knowledgeOffice = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+    const knowledgeOffice = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false, usage: false }, links: [], problems: [] };
     const issue = () => document.querySelector('.app-health-issue')?.textContent ?? '';
     try {
       mount(createElement(App));
@@ -488,7 +488,7 @@ describe('Home data is requested only while the home page is open', () => {
 
 describe('External links in the frame menu', () => {
   const view = (links: { id: string; label: string; href: string }[]) => ({
-    name: 'Example Office', projects: [], menu: { release: false, knowledge: false, signals: false }, links, problems: [],
+    name: 'Example Office', projects: [], menu: { release: false, knowledge: false, signals: false, usage: false }, links, problems: [],
   });
   const links = [
     { id: 'bad', label: 'Plain', href: 'http://example.test/plain' },
@@ -530,7 +530,7 @@ describe('Frame behaviour', () => {
     vi.stubGlobal('EventSource', function () { return Object.assign(source, { close: vi.fn() }); });
     return source;
   };
-  const office = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false }, links: [], problems: [] };
+  const office = { name: 'Example Office', projects: [], menu: { release: false, knowledge: true, signals: false, usage: false }, links: [], problems: [] };
   const inFrame = async (search: string, body: (source: EventTarget) => Promise<void>) => {
     const url = window.location.href;
     const source = sourceOf();
