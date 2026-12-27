@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a0912;
+  --surface-glass: rgba(20,15,38,.6);
+  --surface-panel: rgba(15,13,28,.86);
+  --surface-solid: #14111f;
+  --surface-raised: #191530;
+  --rim: rgba(190,170,255,.17);
+  --rim-strong: rgba(255,255,255,.22);
+  --text-1: #f1eefb;
+  --text-2: #b9b3d1;
+  --text-3: #948eb0;
+  --tone-you: #f5b759;
+  --tone-pick: #b7a2ff;
+  --tone-done: #63d6c1;
+  --tone-problem: #ff9483;
+  --g-you: var(--tone-you);
+  --g-work: var(--text-2);
+  --g-other: var(--text-2);
+  --g-hold: var(--text-3);
+  --g-quiet: var(--tone-problem);
+  --g-close: var(--tone-done);
+  --usage-ok: var(--text-2);
+  --usage-warn: var(--tone-you);
+  --usage-full: var(--tone-problem);
+  --col-left: 236px;
+  --col-right: 380px;
+  --font-sans: "IBM Plex Sans Thai", "Thonburi", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
