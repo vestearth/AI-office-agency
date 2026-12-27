@@ -150,7 +150,7 @@
   .frame-search { order: 2; }
   .frame-tasks { order: 3; max-height: none; overflow: visible; }
   .frame-side { order: 4; }
-  .frame-side .frame-days { flex-basis: 100%; padding: 0 14px 12px; }
+  .frame-side .frame-days { flex-basis: 100%; }
   .frame-agents { order: 5; }
   .frame-foot { order: 6; }
   .frame-tasks [data-dock="detail"] { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; border-radius: 0 0 16px 16px; }
