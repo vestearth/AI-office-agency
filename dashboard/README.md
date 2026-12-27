@@ -923,6 +923,38 @@ What the check does not know:
 - Reverting the merge commit that brought an evidence commit is not seen, unless that merge is itself evidence (its pull-request URL is in a gate field)
 - The check sets `GIT_NO_LAZY_FETCH`. A git that does not know this setting ignores it, and a partial clone would then download objects. Tested with git 2.50.1
 
+### Two frames until the office splits
+
+The home page and the older pages are the base. The frame is what is drawn around them: the menu, the light behind the page and the colours. The repository holds two frames until the office is split into a company set and a personal set:
+
+- `client/src/frame/` is frame B, the company look (side rail). It is the default
+- `client/src/frame-a/` is frame A, the personal look (a top bar that carries the four counts, glass panels on a brighter light, the selected task docked at the bottom edge on a phone)
+- `DASHBOARD_FRAME` picks the frame for `npm run build`, `npm run dev` and `npm test` in `client/`: unset or `b` is frame B, `a` is frame A. Spaces and letter case are ignored; any other value stops the command with an error. Example: `DASHBOARD_FRAME=a npm run build`
+- A build holds one frame: the code and styles of the other frame are not in `dist/`. The server does not read `DASHBOARD_FRAME`; it serves the `dist/` that was built
+- `App.tsx` always imports `frame/Frame`. With `DASHBOARD_FRAME=a` the `dashboard-frame` plugin in `client/vite.config.ts` swaps that one file for `frame-a/Frame.tsx`, by the rules in `client/frameChoice.ts`
+
+What a frame must provide (`src/home/seam.test.ts` and `src/home/tokens.test.ts` check every frame folder that exists):
+
+- `Frame.tsx` with a default export that takes `FrameProps` from `src/home/frameContract.ts`. That file is the only one of the base a frame may import, and a frame imports nothing from another frame
+- every CSS variable named in `TOKEN_NAMES` (`src/home/tokens.ts`), with text colours that reach 4.5:1 on its own surfaces
+- the skeleton classes `frame-root` (with `data-mode`, `home` or `page`), `frame-home` and `frame-page`, and one class per area of the home layout: `frame-col-center`, `frame-tasks`, `frame-projects`, `frame-days`, `frame-search` and `frame-agents`
+- styles for the two marks the base puts on its own elements: `data-glass="ask"` (the main question card) and `data-dock="detail"` (the detail of the selected task, which a frame may pin)
+- CSS that names no class of the base, creates no stacking context on `.frame-stage` or `.frame-page` (so a dialog of an older page covers the menu), sets no font on the root, and animates only inside `@media (prefers-reduced-motion: no-preference)`
+
+When the office splits, each set keeps one frame. These steps are done by hand, once per set; they were tried on two copies of `client/` on 2026-12-27 (tests and build pass in both):
+
+- Personal set:
+  1. delete `client/src/frame/`, then rename `client/src/frame-a/` to `client/src/frame/`
+  2. in `client/src/home/tokens.test.ts`, delete the `frame` entry of `FRAME_VALUES` and rename the `'frame-a'` entry to `frame`
+  3. remove the frame choice (below)
+- Company set:
+  1. delete `client/src/frame-a/`
+  2. in `client/src/home/tokens.test.ts`, delete the `'frame-a'` entry of `FRAME_VALUES`
+  3. remove the frame choice (below)
+- Remove the frame choice, in both sets: delete `client/frameChoice.ts` and `client/tests/frameChoice.test.ts`. In `client/vite.config.ts` delete the import of `./frameChoice`, the `frame` and `srcDir` constants and the `dashboardFrame` plugin, and take `dashboardFrame` out of `plugins`
+- `FRAME_DIRS` in `seam.test.ts` and `tokens.test.ts` keeps only the folders that exist, so it needs no change; the name `'frame-a'` can be dropped from both lists
+- Then run `npm test` and `npm run build` in `client/` with `DASHBOARD_FRAME` unset. Until step 2 is done, `tokens.test.ts` fails and names the frame it cannot find
+
 ## AI usage
 
 ### Turn on Claude quota collection
