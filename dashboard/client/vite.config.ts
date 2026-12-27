@@ -1,12 +1,28 @@
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { chosenFrame, frameSwap } from './frameChoice'
 
 const dashboardApiOrigin = process.env.DASHBOARD_API_ORIGIN || 'http://localhost:4310'
 
+// Read once when the config loads, so a bad value stops dev, build and test alike.
+const frame = chosenFrame(process.env.DASHBOARD_FRAME)
+const srcDir = path.resolve(__dirname, 'src')
+
+// DASHBOARD_FRAME=a swaps frame b's Frame entry for frame-a's without touching App.tsx.
+const dashboardFrame = {
+  name: 'dashboard-frame',
+  enforce: 'pre' as const,
+  async resolveId(this: any, source: string, importer: string | undefined, options: object) {
+    if (frame === 'b' || !importer) return null
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+    return resolved ? frameSwap(resolved.id, srcDir, frame) : null
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [dashboardFrame, react()],
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, '../shared')
