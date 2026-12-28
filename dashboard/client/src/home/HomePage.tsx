@@ -64,6 +64,7 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   useEffect(() => { if (ready) answers.settle() }, [ready, answers.settle])
   const homeRef = useRef<HomeResponse | null>(ready)
   homeRef.current = ready
+  const tasksBox = useRef<HTMLDivElement>(null)
   const [view, apply] = useReducer((v: HomeView, a: { action: HomeViewAction; home: HomeResponse }) => reduceView(v, a.action, a.home), INITIAL_VIEW)
   const dispatch = useCallback<Dispatch>((action) => {
     if (homeRef.current) apply({ action, home: homeRef.current })
@@ -105,6 +106,12 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   const open = (taskId: string) => navigateTo('monitor', taskId)
   const openMove = (move: HomeAgentMove) => (move.open ? dispatch({ type: 'select', taskId: move.taskId }) : open(move.taskId))
   const selected = view.selected === null ? null : home.tasks.find((t) => t.taskId === view.selected) ?? null
+  // The hide button goes away with the detail: focus moves to the row it belonged to, or to the list when that row is not shown.
+  const hideDetail = () => {
+    const box = tasksBox.current
+    ;(box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2'))?.focus()
+    dispatch({ type: 'clear-selected' })
+  }
   return {
     notice: !active ? null : (
       <>
@@ -137,17 +144,17 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
         />
       ),
       tasks: (
-        <div className="home-tasks">
+        <div className="home-tasks" ref={tasksBox}>
           <TaskList
             groups={taskGroups(tasks)}
             selected={view.selected}
             narrowed={view.only !== null}
             timeZone={tz}
             empty={listEmptyText(home, view)}
-            onSelect={(taskId) => dispatch({ type: 'select', taskId })}
+            onSelect={(taskId) => dispatch({ type: 'toggle', taskId })}
             onClearOnly={() => dispatch({ type: 'clear-only' })}
           />
-          <TaskDetail task={selected} timeZone={tz} renderHold={(t) => <HoldButton task={t} stale={stale} open={answers.open} />} onOpenFull={open} />
+          <TaskDetail task={selected} timeZone={tz} renderHold={(t) => <HoldButton task={t} stale={stale} open={answers.open} />} onOpenFull={open} onHide={hideDetail} />
         </div>
       ),
       days: <DaysGrid days={home.days} today={todayIn(tz, new Date())} timeZone={tz} />,

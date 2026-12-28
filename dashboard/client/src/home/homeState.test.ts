@@ -109,6 +109,24 @@ describe('home view state', () => {
     expect(act(act(INITIAL_VIEW, { type: 'query', text: 'zzz' }), { type: 'enter' }).selected).toBeNull()
   })
 
+  it('pressing the selected task again clears the selection; pressing another one moves it', () => {
+    const on = act(INITIAL_VIEW, { type: 'toggle', taskId: 'TASK-AL-1' })
+    expect(on.selected).toBe('TASK-AL-1')
+    expect(act(on, { type: 'toggle', taskId: 'TASK-BE-2' }).selected).toBe('TASK-BE-2')
+    expect(act(on, { type: 'toggle', taskId: 'TASK-AL-1' }).selected).toBeNull()
+  })
+
+  it('clear-selected drops the selection and nothing else', () => {
+    const view: HomeView = { project: 'Alpha', selected: 'TASK-AL-1', focus: 'TASK-AL-2', only: ['TASK-AL-1'], query: 'x' }
+    expect(act(view, { type: 'clear-selected' })).toEqual({ ...view, selected: null })
+    expect(act(INITIAL_VIEW, { type: 'clear-selected' })).toEqual(INITIAL_VIEW)
+  })
+
+  it('select keeps a task that is already selected: a link to a task never hides its detail', () => {
+    const on = act(INITIAL_VIEW, { type: 'select', taskId: 'TASK-AL-1' })
+    expect(act(on, { type: 'select', taskId: 'TASK-AL-1' }).selected).toBe('TASK-AL-1')
+  })
+
   it('a closed id is offered as a link, a miss says so', () => {
     const r = (text: string) => searchResult(HOME, { ...INITIAL_VIEW, query: text })
     expect(r('')).toEqual({ kind: 'idle' })
@@ -188,6 +206,7 @@ describe('home view state', () => {
       { type: 'project', name: 'Alpha' }, { type: 'select', taskId: 'x' }, { type: 'focus', questionId: 'x' },
       { type: 'show-tasks', questionId: 'x' }, { type: 'clear-only' }, { type: 'query', text: 'a' },
       { type: 'enter' }, { type: 'escape' }, { type: 'group', group: 'you' }, { type: 'sync' },
+      { type: 'toggle', taskId: 'x' }, { type: 'clear-selected' },
     ]
     for (const a of actions) expect(() => reduceView(view, a, EMPTY)).not.toThrow()
     expect(visibleTasks(EMPTY, view)).toEqual([])

@@ -316,6 +316,52 @@ describe('home page pieces', () => {
     expect(seen[0]).toMatchObject({ tab: 'monitor', run: 'TASK-AL-1' })
   })
 
+  it('pressing the selected row again hides its detail', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[0]
+    act(() => { row.click() })
+    expect(row.getAttribute('aria-pressed')).toBe('true')
+    expect(text('.home-detail')).toContain('Answer the gate')
+    act(() => { row.click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(row.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('the detail has a button that hides it and puts focus back on its row', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+    act(() => { row.click() })
+    expect(text('.home-detail')).toContain('Build the list')
+    act(() => { button(BUTTON.hideDetail).click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(row.getAttribute('aria-pressed')).toBe('false')
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('hiding the detail of a task the search has taken out of the list puts focus on the list heading', async () => {
+    await open(twoProjects())
+    act(() => { document.querySelectorAll<HTMLButtonElement>('.home-row')[0].click() })
+    type(document.querySelector<HTMLInputElement>('.frame-search input')!, 'build')
+    expect(rowTitles()).toHaveLength(1)
+    expect(text('.home-detail')).toContain('Answer the gate')
+    act(() => { button(BUTTON.hideDetail).click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toContain(PAGE_LABEL.tasks)
+  })
+
+  it('an open task in the AI strip that is already selected keeps its detail', async () => {
+    const agents: HomeAgent[] = [{
+      operator: 'claude', last30: { rows: 1, tasks: 1 },
+      recent: [{ at: '2026-12-26T01:00:00Z', taskId: 'TASK-AL-2', title: 'Build the list', open: true, action: 'moved' }],
+    }]
+    await open({ ...twoProjects(), agents })
+    const inLane = [...document.querySelectorAll<HTMLButtonElement>('.home-lane button')].find((b) => b.textContent === 'AL-2')!
+    act(() => { inLane.click() })
+    act(() => { inLane.click() })
+    expect(text('.home-detail')).toContain('Build the list')
+  })
+
   it('an unreadable task stays in the list with its sentence', async () => {
     await open(twoProjects())
     const row = rowTitles().find((r) => r.includes('AL-3'))

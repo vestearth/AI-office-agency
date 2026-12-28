@@ -66,6 +66,7 @@ export const BUTTON = {
   retry: 'ลองใหม่',
   confirm: 'ยืนยัน',
   cancel: 'ยกเลิก',
+  hideDetail: 'ซ่อนรายละเอียด',
 }
 
 /** The visible word of the short busy badge on a task row; its full sentence is BUSY_NOTE. */

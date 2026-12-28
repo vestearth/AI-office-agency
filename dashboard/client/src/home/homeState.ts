@@ -22,6 +22,7 @@ export type HomeViewAction =
   | { type: 'project'; name: string } | { type: 'select'; taskId: string } | { type: 'focus'; questionId: string }
   | { type: 'show-tasks'; questionId: string } | { type: 'clear-only' } | { type: 'query'; text: string }
   | { type: 'enter' } | { type: 'escape' } | { type: 'group'; group: HomeGroup } | { type: 'sync' }
+  | { type: 'toggle'; taskId: string } | { type: 'clear-selected' }
 
 const matches = (task: HomeTask, needle: string): boolean =>
   task.taskId.toLowerCase().includes(needle) ||
@@ -134,6 +135,9 @@ export function reduceView(view: HomeView, action: HomeViewAction, home: HomeRes
       return pruned({ ...view, project, only: null }, home)
     }
     case 'select': return { ...view, selected: action.taskId }
+    // A task row is a toggle: pressing the selected one again hides its detail. A link to a task uses select and never hides it.
+    case 'toggle': return { ...view, selected: view.selected === action.taskId ? null : action.taskId }
+    case 'clear-selected': return { ...view, selected: null }
     case 'focus': return { ...view, focus: action.questionId }
     case 'show-tasks': {
       const question = home.questions.find((q) => q.id === action.questionId)
