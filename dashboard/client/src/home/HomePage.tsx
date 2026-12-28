@@ -5,6 +5,7 @@ import type { HomeAgentMove, HomeResponse } from '../../../shared/home'
 import type { UsageSummaryResponse } from '../../../shared/usage'
 import { navigateTo } from '../navigation'
 import type { FrameCount, FrameHome } from './frameContract'
+import { keepClearOfDock } from './dockClear'
 import { useHome } from './useHome'
 import {
   INITIAL_VIEW, centerText, countCards, listEmptyText, reduceView, searchResult, taskGroups, todayIn, visibleQuestions, visibleTasks,
@@ -71,6 +72,9 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   }, [])
   // A new answer may no longer hold the selected task or the focused question.
   useEffect(() => { if (ready) dispatch({ type: 'sync' }) }, [ready, dispatch])
+  const dock = () => tasksBox.current?.querySelector('[data-dock="detail"]') ?? null
+  // A frame may pin the detail over the list: the row just chosen must not end up behind it.
+  useEffect(() => { keepClearOfDock(tasksBox.current?.querySelector('.home-row[aria-pressed="true"]') ?? null, dock()) }, [view.selected])
 
   const cards: FrameCount[] = countCards(ready, view, load.status).map((card) => ({
     ...card,
@@ -109,7 +113,8 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   // The hide button goes away with the detail: focus moves to the row it belonged to, or to the list when that row is not shown.
   const hideDetail = () => {
     const box = tasksBox.current
-    ;(box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2'))?.focus()
+    // Without scrolling: the row may be far from where the reader is, and hiding the detail must not move the page.
+    ;(box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2'))?.focus({ preventScroll: true })
     dispatch({ type: 'clear-selected' })
   }
   return {
@@ -144,7 +149,7 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
         />
       ),
       tasks: (
-        <div className="home-tasks" ref={tasksBox}>
+        <div className="home-tasks" ref={tasksBox} onFocus={(e) => keepClearOfDock(e.target, dock())}>
           <TaskList
             groups={taskGroups(tasks)}
             selected={view.selected}

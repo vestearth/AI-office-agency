@@ -332,10 +332,13 @@ describe('home page pieces', () => {
     const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
     act(() => { row.click() })
     expect(text('.home-detail')).toContain('Build the list')
+    const focus = vi.spyOn(row, 'focus')
     act(() => { button(BUTTON.hideDetail).click() })
     expect(document.querySelector('.home-detail')).toBeNull()
     expect(row.getAttribute('aria-pressed')).toBe('false')
     expect(document.activeElement).toBe(row)
+    // The row may be far from where the reader is: hiding the detail must not move the page to it.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
   })
 
   it('hiding the detail of a task the search has taken out of the list puts focus on the list heading', async () => {
@@ -360,6 +363,52 @@ describe('home page pieces', () => {
     act(() => { inLane.click() })
     act(() => { inLane.click() })
     expect(text('.home-detail')).toContain('Build the list')
+  })
+
+  // A frame may pin the detail over the list (frame A does on a phone). happy-dom has no layout and
+  // loads no frame CSS, so these tests pin the detail and hand in the boxes themselves.
+  function pinDetail(): { dock: HTMLElement; scrollBy: ReturnType<typeof vi.fn> } {
+    const dock = document.querySelector<HTMLElement>('.home-detail')!
+    dock.style.position = 'sticky'
+    dock.getBoundingClientRect = () => new DOMRect(0, 653, 390, 191)
+    const scrollBy = vi.fn()
+    vi.stubGlobal('scrollBy', scrollBy)
+    return { dock, scrollBy }
+  }
+  const at = (el: HTMLElement, top: number, bottom: number) => { el.getBoundingClientRect = () => new DOMRect(0, top, 390, bottom - top) }
+
+  it('a row that takes focus behind a pinned detail is scrolled clear of it; the detail\'s own buttons are not', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[1], 593, 646)
+    at(rows[2], 698, 751)
+    act(() => { rows[1].focus() })
+    expect(scrollBy).not.toHaveBeenCalled()
+    act(() => { rows[2].focus() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scrollBy).toHaveBeenCalledWith({ top: 98 })
+    const hide = button(BUTTON.hideDetail)
+    at(hide, 798, 830)
+    act(() => { hide.focus() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a row chosen where the pinned detail then covers it is scrolled clear of it', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 792, 844)
+    at(rows[3], 900, 953)
+    act(() => { rows[2].click() })
+    expect(text('.home-detail')).toContain('Build the list')
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scrollBy).toHaveBeenCalledWith({ top: 191 })
+    // A chosen row that is off the screen below the detail is not behind it: the page stays.
+    act(() => { rows[3].click() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
   })
 
   it('an unreadable task stays in the list with its sentence', async () => {

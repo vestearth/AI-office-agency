@@ -939,7 +939,7 @@ What a frame must provide. `src/home/seam.test.ts` and `src/home/tokens.test.ts`
 - every CSS variable named in `TOKEN_NAMES` (`src/home/tokens.ts`), with text colours that reach 4.5:1 on its own surfaces
 - the skeleton classes `frame-root` (with `data-mode`, `home` or `page`), `frame-home` and `frame-page`, and one class per area of the home layout: `frame-col-center`, `frame-tasks`, `frame-projects`, `frame-days`, `frame-search` and `frame-agents`
 - one `frame-count` per count card, carrying `data-group`, with the number inside a `frame-count-num`
-- `data-glass="ask"` (the main question card) is a mark the contract asks the frame to style; both frames do, and no test checks it. `data-dock="detail"` (the detail of the selected task) is a mark a frame may style: frame A pins it at the bottom edge on a phone, frame B has no rule for it
+- `data-glass="ask"` (the main question card) is a mark the contract asks the frame to style; both frames do, and no test checks it. `data-dock="detail"` (the detail of the selected task) is a mark a frame may style: frame A pins it at the bottom edge on a phone, frame B has no rule for it. When it is pinned over the task list, the base (`home/dockClear.ts`) scrolls a focused or newly chosen row out from under it
 - CSS that names no `.home-…` or `.usage-…` class. The one place a frame styles a class of the app shell is the health line inside `.frame-tools` (`.app-health`, `.app-health-summary` and `.app-health-retry`)
 - CSS that creates no stacking context on `.frame-stage` or `.frame-page` (so a dialog of an older page covers the menu), sets no font on the root, and animates only inside `@media (prefers-reduced-motion: no-preference)`
 
