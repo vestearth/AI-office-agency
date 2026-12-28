@@ -452,6 +452,18 @@ describe('home page pieces', () => {
     })
   }
 
+  it('after a hide, a row that takes focus behind a pinned detail is scrolled clear of it again', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    press(button(BUTTON.hideDetail))
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 698, 751)
+    act(() => { rows[2].focus() })
+    expect(scrollBy).toHaveBeenCalledWith({ top: 98, behavior: 'instant' })
+  })
+
   it('an unreadable task stays in the list with its sentence', async () => {
     await open(twoProjects())
     const row = rowTitles().find((r) => r.includes('AL-3'))

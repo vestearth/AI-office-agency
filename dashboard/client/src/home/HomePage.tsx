@@ -119,8 +119,7 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
     const next = box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2')
     // The detail is about to go: nothing has to be scrolled clear of it.
     hiding.current = true
-    next?.focus({ preventScroll: !byKeyboard })
-    hiding.current = false
+    try { next?.focus({ preventScroll: !byKeyboard }) } finally { hiding.current = false }
     dispatch({ type: 'clear-selected' })
   }
   return {
