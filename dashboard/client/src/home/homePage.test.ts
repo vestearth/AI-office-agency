@@ -95,6 +95,8 @@ const button = (label: string): HTMLButtonElement => {
   if (!found) throw new Error(`no button with "${label}"`)
   return found
 }
+// A pointer press says how many presses it was (detail 1); a click made by Enter or Space says 0.
+const press = (el: HTMLElement) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })) })
 const youCount = (): string => text('.frame-count[data-group="you"] .frame-count-num')
 const rowTitles = (): string[] => [...document.querySelectorAll('.home-row')].map((r) => r.textContent ?? '')
 
@@ -333,12 +335,24 @@ describe('home page pieces', () => {
     act(() => { row.click() })
     expect(text('.home-detail')).toContain('Build the list')
     const focus = vi.spyOn(row, 'focus')
-    act(() => { button(BUTTON.hideDetail).click() })
+    press(button(BUTTON.hideDetail))
     expect(document.querySelector('.home-detail')).toBeNull()
     expect(row.getAttribute('aria-pressed')).toBe('false')
     expect(document.activeElement).toBe(row)
-    // The row may be far from where the reader is: hiding the detail must not move the page to it.
+    // The row may be far from where the reader is: a pointer press on the hide button must not move the page to it.
     expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('hiding the detail from the keyboard lets the page follow the focus to its row', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+    act(() => { row.click() })
+    const focus = vi.spyOn(row, 'focus')
+    // Enter or Space on a button is a click with no pointer press behind it, as click() is.
+    act(() => { button(BUTTON.hideDetail).click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(document.activeElement).toBe(row)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: false })
   })
 
   it('hiding the detail of a task the search has taken out of the list puts focus on the list heading', async () => {
@@ -388,7 +402,7 @@ describe('home page pieces', () => {
     expect(scrollBy).not.toHaveBeenCalled()
     act(() => { rows[2].focus() })
     expect(scrollBy).toHaveBeenCalledTimes(1)
-    expect(scrollBy).toHaveBeenCalledWith({ top: 98 })
+    expect(scrollBy).toHaveBeenCalledWith({ top: 98, behavior: 'instant' })
     const hide = button(BUTTON.hideDetail)
     at(hide, 798, 830)
     act(() => { hide.focus() })
@@ -405,11 +419,38 @@ describe('home page pieces', () => {
     act(() => { rows[2].click() })
     expect(text('.home-detail')).toContain('Build the list')
     expect(scrollBy).toHaveBeenCalledTimes(1)
-    expect(scrollBy).toHaveBeenCalledWith({ top: 191 })
+    expect(scrollBy).toHaveBeenCalledWith({ top: 191, behavior: 'instant' })
     // A chosen row that is off the screen below the detail is not behind it: the page stays.
     act(() => { rows[3].click() })
     expect(scrollBy).toHaveBeenCalledTimes(1)
   })
+
+  it('a chosen row is scrolled clear once, not again each time the page draws', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 792, 844)
+    act(() => { rows[2].click() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    type(document.querySelector<HTMLInputElement>('.frame-search input')!, 'build')
+    expect(rowTitles()).toHaveLength(1)
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  for (const [how, hide] of [['a pointer press', press], ['the keyboard', (el: HTMLElement) => act(() => { el.click() })]] as const) {
+    it(`hiding a pinned detail with ${how} never scrolls its row clear of it: the detail is about to go`, async () => {
+      await open(twoProjects())
+      const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+      act(() => { row.click() })
+      const { scrollBy } = pinDetail()
+      at(row, 698, 751)
+      hide(button(BUTTON.hideDetail))
+      expect(document.querySelector('.home-detail')).toBeNull()
+      expect(document.activeElement).toBe(row)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+  }
 
   it('an unreadable task stays in the list with its sentence', async () => {
     await open(twoProjects())

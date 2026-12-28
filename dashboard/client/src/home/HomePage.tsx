@@ -66,6 +66,7 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   const homeRef = useRef<HomeResponse | null>(ready)
   homeRef.current = ready
   const tasksBox = useRef<HTMLDivElement>(null)
+  const hiding = useRef(false)
   const [view, apply] = useReducer((v: HomeView, a: { action: HomeViewAction; home: HomeResponse }) => reduceView(v, a.action, a.home), INITIAL_VIEW)
   const dispatch = useCallback<Dispatch>((action) => {
     if (homeRef.current) apply({ action, home: homeRef.current })
@@ -111,10 +112,15 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   const openMove = (move: HomeAgentMove) => (move.open ? dispatch({ type: 'select', taskId: move.taskId }) : open(move.taskId))
   const selected = view.selected === null ? null : home.tasks.find((t) => t.taskId === view.selected) ?? null
   // The hide button goes away with the detail: focus moves to the row it belonged to, or to the list when that row is not shown.
-  const hideDetail = () => {
+  // That row may be far from where the reader is. A pointer press leaves the page where it is; a key press
+  // lets the page follow, so the focus a keyboard user moves next stays in sight.
+  const hideDetail = (byKeyboard: boolean) => {
     const box = tasksBox.current
-    // Without scrolling: the row may be far from where the reader is, and hiding the detail must not move the page.
-    ;(box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2'))?.focus({ preventScroll: true })
+    const next = box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2')
+    // The detail is about to go: nothing has to be scrolled clear of it.
+    hiding.current = true
+    next?.focus({ preventScroll: !byKeyboard })
+    hiding.current = false
     dispatch({ type: 'clear-selected' })
   }
   return {
@@ -149,7 +155,7 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
         />
       ),
       tasks: (
-        <div className="home-tasks" ref={tasksBox} onFocus={(e) => keepClearOfDock(e.target, dock())}>
+        <div className="home-tasks" ref={tasksBox} onFocus={(e) => { if (!hiding.current) keepClearOfDock(e.target, dock()) }}>
           <TaskList
             groups={taskGroups(tasks)}
             selected={view.selected}
