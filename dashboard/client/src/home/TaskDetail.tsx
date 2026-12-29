@@ -8,9 +8,12 @@ export interface TaskDetailProps {
   /** The hold and release buttons, drawn after the link to the full task. */
   renderHold: (task: HomeTask) => ReactNode
   onOpenFull: (taskId: string) => void
+  /** Hides the detail; the task stays in the list. */
+  /** `byKeyboard`: the button was pressed with Enter or Space, not with a pointer. */
+  onHide: (byKeyboard: boolean) => void
 }
 
-export default function TaskDetail({ task, timeZone, renderHold, onOpenFull }: TaskDetailProps) {
+export default function TaskDetail({ task, timeZone, renderHold, onOpenFull, onHide }: TaskDetailProps) {
   if (!task) return null
   return (
     <section className="home-detail" data-dock="detail" aria-label={task.shortId}>
@@ -24,6 +27,7 @@ export default function TaskDetail({ task, timeZone, renderHold, onOpenFull }: T
       {task.busy && <p>{BUSY_NOTE}</p>}
       <div className="home-btns">
         <button type="button" className="home-btn" onClick={() => onOpenFull(task.taskId)}>{BUTTON.openFull}</button>
+        <button type="button" className="home-btn" onClick={(e) => onHide(e.detail === 0)}>{BUTTON.hideDetail}</button>
         {renderHold(task)}
       </div>
     </section>

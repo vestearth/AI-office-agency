@@ -387,7 +387,7 @@ describe('copy pinned whole', () => {
     expect(BUTTON).toEqual({
       grant: 'ให้สิทธิ์', review: 'ตัดสินผลรีวิว', yes: 'ใช่', notYet: 'ยังก่อน', continue: 'ทำต่อ', later: 'เลื่อน',
       keepHold: 'พักต่อ', showTasks: 'ดูงาน', hold: 'พัก', release: 'เลิกพัก', openFull: 'เปิดงานเต็ม',
-      retry: 'ลองใหม่', confirm: 'ยืนยัน', cancel: 'ยกเลิก',
+      retry: 'ลองใหม่', confirm: 'ยืนยัน', cancel: 'ยกเลิก', hideDetail: 'ซ่อนรายละเอียด',
     })
     expect(EMPTY).toEqual({
       office: 'ยังไม่มีงานใน office นี้ เปิดงานแรกได้จากเมนู เพิ่มเติม › สั่งงาน',

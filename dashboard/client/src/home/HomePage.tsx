@@ -5,6 +5,7 @@ import type { HomeAgentMove, HomeResponse } from '../../../shared/home'
 import type { UsageSummaryResponse } from '../../../shared/usage'
 import { navigateTo } from '../navigation'
 import type { FrameCount, FrameHome } from './frameContract'
+import { keepClearOfDock } from './dockClear'
 import { useHome } from './useHome'
 import {
   INITIAL_VIEW, centerText, countCards, listEmptyText, reduceView, searchResult, taskGroups, todayIn, visibleQuestions, visibleTasks,
@@ -64,12 +65,17 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   useEffect(() => { if (ready) answers.settle() }, [ready, answers.settle])
   const homeRef = useRef<HomeResponse | null>(ready)
   homeRef.current = ready
+  const tasksBox = useRef<HTMLDivElement>(null)
+  const hiding = useRef(false)
   const [view, apply] = useReducer((v: HomeView, a: { action: HomeViewAction; home: HomeResponse }) => reduceView(v, a.action, a.home), INITIAL_VIEW)
   const dispatch = useCallback<Dispatch>((action) => {
     if (homeRef.current) apply({ action, home: homeRef.current })
   }, [])
   // A new answer may no longer hold the selected task or the focused question.
   useEffect(() => { if (ready) dispatch({ type: 'sync' }) }, [ready, dispatch])
+  const dock = () => tasksBox.current?.querySelector('[data-dock="detail"]') ?? null
+  // A frame may pin the detail over the list: the row just chosen must not end up behind it.
+  useEffect(() => { keepClearOfDock(tasksBox.current?.querySelector('.home-row[aria-pressed="true"]') ?? null, dock()) }, [view.selected])
 
   const cards: FrameCount[] = countCards(ready, view, load.status).map((card) => ({
     ...card,
@@ -105,6 +111,17 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
   const open = (taskId: string) => navigateTo('monitor', taskId)
   const openMove = (move: HomeAgentMove) => (move.open ? dispatch({ type: 'select', taskId: move.taskId }) : open(move.taskId))
   const selected = view.selected === null ? null : home.tasks.find((t) => t.taskId === view.selected) ?? null
+  // The hide button goes away with the detail: focus moves to the row it belonged to, or to the list when that row is not shown.
+  // That row may be far from where the reader is. A pointer press leaves the page where it is; a key press
+  // lets the page follow, so the focus a keyboard user moves next stays in sight.
+  const hideDetail = (byKeyboard: boolean) => {
+    const box = tasksBox.current
+    const next = box?.querySelector<HTMLElement>('.home-row[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.home-list-box h2')
+    // The detail is about to go: nothing has to be scrolled clear of it.
+    hiding.current = true
+    try { next?.focus({ preventScroll: !byKeyboard }) } finally { hiding.current = false }
+    dispatch({ type: 'clear-selected' })
+  }
   return {
     notice: !active ? null : (
       <>
@@ -137,17 +154,17 @@ export function useHomePage(active: boolean, usage: UsageSummaryResponse | null)
         />
       ),
       tasks: (
-        <div className="home-tasks">
+        <div className="home-tasks" ref={tasksBox} onFocus={(e) => { if (!hiding.current) keepClearOfDock(e.target, dock()) }}>
           <TaskList
             groups={taskGroups(tasks)}
             selected={view.selected}
             narrowed={view.only !== null}
             timeZone={tz}
             empty={listEmptyText(home, view)}
-            onSelect={(taskId) => dispatch({ type: 'select', taskId })}
+            onSelect={(taskId) => dispatch({ type: 'toggle', taskId })}
             onClearOnly={() => dispatch({ type: 'clear-only' })}
           />
-          <TaskDetail task={selected} timeZone={tz} renderHold={(t) => <HoldButton task={t} stale={stale} open={answers.open} />} onOpenFull={open} />
+          <TaskDetail task={selected} timeZone={tz} renderHold={(t) => <HoldButton task={t} stale={stale} open={answers.open} />} onOpenFull={open} onHide={hideDetail} />
         </div>
       ),
       days: <DaysGrid days={home.days} today={todayIn(tz, new Date())} timeZone={tz} />,

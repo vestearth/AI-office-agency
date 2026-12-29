@@ -95,6 +95,8 @@ const button = (label: string): HTMLButtonElement => {
   if (!found) throw new Error(`no button with "${label}"`)
   return found
 }
+// A pointer press says how many presses it was (detail 1); a click made by Enter or Space says 0.
+const press = (el: HTMLElement) => act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })) })
 const youCount = (): string => text('.frame-count[data-group="you"] .frame-count-num')
 const rowTitles = (): string[] => [...document.querySelectorAll('.home-row')].map((r) => r.textContent ?? '')
 
@@ -314,6 +316,152 @@ describe('home page pieces', () => {
     act(() => { document.querySelector<HTMLButtonElement>('.home-detail .home-btn')!.click() })
     window.removeEventListener(NAV_EVENT, listener)
     expect(seen[0]).toMatchObject({ tab: 'monitor', run: 'TASK-AL-1' })
+  })
+
+  it('pressing the selected row again hides its detail', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[0]
+    act(() => { row.click() })
+    expect(row.getAttribute('aria-pressed')).toBe('true')
+    expect(text('.home-detail')).toContain('Answer the gate')
+    act(() => { row.click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(row.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('the detail has a button that hides it and puts focus back on its row', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+    act(() => { row.click() })
+    expect(text('.home-detail')).toContain('Build the list')
+    const focus = vi.spyOn(row, 'focus')
+    press(button(BUTTON.hideDetail))
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(row.getAttribute('aria-pressed')).toBe('false')
+    expect(document.activeElement).toBe(row)
+    // The row may be far from where the reader is: a pointer press on the hide button must not move the page to it.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('hiding the detail from the keyboard lets the page follow the focus to its row', async () => {
+    await open(twoProjects())
+    const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+    act(() => { row.click() })
+    const focus = vi.spyOn(row, 'focus')
+    // Enter or Space on a button is a click with no pointer press behind it, as click() is.
+    act(() => { button(BUTTON.hideDetail).click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(document.activeElement).toBe(row)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: false })
+  })
+
+  it('hiding the detail of a task the search has taken out of the list puts focus on the list heading', async () => {
+    await open(twoProjects())
+    act(() => { document.querySelectorAll<HTMLButtonElement>('.home-row')[0].click() })
+    type(document.querySelector<HTMLInputElement>('.frame-search input')!, 'build')
+    expect(rowTitles()).toHaveLength(1)
+    expect(text('.home-detail')).toContain('Answer the gate')
+    act(() => { button(BUTTON.hideDetail).click() })
+    expect(document.querySelector('.home-detail')).toBeNull()
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toContain(PAGE_LABEL.tasks)
+  })
+
+  it('an open task in the AI strip that is already selected keeps its detail', async () => {
+    const agents: HomeAgent[] = [{
+      operator: 'claude', last30: { rows: 1, tasks: 1 },
+      recent: [{ at: '2026-12-26T01:00:00Z', taskId: 'TASK-AL-2', title: 'Build the list', open: true, action: 'moved' }],
+    }]
+    await open({ ...twoProjects(), agents })
+    const inLane = [...document.querySelectorAll<HTMLButtonElement>('.home-lane button')].find((b) => b.textContent === 'AL-2')!
+    act(() => { inLane.click() })
+    act(() => { inLane.click() })
+    expect(text('.home-detail')).toContain('Build the list')
+  })
+
+  // A frame may pin the detail over the list (frame A does on a phone). happy-dom has no layout and
+  // loads no frame CSS, so these tests pin the detail and hand in the boxes themselves.
+  function pinDetail(): { dock: HTMLElement; scrollBy: ReturnType<typeof vi.fn> } {
+    const dock = document.querySelector<HTMLElement>('.home-detail')!
+    dock.style.position = 'sticky'
+    dock.getBoundingClientRect = () => new DOMRect(0, 653, 390, 191)
+    const scrollBy = vi.fn()
+    vi.stubGlobal('scrollBy', scrollBy)
+    return { dock, scrollBy }
+  }
+  const at = (el: HTMLElement, top: number, bottom: number) => { el.getBoundingClientRect = () => new DOMRect(0, top, 390, bottom - top) }
+
+  it('a row that takes focus behind a pinned detail is scrolled clear of it; the detail\'s own buttons are not', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[1], 593, 646)
+    at(rows[2], 698, 751)
+    act(() => { rows[1].focus() })
+    expect(scrollBy).not.toHaveBeenCalled()
+    act(() => { rows[2].focus() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scrollBy).toHaveBeenCalledWith({ top: 98, behavior: 'instant' })
+    const hide = button(BUTTON.hideDetail)
+    at(hide, 798, 830)
+    act(() => { hide.focus() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a row chosen where the pinned detail then covers it is scrolled clear of it', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 792, 844)
+    at(rows[3], 900, 953)
+    act(() => { rows[2].click() })
+    expect(text('.home-detail')).toContain('Build the list')
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    expect(scrollBy).toHaveBeenCalledWith({ top: 191, behavior: 'instant' })
+    // A chosen row that is off the screen below the detail is not behind it: the page stays.
+    act(() => { rows[3].click() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a chosen row is scrolled clear once, not again each time the page draws', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 792, 844)
+    act(() => { rows[2].click() })
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+    type(document.querySelector<HTMLInputElement>('.frame-search input')!, 'build')
+    expect(rowTitles()).toHaveLength(1)
+    expect(scrollBy).toHaveBeenCalledTimes(1)
+  })
+
+  for (const [how, hide] of [['a pointer press', press], ['the keyboard', (el: HTMLElement) => act(() => { el.click() })]] as const) {
+    it(`hiding a pinned detail with ${how} never scrolls its row clear of it: the detail is about to go`, async () => {
+      await open(twoProjects())
+      const row = document.querySelectorAll<HTMLButtonElement>('.home-row')[2]
+      act(() => { row.click() })
+      const { scrollBy } = pinDetail()
+      at(row, 698, 751)
+      hide(button(BUTTON.hideDetail))
+      expect(document.querySelector('.home-detail')).toBeNull()
+      expect(document.activeElement).toBe(row)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
+  }
+
+  it('after a hide, a row that takes focus behind a pinned detail is scrolled clear of it again', async () => {
+    await open(twoProjects())
+    const rows = document.querySelectorAll<HTMLButtonElement>('.home-row')
+    act(() => { rows[0].click() })
+    press(button(BUTTON.hideDetail))
+    act(() => { rows[0].click() })
+    const { scrollBy } = pinDetail()
+    at(rows[2], 698, 751)
+    act(() => { rows[2].focus() })
+    expect(scrollBy).toHaveBeenCalledWith({ top: 98, behavior: 'instant' })
   })
 
   it('an unreadable task stays in the list with its sentence', async () => {
