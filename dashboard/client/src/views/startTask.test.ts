@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OfficeLaunch, OpenHandoff, TaskLaunchResponse } from '../../../shared/types';
-import { defaultRole, handoffLine, openBlockers, openDoneMessage, promptLengthLine, runBlockedReason, taskWarnings } from './startTask';
+import { OPEN_TARGET_HELP, defaultRole, handoffLine, openBlockers, openDoneMessage, promptLengthLine, runBlockedReason, taskWarnings } from './startTask';
 
 const now = Date.parse('2026-10-17T12:00:00Z');
 const handoff = (over: Partial<OpenHandoff> = {}): OpenHandoff => ({
@@ -82,5 +82,11 @@ describe('the renamed CLI', () => {
   it('a Run blocked by the CLI names it grok', () => {
     const ready = { busy: false, loading: false, cli: 'cursor-agent', cliOk: false, blockers: [], activeNow: false, queued: false, chainRunning: false, confirmed: true };
     expect(runBlockedReason(ready)).toBe('grok cannot run this step: see the CLI list above.');
+  });
+});
+
+describe('the Open help for the renamed tool', () => {
+  it('names Grok Build, the app the folder is opened in', () => {
+    expect(OPEN_TARGET_HELP.cursor).toBe("Grok Build's link cannot set a folder: Prepare makes or reuses the worktree, then open that folder in Grok Build yourself and paste the prompt (Copy prompt).");
   });
 });

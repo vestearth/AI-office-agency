@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { shownToolName } from '../../../shared/toolNames';
 import type { DecisionAction, ReviewSummary, RunDetail } from '../../../shared/types';
 import { apiFetchJson } from '../api';
 import { navigateTo } from '../navigation';
@@ -81,7 +82,7 @@ export function QuickDecisionPanel({ review, status, onClose, onDecided }: Quick
             </div>
             {review.lastTransition?.reason && (
               <div className="next-line">
-                <strong>Latest: {review.lastTransition.agent} · {review.lastTransition.phase}</strong>
+                <strong>Latest: {shownToolName(review.lastTransition.agent)} · {review.lastTransition.phase}</strong>
                 <span>{review.lastTransition.reason}</span>
               </div>
             )}

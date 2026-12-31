@@ -1,8 +1,8 @@
 scenario:
-  name: Codex-to-Cursor-Agent Fallback
+  name: Codex-to-Grok-Build Fallback
   description: |
     Codex CLI quota is exhausted mid-task. The orchestrator switches
-    to Cursor CLI Agent and the pipeline continues to completion.
+    to the Grok Build CLI and the pipeline continues to completion.
   expected_flow: Dev[codex] -> Reviewer[codex fails, switch] -> Reviewer[cursor-agent] -> Tester[cursor-agent] -> Done
 
 task:
@@ -66,11 +66,11 @@ validation_checklist:
     passed: false
   - check: "Switch reason is logged in meta.yaml"
     passed: false
-  - check: "Reviewer receives the same task.md + status.yaml via Cursor Agent"
+  - check: "Reviewer receives the same task.md + status.yaml via Grok Build"
     passed: false
   - check: "Handoff contract fields are identical regardless of runner"
     passed: false
-  - check: "Pipeline completes to 'done' on Cursor Agent runner"
+  - check: "Pipeline completes to 'done' on the Grok Build runner"
     passed: false
   - check: "status.yaml correctly tracks runner change (codex -> cursor-agent)"
     passed: false

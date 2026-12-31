@@ -18,6 +18,8 @@ describe('shownToolName', () => {
     expect(shownToolName('cursor-agent')).toBe('grok');
     expect(shownToolName('Cursor')).toBe('grok');
     for (const name of ['claude', 'codex', 'antigravity', 'copilot', 'pm', 'dev-2', 'done', 'Mali', '']) expect(shownToolName(name)).toBe(name);
+    // A name that is also a property of every object is still only a name.
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(shownToolName(name)).toBe(name);
   });
 });
 

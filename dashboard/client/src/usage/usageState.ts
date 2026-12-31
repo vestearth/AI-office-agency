@@ -54,17 +54,23 @@ export function daysBehind(summary: UsageScan | undefined, days: UsageScan | und
   return isBacklog(days) || summary.finishedAt !== days.finishedAt;
 }
 
-export interface Lane { key: string; agent: HomeAgent | null; usage: ToolSummary | null }
+/** name is what the lane is called on screen; key is unique in the strip. */
+export interface Lane { key: string; name: string; agent: HomeAgent | null; usage: ToolSummary | null }
 
-/** Every agent in its order with the tool of the same shown name, then the tools no agent has. */
+/**
+ * Every agent in its order with the tool of the same shown name, then the tools no agent has.
+ * Two recorded names of one tool stay two lanes: the first takes the name as its key and the usage card.
+ */
 export function stripLanes(agents: HomeAgent[], tools: ToolSummary[] | null): Lane[] {
   const list = tools ?? [];
-  const lanes: Lane[] = agents.map((agent) => {
-    const key = shownToolName(agent.operator);
-    return { key, agent, usage: list.find((t) => t.tool === key) ?? null };
-  });
+  const lanes: Lane[] = [];
+  for (const agent of agents) {
+    const name = shownToolName(agent.operator);
+    const first = !lanes.some((l) => l.name === name);
+    lanes.push({ key: first ? name : `${name}:${agent.operator}`, name, agent, usage: first ? list.find((t) => t.tool === name) ?? null : null });
+  }
   for (const usage of list) {
-    if (!lanes.some((l) => l.key === usage.tool)) lanes.push({ key: usage.tool, agent: null, usage });
+    if (!lanes.some((l) => l.name === usage.tool)) lanes.push({ key: usage.tool, name: usage.tool, agent: null, usage });
   }
   return lanes;
 }

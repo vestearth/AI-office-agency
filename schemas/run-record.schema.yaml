@@ -140,7 +140,7 @@ properties:
   usage:
     description: >
       OPTIONAL runner telemetry. Present only for runners that report it; the
-      Codex and Cursor CLIs do not, so this block is normally absent. Absent
+      Codex and Grok Build CLIs do not, so this block is normally absent. Absent
       telemetry must never fail a run — only fields the runner actually
       reported appear here.
     type: object

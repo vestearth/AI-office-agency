@@ -32,7 +32,7 @@ const CLIS: TaskLaunchCli[] = ['claude', 'codex', 'cursor-agent'];
 const CLI_HELP: Record<TaskLaunchCli, string> = {
   claude: 'claude -p · sandboxed commands, network off, no prompts; only your user settings load (no project hooks); push and web tools refused',
   codex: 'codex exec · model pinned by the dashboard (DASHBOARD_CODEX_MODEL) · workspace-write sandbox, network off, no /tmp, never asks for approval',
-  'cursor-agent': 'cursor-agent -p · Cursor sandbox (.cursor/sandbox.json written by the dashboard in the worktree), network denied; --trust only on a worktree the dashboard created',
+  'cursor-agent': 'cursor-agent -p · Grok Build sandbox (.cursor/sandbox.json written by the dashboard in the worktree), network denied; --trust only on a worktree the dashboard created',
 };
 
 type Mode = 'step' | 'chain';
