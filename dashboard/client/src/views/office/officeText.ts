@@ -1,8 +1,8 @@
 // Every Thai string the new office page shows.
 import type { HomeGroup } from '../../../../shared/home';
 import { USAGE_TOOLS, type UsageTool } from '../../../../shared/usage';
-import { GROUP_LABEL } from '../../home/homeText';
-import { TOOL_LABEL } from '../../usage/usageText';
+import { GROUP_LABEL, daysText, dateText } from '../../home/homeText';
+import { LOAD_FAILED as USAGE_LOAD_FAILED, TOOL_LABEL } from '../../usage/usageText';
 import type { ToolPlace } from './officeModel';
 
 export const TAB_LABEL = '3D Office (ใหม่)';
@@ -13,6 +13,15 @@ export const NO_SCENE = 'เบราว์เซอร์นี้แสดง�
 export const LOAD_FAILED = 'โหลดข้อมูลออฟฟิศไม่ได้';
 export const RETRY = 'ลองใหม่';
 export const EMPTY_COLUMN = 'ไม่มี';
+export const LOADING = 'กำลังโหลดข้อมูลออฟฟิศ';
+export const PICK_PROMPT = 'เลือกห้องหรือหุ่น AI ทางซ้ายหรือในรายการ เพื่อดูว่ามีงานอะไรอยู่บ้าง';
+export const HEAD_TOOLS = 'AI ที่ใช้อยู่';
+export const HEAD_ROOMS = 'ห้องของแต่ละโปรเจกต์';
+export const HEAD_DETAIL = 'ที่เลือกอยู่';
+export const ROBOT_TASKS_HEAD = 'งานในห้องนี้ที่ AI ตัวนี้ขยับล่าสุด';
+export const USAGE_LOADING = 'กำลังอ่านโควตา';
+export const USAGE_FAILED = USAGE_LOAD_FAILED;
+export const NO_LAST_TASK = 'ยังไม่มีบันทึกงานล่าสุด';
 
 const NO_RECORD = 'ไม่มีบันทึกว่า AI ตัวไหนขยับ';
 const MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -48,3 +57,17 @@ export function movedLine(mover: string | null, at: string | null, timeZone: str
     return NO_RECORD;
   }
 }
+
+export const restLine = (tool: UsageTool): string => `${TOOL_LABEL[tool]} อยู่จุดพัก ไม่มีงานเปิด`;
+
+export const groupHead = (group: HomeGroup, count: number): string => `${GROUP_LABEL[group]} ${count} งาน`;
+
+/** The task a tool moved last, with the day it was moved, read in the office zone. */
+export const toolLastLine = (shortId: string, at: string, timeZone: string): string => `งานล่าสุด ${shortId} · ${dateText(at, timeZone)}`;
+
+export function idleLine(days: number | null): string {
+  if (days === null) return 'ไม่มีบันทึกเวลาของงานนี้';
+  return days === 0 ? 'มีความเคลื่อนไหววันนี้' : `เงียบมา ${daysText(days)}`;
+}
+
+export const generatedLine = (at: string, timeZone: string): string => `ข้อมูล ณ ${dateText(at, timeZone)}`;

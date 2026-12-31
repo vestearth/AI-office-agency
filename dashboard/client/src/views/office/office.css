@@ -1,0 +1,66 @@
+/* The new office page. Like home.css, colours and fonts come only from the frame's tokens (var(--...)), never from a value written here. */
+.office-page {
+  --office-side: 380px;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--office-side); height: 100%; min-height: 0;
+  background: var(--bg); color: var(--text-1); font: 14px/1.5 var(--font-sans);
+}
+.office-stage {
+  display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 24px;
+  color: var(--text-2); text-align: center; border-right: 1px solid var(--rim);
+}
+.office-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: 16px; overflow-y: auto; background: var(--surface-solid); }
+.office-section { display: flex; flex-direction: column; gap: 8px; }
+.office-h { margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: var(--text-2); }
+.office-h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.office-h4 { margin: 8px 0 0; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.office-h4[data-group="you"] { color: var(--g-you); }
+.office-h4[data-group="work"] { color: var(--g-work); }
+.office-h4[data-group="other"] { color: var(--g-other); }
+.office-h4[data-group="close"] { color: var(--g-close); }
+.office-h4[data-group="quiet"] { color: var(--g-quiet); }
+.office-h4[data-group="hold"] { color: var(--g-hold); }
+.office-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.office-card { overflow: hidden; border: 1px solid var(--rim); border-radius: 12px; background: var(--surface-raised); }
+.office-card .usage-card { border-top: 1px solid var(--rim); }
+.office-quiet { margin: 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.office-detail { display: flex; flex-direction: column; gap: 6px; }
+.office-detail p { margin: 0; overflow-wrap: anywhere; }
+.office-group { display: flex; flex-direction: column; gap: 6px; }
+
+.office-pick, .office-task {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 32px; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: none; color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
+}
+li > .office-pick, li > .office-task { border: 1px solid var(--rim); background: var(--surface-raised); }
+.office-pick:hover, .office-task:hover { background: var(--rim); }
+.office-pick[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--tone-pick); background: var(--surface-raised); }
+.office-pick-name { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; }
+.office-pick-sub { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.office-task { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.office-task-id { font: 12.5px var(--font-mono); color: var(--text-2); }
+.office-task-title { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+
+.office-btn {
+  align-self: flex-start; min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--rim-strong); background: var(--rim);
+  color: var(--text-1); font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer;
+}
+.office-btn:hover { border-color: var(--text-2); }
+.office-note { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; color: var(--text-1); font: 14px/1.5 var(--font-sans); }
+.office-note p { margin: 0; }
+
+.office-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
+.office-dot[data-tool="claude"] { background: var(--tool-claude); }
+.office-dot[data-tool="codex"] { background: var(--tool-codex); }
+.office-dot[data-tool="grok"] { background: var(--tool-grok); }
+
+.office-page :focus-visible, .office-note :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
+.office-pick:focus-visible, .office-task:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 1180px) {
+  .office-page { --office-side: 320px; }
+}
+@media (max-width: 760px) {
+  .office-page { display: flex; flex-direction: column; height: auto; min-height: 100%; overflow-y: auto; }
+  .office-stage { min-height: 160px; border-right: 0; border-bottom: 1px solid var(--rim); }
+  .office-side { overflow-y: visible; }
+}

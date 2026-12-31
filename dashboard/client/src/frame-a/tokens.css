@@ -23,6 +23,9 @@
   --usage-ok: var(--text-2);
   --usage-warn: var(--tone-you);
   --usage-full: var(--tone-problem);
+  --tool-claude: #a78bfa;
+  --tool-codex: #b6e36a;
+  --tool-grok: #ff7ad9;
   --col-left: 236px;
   --col-right: 380px;
   --font-sans: "IBM Plex Sans Thai", "Thonburi", system-ui, sans-serif;

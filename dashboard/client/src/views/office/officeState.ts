@@ -60,7 +60,7 @@ export function reduceOffice(view: OfficeView, action: OfficeAction, model: Offi
     case 'sync': {
       const focus = view.focus !== null && !hasRoom(view.focus) ? null : view.focus;
       const selection = view.selection !== null && !selectionHolds(view.selection, model) ? null : view.selection;
-      const phoneRoom = view.phoneRoom !== null && !hasRoom(view.phoneRoom) ? initialView(model).phoneRoom : view.phoneRoom;
+      const phoneRoom = view.phoneRoom === null || !hasRoom(view.phoneRoom) ? initialView(model).phoneRoom : view.phoneRoom;
       return focus === view.focus && selection === view.selection && phoneRoom === view.phoneRoom ? view : { focus, selection, phoneRoom };
     }
   }

@@ -59,6 +59,9 @@ const FRAME_VALUES: Record<string, Record<string, string>> = {
     '--usage-ok': 'var(--g-other)',
     '--usage-warn': 'var(--tone-you)',
     '--usage-full': 'var(--tone-problem)',
+    '--tool-claude': '#a78bfa',
+    '--tool-codex': '#b6e36a',
+    '--tool-grok': '#ff7ad9',
     '--rail-from': '#6657f5',
     '--rail-to': '#3b2db8',
     '--rail-width': '68px',
@@ -91,6 +94,9 @@ const FRAME_VALUES: Record<string, Record<string, string>> = {
     '--usage-ok': 'var(--text-2)',
     '--usage-warn': 'var(--tone-you)',
     '--usage-full': 'var(--tone-problem)',
+    '--tool-claude': '#a78bfa',
+    '--tool-codex': '#b6e36a',
+    '--tool-grok': '#ff7ad9',
     '--col-left': '236px',
     '--col-right': '380px',
     '--font-sans': '"IBM Plex Sans Thai", "Thonburi", system-ui, sans-serif',
@@ -163,6 +169,19 @@ describe.each(FRAME_DIRS)('frame tokens (%s)', (dir) => {
 
   it('the frame says it is dark, so the browser draws its own controls and scrollbars dark', () => {
     expect(rootBlock(read(`../${dir}/tokens.css`))).toMatch(/(?:^|[;\s])color-scheme:\s*dark;/)
+  })
+
+  it('the three AI colours read at 3:1 or better on every solid surface', () => {
+    const surfaces = ['--bg', '--surface-solid', '--surface-raised'].map((n) => [n, parseColor(resolve(n))] as const)
+    const low: string[] = []
+    for (const tool of ['--tool-claude', '--tool-codex', '--tool-grok']) {
+      for (const [sName, s] of surfaces) {
+        const ratio = contrastRatio(parseColor(resolve(tool)), s)
+        if (ratio < 3) low.push(`${tool} on ${sName} = ${ratio.toFixed(2)}`)
+      }
+    }
+    expect(low).toEqual([])
+    expect(tokens.get('--tool-claude')).toBe('#a78bfa')
   })
 
   it('every text colour reads at 4.5:1 or better on every surface', () => {

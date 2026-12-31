@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACK, EMPTY_COLUMN, LOAD_FAILED, NO_SCENE, OPEN_TASK, RETRY, SOURCE_NOTE, TAB_LABEL, movedLine, robotLine, roomOpenLine, roomTitle, toolPlaceLine } from './officeText'
+import { BACK, EMPTY_COLUMN, LOAD_FAILED, NO_SCENE, OPEN_TASK, RETRY, SOURCE_NOTE, TAB_LABEL, generatedLine, groupHead, idleLine, movedLine, restLine, toolLastLine, robotLine, roomOpenLine, roomTitle, toolPlaceLine } from './officeText'
 
 describe('office text', () => {
   it('fixed labels are the designed words', () => {
@@ -54,5 +54,15 @@ describe('office text', () => {
     expect(movedLine('claude', null, 'UTC')).toBe(none)
     expect(movedLine('claude', 'not a time', 'UTC')).toBe(none)
     expect(movedLine('claude', '2026-01-05T14:30:00.000Z', 'Not/AZone')).toBe(none)
+  })
+
+  it('the page-only lines compose the shared date and day helpers', () => {
+    expect(restLine('grok')).toBe('Grok Build อยู่จุดพัก ไม่มีงานเปิด')
+    expect(groupHead('you', 2)).toBe('รอคุณ 2 งาน')
+    expect(toolLastLine('AL-3', '2026-01-04T05:00:00.000Z', 'UTC')).toBe('งานล่าสุด AL-3 · 4 ม.ค.')
+    expect(idleLine(null)).toBe('ไม่มีบันทึกเวลาของงานนี้')
+    expect(idleLine(0)).toBe('มีความเคลื่อนไหววันนี้')
+    expect(idleLine(5)).toBe('เงียบมา 5 วัน')
+    expect(generatedLine('2026-01-04T05:00:00.000Z', 'UTC')).toBe('ข้อมูล ณ 4 ม.ค.')
   })
 })

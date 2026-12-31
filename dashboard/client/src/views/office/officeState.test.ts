@@ -114,6 +114,14 @@ describe('office state', () => {
     expect(reduceOffice(view, { type: 'sync' }, onlyAlpha)).toEqual({ focus: null, selection: null, phoneRoom: 'Alpha' })
   })
 
+  it('a view made before data arrived takes the first room with open work on its first reload', () => {
+    const empty = { rooms: [], tools: [], resting: [] }
+    const early = initialView(empty)
+    expect(early.phoneRoom).toBeNull()
+    expect(reduceOffice(early, { type: 'sync' }, two)).toEqual({ focus: null, selection: null, phoneRoom: 'Alpha' })
+    expect(reduceOffice(early, { type: 'sync' }, empty)).toBe(early)
+  })
+
   it('a reload that changes nothing returns the same object', () => {
     const view = reduceOffice(blank, { type: 'task', roomKey: 'Alpha', taskId: 'TASK-AL-1' }, two)
     expect(reduceOffice(view, { type: 'sync' }, two)).toBe(view)

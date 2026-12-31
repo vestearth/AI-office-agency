@@ -75,6 +75,6 @@ export function activeMenuId(state: UrlState): { top: string; child: string | nu
     case 'knowledge': return { top: 'more', child: 'knowledge' };
     case 'usage': return { top: 'more', child: 'usage' };
     case 'command':
-      return { top: 'more', child: state.panel === 'operations' ? 'operations' : state.panel === 'office' ? 'office3d' : 'attention' };
+      return { top: 'more', child: state.panel === 'operations' ? 'operations' : state.panel === 'office' || state.panel === 'office-new' ? 'office3d' : 'attention' };
   }
 }
