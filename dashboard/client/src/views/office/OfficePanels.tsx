@@ -1,4 +1,4 @@
-import type { Dispatch } from 'react';
+import { useRef, type Dispatch } from 'react';
 import type { ToolSummary, UsageTool } from '../../../../shared/usage';
 import { GROUP_LABEL, shortId } from '../../home/homeText';
 import { navigateTo } from '../../navigation';
@@ -96,11 +96,14 @@ export function TaskButton({ chip, roomKey, dispatch, extra, selected }: { chip:
 
 export function Detail({ model, view, dispatch, timeZone }: PanelProps & { timeZone: string }) {
   const detail = detailOf(model, view.selection);
+  const head = useRef<HTMLHeadingElement>(null);
+  // The buttons below go away when they are pressed; the heading stays, so the focus goes there.
+  const go = (action: OfficeAction): void => { dispatch(action); head.current?.focus(); };
   const latest = detail?.kind === 'robot' ? detail.room?.chips.find((c) => c.taskId === detail.latest?.taskId) : undefined;
   return (
     <section className="office-section" aria-labelledby="office-head-detail" aria-live="polite">
-      <h2 className="office-h" id="office-head-detail">{HEAD_DETAIL}</h2>
-      {view.focus !== null && <button type="button" className="office-btn" onClick={() => dispatch({ type: 'overview' })}>{BACK}</button>}
+      <h2 ref={head} className="office-h" id="office-head-detail" tabIndex={-1}>{HEAD_DETAIL}</h2>
+      {view.focus !== null && <button type="button" className="office-btn" onClick={() => go({ type: 'overview' })}>{BACK}</button>}
       {detail === null && <p className="office-quiet">{PICK_PROMPT}</p>}
       {detail?.kind === 'room' && (
         <div className="office-detail">
@@ -110,7 +113,7 @@ export function Detail({ model, view, dispatch, timeZone }: PanelProps & { timeZ
             <div key={g.group} className="office-group">
               <h4 className="office-h4" data-group={g.group}>{groupHead(g.group, g.chips.length)}</h4>
               <ul className="office-list">
-                {g.chips.map((c) => <li key={c.taskId}><TaskButton chip={c} roomKey={detail.room.key} dispatch={dispatch} /></li>)}
+                {g.chips.map((c) => <li key={c.taskId}><TaskButton chip={c} roomKey={detail.room.key} dispatch={go} /></li>)}
               </ul>
             </div>
           ))}
@@ -125,7 +128,7 @@ export function Detail({ model, view, dispatch, timeZone }: PanelProps & { timeZ
               <p className="office-quiet">{movedLine(detail.tool, detail.latest.at, timeZone)}</p>
               <h4 className="office-h4">{ROBOT_TASKS_HEAD}</h4>
               <ul className="office-list">
-                {detail.tasks.map((c) => <li key={c.taskId}><TaskButton chip={c} roomKey={detail.room?.key ?? ''} dispatch={dispatch} extra={GROUP_LABEL[c.group]} /></li>)}
+                {detail.tasks.map((c) => <li key={c.taskId}><TaskButton chip={c} roomKey={detail.room?.key ?? ''} dispatch={go} extra={GROUP_LABEL[c.group]} /></li>)}
               </ul>
             </>
           )}
