@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { colorsFrom } from '../views/office/scene/officeColors'
 import { TOKEN_NAMES, contrastRatio, over, parseColor } from './tokens'
 
 const read = (rel: string): string =>
@@ -182,6 +183,12 @@ describe.each(FRAME_DIRS)('frame tokens (%s)', (dir) => {
     }
     expect(low).toEqual([])
     expect(tokens.get('--tool-claude')).toBe('#a78bfa')
+  })
+
+  it('the 3D office can read every colour and font it takes from the frame', () => {
+    expect(() => colorsFrom(resolve)).not.toThrow()
+    // The guard bites: a value only the browser can work out would leave the page without its scene.
+    expect(() => colorsFrom((name) => (name === '--g-work' ? 'color-mix(in srgb, red, blue)' : resolve(name)))).toThrow('--g-work')
   })
 
   it('every text colour reads at 4.5:1 or better on every surface', () => {
