@@ -15,7 +15,7 @@ export const RETRY = 'ลองใหม่';
 export const EMPTY_COLUMN = 'ไม่มี';
 export const LOADING = 'กำลังโหลดข้อมูลออฟฟิศ';
 export const PICK_PROMPT = 'เลือกห้องหรือหุ่น AI ทางซ้ายหรือในรายการ เพื่อดูว่ามีงานอะไรอยู่บ้าง';
-export const HEAD_TOOLS = 'AI ที่ใช้อยู่';
+export const HEAD_TOOLS = 'AI ในออฟฟิศ';
 export const HEAD_ROOMS = 'ห้องของแต่ละโปรเจกต์';
 export const HEAD_DETAIL = 'ที่เลือกอยู่';
 export const ROBOT_TASKS_HEAD = 'งานในห้องนี้ที่ AI ตัวนี้ขยับล่าสุด';
@@ -43,19 +43,25 @@ export function robotLine(tool: UsageTool, title: string, shortId: string, group
   return `${TOOL_LABEL[tool]} อยู่ในห้อง ${title} ขยับงาน ${shortId} ล่าสุด ตอนนี้งานนั้น${GROUP_LABEL[group]}`;
 }
 
-/** The absolute date and time in the office zone; no clock, so no "ago". */
-export function movedLine(mover: string | null, at: string | null, timeZone: string): string {
-  if (!mover || !at) return NO_RECORD;
+/** `5 ม.ค. 14:30` in the given zone; null when the time or the zone cannot be read. */
+function momentText(at: string, timeZone: string): string | null {
   try {
     const date = new Date(at);
-    if (Number.isNaN(date.getTime())) return NO_RECORD;
+    if (Number.isNaN(date.getTime())) return null;
     const parts = new Intl.DateTimeFormat('en-GB', { timeZone, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
     const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-    const name = (USAGE_TOOLS as readonly string[]).includes(mover) ? TOOL_LABEL[mover as UsageTool] : mover;
-    return `${name} ขยับล่าสุดเมื่อ ${Number(part('day'))} ${MONTH[Number(part('month')) - 1]} ${part('hour')}:${part('minute')}`;
+    return `${Number(part('day'))} ${MONTH[Number(part('month')) - 1]} ${part('hour')}:${part('minute')}`;
   } catch {
-    return NO_RECORD;
+    return null;
   }
+}
+
+/** The absolute date and time in the office zone; no clock, so no "ago". */
+export function movedLine(mover: string | null, at: string | null, timeZone: string): string {
+  const moment = mover && at ? momentText(at, timeZone) : null;
+  if (!mover || moment === null) return NO_RECORD;
+  const name = (USAGE_TOOLS as readonly string[]).includes(mover) ? TOOL_LABEL[mover as UsageTool] : mover;
+  return `${name} ขยับล่าสุดเมื่อ ${moment}`;
 }
 
 export const restLine = (tool: UsageTool): string => `${TOOL_LABEL[tool]} อยู่จุดพัก ไม่มีงานเปิด`;
@@ -70,4 +76,5 @@ export function idleLine(days: number | null): string {
   return days === 0 ? 'มีความเคลื่อนไหววันนี้' : `เงียบมา ${daysText(days)}`;
 }
 
-export const generatedLine = (at: string, timeZone: string): string => `ข้อมูล ณ ${dateText(at, timeZone)}`;
+/** When the data was loaded: the day and the time in the office zone. */
+export const generatedLine = (at: string, timeZone: string): string => `ข้อมูล ณ ${momentText(at, timeZone) ?? at}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACK, EMPTY_COLUMN, LOAD_FAILED, NO_SCENE, OPEN_TASK, RETRY, SOURCE_NOTE, TAB_LABEL, generatedLine, groupHead, idleLine, movedLine, restLine, toolLastLine, robotLine, roomOpenLine, roomTitle, toolPlaceLine } from './officeText'
+import { BACK, EMPTY_COLUMN, LOAD_FAILED, NO_SCENE, HEAD_TOOLS, OPEN_TASK, RETRY, SOURCE_NOTE, TAB_LABEL, generatedLine, groupHead, idleLine, movedLine, restLine, toolLastLine, robotLine, roomOpenLine, roomTitle, toolPlaceLine } from './officeText'
 
 describe('office text', () => {
   it('fixed labels are the designed words', () => {
@@ -9,6 +9,7 @@ describe('office text', () => {
     expect(SOURCE_NOTE).toBe('จากบันทึกล่าสุด ไม่ใช่จอสด')
     expect(RETRY).toBe('ลองใหม่')
     expect(EMPTY_COLUMN).toBe('ไม่มี')
+    expect(HEAD_TOOLS).toBe('AI ในออฟฟิศ')
     expect(NO_SCENE.length).toBeGreaterThan(0)
     expect(LOAD_FAILED.length).toBeGreaterThan(0)
   })
@@ -63,6 +64,15 @@ describe('office text', () => {
     expect(idleLine(null)).toBe('ไม่มีบันทึกเวลาของงานนี้')
     expect(idleLine(0)).toBe('มีความเคลื่อนไหววันนี้')
     expect(idleLine(5)).toBe('เงียบมา 5 วัน')
-    expect(generatedLine('2026-01-04T05:00:00.000Z', 'UTC')).toBe('ข้อมูล ณ 4 ม.ค.')
+  })
+
+  it('the source line gives the day and the time in the office zone', () => {
+    expect(generatedLine('2026-01-04T07:30:00.000Z', 'Asia/Bangkok')).toBe('ข้อมูล ณ 4 ม.ค. 14:30')
+    expect(generatedLine('2026-01-31T18:05:00.000Z', 'Asia/Bangkok')).toBe('ข้อมูล ณ 1 ก.พ. 01:05')
+  })
+
+  it('a source time that cannot be read is shown as given', () => {
+    expect(generatedLine('not a time', 'Asia/Bangkok')).toBe('ข้อมูล ณ not a time')
+    expect(generatedLine('2026-01-04T07:30:00.000Z', 'Not/AZone')).toBe('ข้อมูล ณ 2026-01-04T07:30:00.000Z')
   })
 })
