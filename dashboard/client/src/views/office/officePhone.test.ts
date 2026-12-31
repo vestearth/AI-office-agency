@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HomeGroup } from '../../../../shared/home';
 import type { OfficeChip, OfficeModel, OfficeRoom } from './officeModel';
-import { PHONE_QUERY, phoneSections, phoneSelection, phoneToolRoom, phoneView, takesPointer } from './officePhone';
+import { PHONE_QUERY, phoneSections, phoneSelection, phoneView, takesPointer } from './officePhone';
 import type { OfficeView } from './officeState';
 
 const chip = (taskId: string, group: HomeGroup): OfficeChip => ({
@@ -46,19 +46,6 @@ describe('office phone layout', () => {
     expect(phoneView(wide)).toEqual({ focus: 'Alpha', selection: null, phoneRoom: 'Alpha' });
     const same: OfficeView = { focus: null, selection: { kind: 'task', roomKey: 'Alpha', taskId: 'TASK-AL-1' }, phoneRoom: 'Alpha' };
     expect(phoneView(same)).toEqual({ focus: 'Alpha', selection: { kind: 'task', roomKey: 'Alpha', taskId: 'TASK-AL-1' }, phoneRoom: 'Alpha' });
-  });
-
-  it('a tool card on the phone moves to the next room the tool stands in', () => {
-    const m = model([], [
-      { tool: 'claude', rooms: [{ key: 'Alpha', tasks: 1 }, { key: 'Beta', tasks: 2 }], latest: null },
-      { tool: 'codex', rooms: [], latest: null },
-    ]);
-    expect(phoneToolRoom(m, 'claude', null)).toBe('Alpha');
-    expect(phoneToolRoom(m, 'claude', 'Alpha')).toBe('Beta');
-    expect(phoneToolRoom(m, 'claude', 'Beta')).toBe('Alpha');
-    expect(phoneToolRoom(m, 'claude', 'Gamma')).toBe('Alpha');
-    expect(phoneToolRoom(m, 'codex', 'Alpha')).toBeNull();
-    expect(phoneToolRoom(m, 'grok', 'Alpha')).toBeNull();
   });
 
   it('the picture takes the pointer only when it draws the whole office', () => {

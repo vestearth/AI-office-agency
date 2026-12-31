@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type Dispatch } from 'react';
 import { LOAD } from '../../home/homeText';
 import type { OfficeModel } from './officeModel';
 import { phoneRooms, type OfficeAction, type OfficeView } from './officeState';
-import { phoneSections, phoneToolRoom, phoneView } from './officePhone';
+import { phoneSections, phoneView } from './officePhone';
 import OfficeStage from './OfficeStage';
 import { Detail, TaskButton, ToolCards, type QuotaFeed } from './OfficePanels';
 import { HEAD_ROOMS, SOURCE_NOTE, generatedLine, groupHead, roomOpenLine, roomTitle } from './officeText';
@@ -17,12 +17,6 @@ export default function OfficeNarrow({ model, view, dispatch, quota, timeZone, g
   const shown = useMemo(() => phoneView(view), [view]);
   const { room, groups } = phoneSections(model, view.phoneRoom);
   const switcher = useRef<HTMLDivElement>(null);
-  // A tool card takes the phone to a room, so it is the phone's room that moves, never the wide layout's focus.
-  const act = (action: OfficeAction): void => {
-    if (action.type !== 'tool') { dispatch(action); return; }
-    const to = phoneToolRoom(model, action.tool, view.phoneRoom);
-    if (to !== null && to !== view.phoneRoom) dispatch({ type: 'phoneRoom', roomKey: to });
-  };
   // Keep the chosen room in sight when something other than the switcher chose it.
   useEffect(() => {
     const bar = switcher.current;
@@ -66,7 +60,7 @@ export default function OfficeNarrow({ model, view, dispatch, quota, timeZone, g
           </section>
         )}
         {shown.selection !== null && <Detail model={model} view={{ ...shown, focus: null }} dispatch={dispatch} timeZone={timeZone} />}
-        <ToolCards model={model} view={{ ...shown, selection: null }} dispatch={act} quota={quota} timeZone={timeZone} />
+        <ToolCards model={model} view={shown} dispatch={dispatch} plain quota={quota} timeZone={timeZone} />
         <p className="office-quiet">{SOURCE_NOTE} · {generatedLine(generatedAt, timeZone)}</p>
       </div>
     </div>

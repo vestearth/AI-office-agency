@@ -26,7 +26,7 @@ function Dot({ tool }: { tool: UsageTool | null }) {
   return <span className="office-dot" data-tool={tool ?? 'none'} aria-hidden="true" />;
 }
 
-export function ToolCards({ model, view, dispatch, quota, timeZone }: PanelProps & { quota: QuotaFeed; timeZone: string }) {
+export function ToolCards({ model, view, dispatch, quota, timeZone, plain }: PanelProps & { quota: QuotaFeed; timeZone: string; plain?: boolean }) {
   const titleOf = titleOfRoom(model);
   const selected = view.selection !== null && view.selection.kind === 'robot' ? view.selection.tool : null;
   return (
@@ -38,13 +38,21 @@ export function ToolCards({ model, view, dispatch, quota, timeZone }: PanelProps
           const usage = quota.tools.find((t) => t.tool === place.tool);
           return (
             <li key={place.tool} className="office-card">
-              <button type="button" className="office-pick" aria-pressed={selected === place.tool} onClick={() => dispatch({ type: 'tool', tool: place.tool })}>
-                <span className="office-pick-name"><Dot tool={place.tool} />{TOOL_LABEL[place.tool]}</span>
-                <span className="office-pick-sub">{toolPlaceLine(place, titleOf)}</span>
-                <span className="office-pick-sub">
-                  {place.latest !== null ? toolLastLine(latestChip?.shortId ?? shortId(place.latest.taskId), place.latest.at, timeZone) : NO_LAST_TASK}
-                </span>
-              </button>
+              {(() => {
+                const body = (
+                  <>
+                    <span className="office-pick-name"><Dot tool={place.tool} />{TOOL_LABEL[place.tool]}</span>
+                    <span className="office-pick-sub">{toolPlaceLine(place, titleOf)}</span>
+                    <span className="office-pick-sub">
+                      {place.latest !== null ? toolLastLine(latestChip?.shortId ?? shortId(place.latest.taskId), place.latest.at, timeZone) : NO_LAST_TASK}
+                    </span>
+                  </>
+                );
+                // plain = information only (the narrow layout): no button, nothing to press.
+                return plain === true
+                  ? <div className="office-info">{body}</div>
+                  : <button type="button" className="office-pick" aria-pressed={selected === place.tool} onClick={() => dispatch({ type: 'tool', tool: place.tool })}>{body}</button>;
+              })()}
               {quota.status === 'ready' && usage && <UsageCard usage={usage} timeZone={quota.timeZone} link={false} />}
               {quota.status === 'loading' && <p className="office-quiet">{USAGE_LOADING}</p>}
               {quota.status === 'failed' && <p className="office-quiet">{USAGE_FAILED}</p>}

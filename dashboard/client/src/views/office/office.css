@@ -50,6 +50,7 @@
 li > .office-pick, li > .office-task { border: 1px solid var(--rim); background: var(--surface-raised); }
 .office-pick:hover, .office-task:hover { background: var(--rim); }
 .office-pick[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--tone-pick); background: var(--surface-raised); }
+.office-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; }
 .office-pick-name { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; }
 .office-pick-sub { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
 .office-task { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
