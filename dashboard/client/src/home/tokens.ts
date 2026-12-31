@@ -30,6 +30,9 @@ export const TOKEN_NAMES: readonly string[] = [
   '--usage-ok',
   '--usage-warn',
   '--usage-full',
+  '--tool-claude',
+  '--tool-codex',
+  '--tool-grok',
   '--font-sans',
   '--font-mono',
 ]

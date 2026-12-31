@@ -883,8 +883,9 @@ Answer buttons never start an AI run and never deploy: they record the answer an
 - Rule 3 uses the destination-branch check described below: only a task it finds `reached` can be in `close`. When the whole check fails, the response is built without it and `close` is empty
 - Where each part comes from:
   - `tasks`: `status.yaml`, the gate view (`scripts/gate-view-json.rb`) and whether `reviewer-output.yaml` exists. `idleDays` counts office calendar days since the latest `history` row that is not bookkeeping (a `phase` starting with `hold:`, `question:`, `check_after:`, `waits_on:`, `carries:` or `answer:`, or a gate row that adds a prerequisite or a record requirement), else since `updated_at`, else since `created_at`; it is never negative. `oldestDays` is the longest of its group
+  - `tasks[].lastMove`: the AI tool that moved the task last and when (`{ operator, at }`), by the same rule as the strip of recorded AI activity. It is the latest `history` row that names a tool (in `operator`, or at the start of `agent`), has a time the server can read, and is not one the strip skips: a `phase` starting with `carries:` or `answer:`, or a gate row that adds a prerequisite or a record requirement. A hold, question, check or wait row does count. A date written in quotes without a time (`at: '2026-10-12'`) is not a time the server can read, so that row is skipped; the same date without quotes is a YAML date, read as midnight UTC, and counts. `null` when no row qualifies or `status.yaml` cannot be read
   - `questions`: the `you` tasks, merged when one answer settles them (one production run per project, or the same task named in `waits_on`); the text is the `question` recorded in `status.yaml`
-  - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`
+  - `projects`: the `projects` of the settings file in file order, then each prefix found in a run that no project owns; ids without a prefix are listed as `TASK`. `listed` is true for a project of the settings file and false for a prefix that was only found in a run
   - `agents` and `coverage`: the `history` rows that name an `operator`, in open and closed runs. This is what was recorded, not what is running now
   - `days`: runs opened and closed per office day, from the Monday eleven weeks before this one to today
   - `attentionElsewhere`: tasks Attention flags that are not in `you`
@@ -957,6 +958,38 @@ When the office splits, each set keeps one frame. These steps are done by hand, 
 - Delete this section ("Two frames until the office splits") from this README, and reword the comments that still speak of two frames: the first comment of `src/home/seam.test.ts` (names `src/frame/` and `src/frame-a/`), "same point as the other frame" in `src/frame-a/frame.css` (the personal set keeps this file), and the "Frame A" / "Frame B" label in the first comment of the kept `frame.css`
 - `FRAME_DIRS` in `seam.test.ts` and `tokens.test.ts` keeps only the folders that exist, so it needs no change; the name `'frame-a'` can be dropped from both lists
 - Then run `npm test` and `npm run build` in `client/` with `DASHBOARD_FRAME` unset. Until step 2 is done, `tokens.test.ts` fails and names the frame it cannot find
+
+## Command › 3D Office (new)
+
+`?tab=command&view=office-new`, the tab `3D Office (ใหม่)` beside `3D Office`. The older page is still at `?tab=command&view=office` and is not changed; the menu entry `3D Office` still opens the older page. Code: `client/src/views/office/`; the older page is `client/src/views/office3d/`.
+
+### What it shows
+
+- One glass room per project. The page reads `GET /api/home` and nothing else about tasks, so its numbers are the home page's numbers
+  - a project of the settings file with open tasks is a full room with a board
+  - a project of the settings file with no open task is a small empty room
+  - a prefix found only in runs gets a full room while it has open tasks and no room once it has none; tasks without a prefix share the room `ไม่มีโปรเจกต์` on the same terms
+- The board has four columns (`รอคุณ`, `กำลังทำ`, `รอคนอื่น`, `เสร็จแล้ว รอปิด`) and a lower shelf (`เงียบไปนาน`, `คุณสั่งพักไว้`): the six groups of the home page. One chip is one open task. A column has 8 places and the shelf 16; when a group has more tasks than places, the last place reads `+N`, and a chip a robot stands at is never one of those left out
+- A chip has the colour of the AI tool in the task's `lastMove`; grey when there is none or the task cannot be read; a dashed edge when the task is set aside
+- One robot per AI tool (`USAGE_TOOLS` in `shared/usage.ts`) in each room where it has an open task. It stands in front of the board under the chip of the task it moved last in that room, with a line up to that chip. A tool with no open task anywhere waits on the round pad
+- The side panel repeats everything as text and buttons: a card per AI tool with its rooms, last task and quota (the same card as the home strip), the list of rooms, and the detail of what is chosen. `เปิดรายละเอียดงาน` opens the task in Monitor. Everything can be done from the side panel with a keyboard; the picture is hidden from assistive technology
+- In the picture: click a room to frame it, click a robot to choose it, click a chip of the framed room to choose its task (in the whole-office view a click on a board frames its room), drag sideways to turn the view a little, `Esc` or `ดูทั้งออฟฟิศ` to go back
+- At 760 px wide or less the page shows one room at a time: a row of room buttons, the picture of that room (it takes no touch or click, so a swipe scrolls the page), the room's tasks by group, then the AI tool cards as plain information
+
+### What it does not show
+
+- It is the latest record, not a live screen. A robot stands at the task its tool moved **last**; that does not mean the tool is working on it now. Nothing in the picture moves by itself
+- A task with no recorded AI move is a grey chip and no robot stands at it. That includes a task whose only named `history` rows carry a quoted date without a time (see `lastMove` under "What GET /api/home returns")
+- Quota is that of the machine the dashboard runs on (see "AI usage")
+- People are not drawn; only AI tools are
+- The page writes nothing: for itself it asks only for `GET /api/home` and the AI usage reads (the dashboard's own `GET` requests still run around it), and it cannot start an AI tool or a deploy
+- The page asks for new data when a run changes, as the home page does. A reload that fails keeps the last data and says `ข้อมูลบนจออาจเก่า โหลดครั้งล่าสุดไม่สำเร็จ`. A server that stops answering sends no change, so nothing is asked and the page keeps the last data without that line; the line `ข้อมูล ณ` gives the time of the data on screen
+- When the browser cannot draw 3D, the picture's place says so and the side panel still works
+
+### Not checked
+
+- Safari, Firefox, a real phone and a screen reader have not been tried; the page was checked in a Chromium browser at 1440×900, 375×812 and 320×640 in both frames
+- More than three full rooms: the front row partly covers the back row in the whole-office view, where robots of the back row have no name tag; framing a back-row room hides the rooms in front of it and shows its names
 
 ## AI usage
 

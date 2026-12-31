@@ -28,6 +28,8 @@ export interface HomeTask {
   busy: boolean;
   /** The operator's latest answer (yes, continue or granted) when nothing real happened after it; else null. */
   answered: { answer: 'yes' | 'continue' | 'granted'; by: string; at: string } | null;
+  /** The latest history row the agent strip counts: the tool that made it (lower case) and when; null when no row names a tool with a real time. */
+  lastMove: { operator: string; at: string } | null;
   hold?: { reason: string; by: string; at: string };
   checkAfter?: { at: string; what: string; due: boolean };
   reach?: TaskReach;
@@ -68,7 +70,7 @@ export interface HomeResponse {
   counts: Record<HomeGroup, { tasks: number; oldestDays: number | null }>;
   tasks: HomeTask[]; questions: HomeQuestion[];
   /** Settings projects first, in file order, then prefixes found in open or closed runs that no project owns. */
-  projects: { name: string; prefixes: string[]; open: number }[];
+  projects: { name: string; prefixes: string[]; open: number; listed: boolean }[];
   days: HomeDay[]; agents: HomeAgent[];
   coverage: { tasksWithOperator: number; tasksTotal: number };
   /** Tasks the review model flags (requiresAction) that are not in the you group: they show on the Attention page only. */

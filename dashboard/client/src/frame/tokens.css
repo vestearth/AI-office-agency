@@ -23,6 +23,9 @@
   --usage-ok: var(--g-other);
   --usage-warn: var(--tone-you);
   --usage-full: var(--tone-problem);
+  --tool-claude: #a78bfa;
+  --tool-codex: #b6e36a;
+  --tool-grok: #ff7ad9;
   --rail-from: #6657f5;
   --rail-to: #3b2db8;
   --rail-width: 68px;

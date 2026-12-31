@@ -9,6 +9,8 @@ const FRAME_DIRS = ['frame', 'frame-a'].filter((d) => existsSync(join(SRC, d)))
 const DEFAULT_FRAME = 'frame'
 const HOME = join(SRC, 'home')
 const USAGE = join(SRC, 'usage')
+const OFFICE = join(SRC, 'views', 'office')
+const OLD_OFFICE = join(SRC, 'views', 'office3d')
 const SELF = fileURLToPath(import.meta.url)
 
 const walk = (dir: string): string[] =>
@@ -37,7 +39,7 @@ export function importsOf(file: string): string[] {
 /** The colour literals a file writes itself (comments ignored). */
 export function colourLiterals(text: string): string[] {
   const bare = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-  return [...bare.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(/g)].map((m) => m[0])
+  return [...bare.matchAll(/#[0-9a-fA-F]{3,8}\b|\b0x(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(/g)].map((m) => m[0])
 }
 
 /** The rules of a stylesheet as [selector, body] pairs; at-rules are flattened to the rules inside. */
@@ -137,8 +139,9 @@ describe('seam between the frame and the base', () => {
   })
 
   it('base styles carry no colour of their own', () => {
-    const sheets = all.filter((p) => (inside(p, HOME) || inside(p, USAGE)) && (p.endsWith('.css') || (p.endsWith('.tsx') && !p.endsWith('.test.tsx'))))
-    expect(sheets.map(rel)).toEqual(expect.arrayContaining(['home/home.css', 'usage/usage.css', 'usage/UsageCard.tsx', 'usage/UsagePage.tsx']))
+    const sheets = all.filter((p) => ((inside(p, HOME) || inside(p, USAGE)) && (p.endsWith('.css') || (p.endsWith('.tsx') && !p.endsWith('.test.tsx'))))
+      || (inside(p, OFFICE) && (p.endsWith('.css') || (isSource(p) && !/\.test\.tsx?$/.test(p)))))
+    expect(sheets.map(rel)).toEqual(expect.arrayContaining(['home/home.css', 'usage/usage.css', 'usage/UsageCard.tsx', 'usage/UsagePage.tsx', 'views/office/office.css', 'views/office/OfficePage.tsx', 'views/office/officeModel.ts']))
     const bad = sheets.flatMap((f) => colourLiterals(readFileSync(f, 'utf8')).map((c) => `${rel(f)}: ${c}`))
     expect(bad).toEqual([])
   })
@@ -150,6 +153,8 @@ describe('seam between the frame and the base', () => {
     expect(colourLiterals('a{color:oklch(1 2 3)}')).toEqual(['oklch('])
     expect(colourLiterals('a{background:color-mix(in srgb,red,blue)}')).toEqual(['color-mix('])
     expect(colourLiterals("const s = { color: '#abc' }")).toEqual(['#abc'])
+    expect(colourLiterals('const c = 0xffffff; const d = 0xFF00AA80;')).toEqual(['0xffffff', '0xFF00AA80'])
+    expect(colourLiterals('const n = 0x1f; const m = 0xabcde; const k = 0x1234567')).toEqual([])
     expect(colourLiterals('/* #fff */ a{color:var(--text-1);margin:#x}')).toEqual([])
   })
 
@@ -160,6 +165,21 @@ describe('seam between the frame and the base', () => {
     expect(bad).toEqual([])
     expect(THAI.test('ก')).toBe(true)
     expect(THAI.test('abc')).toBe(false)
+  })
+
+  it('no Thai text is written outside officeText.ts in the new office', () => {
+    const files = all.filter((p) => inside(p, OFFICE) && isSource(p) && !/\.test\.tsx?$/.test(p) && p !== join(OFFICE, 'officeText.ts'))
+    expect(files.map(rel)).toEqual(expect.arrayContaining(['views/office/officeModel.ts', 'views/office/OfficePage.tsx', 'views/office/OfficePanels.tsx']))
+    expect(files.filter((f) => THAI.test(readFileSync(f, 'utf8'))).map(rel)).toEqual([])
+    expect(THAI.test(readFileSync(join(OFFICE, 'officeText.ts'), 'utf8'))).toBe(true)
+  })
+
+  it('the new office imports nothing from the old 3D page', () => {
+    const files = all.filter((p) => inside(p, OFFICE) && isSource(p))
+    expect(files.length).toBeGreaterThan(0)
+    const bad = files.flatMap((f) => importsOf(f).filter((t) => inside(t, OLD_OFFICE)).map((t) => `${rel(f)} -> ${rel(t)}`))
+    expect(bad).toEqual([])
+    expect(importsOf(join(SRC, 'App.tsx')).some((t) => inside(t, OLD_OFFICE))).toBe(true)
   })
 
   const CONTEXT = /(?:^|;)\s*(?:z-index|transform|filter|backdrop-filter|-webkit-backdrop-filter|isolation|will-change|perspective|contain|clip-path|mask)\s*:|(?:^|;)\s*opacity\s*:\s*(?!1\s*(?:;|$))/

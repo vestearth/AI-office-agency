@@ -1,0 +1,103 @@
+/* The new office page. Like home.css, colours and fonts come only from the frame's tokens (var(--...)), never from a value written here. */
+.office-page {
+  --office-side: 380px;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--office-side); height: 100%; min-height: 0;
+  background: var(--bg); color: var(--text-1); font: 14px/1.5 var(--font-sans);
+}
+.office-stage {
+  display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 24px;
+  color: var(--text-2); text-align: center; border-right: 1px solid var(--rim);
+}
+.office-stage[data-scene="three"] {
+  position: relative; display: block; overflow: hidden; padding: 0; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(75% 80% at 50% 42%, var(--surface-raised), var(--bg));
+}
+.office-stage[data-scene="three"]:active { cursor: grabbing; }
+/* One room drawn alone is only a picture: no grab, and a finger over it scrolls the page. */
+.office-stage[data-pointer="none"], .office-stage[data-pointer="none"]:active { touch-action: auto; cursor: default; }
+.office-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.office-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.office-label {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--rim); border-radius: 8px;
+  background: var(--surface-panel); color: var(--text-1); font-size: 12.5px; line-height: 1.5; white-space: nowrap;
+}
+.office-label[hidden] { display: none; }
+.office-label[data-kind="room"] { font-size: 14px; font-weight: 600; }
+.office-label[data-picked] { border-color: var(--tone-pick); box-shadow: 0 0 0 1px var(--tone-pick); }
+.office-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: 16px; overflow-y: auto; background: var(--surface-solid); }
+.office-section { display: flex; flex-direction: column; gap: 8px; }
+.office-h { margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: var(--text-2); }
+.office-h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; }
+.office-h4 { margin: 8px 0 0; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.office-h4[data-group="you"] { color: var(--g-you); }
+.office-h4[data-group="work"] { color: var(--g-work); }
+.office-h4[data-group="other"] { color: var(--g-other); }
+.office-h4[data-group="close"] { color: var(--g-close); }
+.office-h4[data-group="quiet"] { color: var(--g-quiet); }
+.office-h4[data-group="hold"] { color: var(--g-hold); }
+.office-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.office-card { overflow: hidden; border: 1px solid var(--rim); border-radius: 12px; background: var(--surface-raised); }
+.office-card .usage-card { border-top: 1px solid var(--rim); }
+.office-quiet { margin: 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.office-detail { display: flex; flex-direction: column; gap: 6px; }
+.office-detail p { margin: 0; overflow-wrap: anywhere; }
+.office-group { display: flex; flex-direction: column; gap: 6px; }
+
+.office-pick, .office-task {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 32px; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: none; color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
+}
+li > .office-pick, li > .office-task { border: 1px solid var(--rim); background: var(--surface-raised); }
+.office-pick:hover, .office-task:hover { background: var(--rim); }
+.office-pick[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--tone-pick); background: var(--surface-raised); }
+.office-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; }
+.office-pick-name { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; }
+.office-pick-sub { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.office-task { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.office-task-id { font: 12.5px var(--font-mono); color: var(--text-2); }
+.office-task-title { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+
+.office-btn {
+  align-self: flex-start; min-height: 32px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--rim-strong); background: var(--rim);
+  color: var(--text-1); font: inherit; font-size: 13.5px; line-height: 1.5; cursor: pointer;
+}
+.office-btn:hover { border-color: var(--text-2); }
+.office-note { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; color: var(--text-1); font: 14px/1.5 var(--font-sans); }
+.office-note p { margin: 0; }
+
+.office-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
+.office-dot[data-tool="claude"] { background: var(--tool-claude); }
+.office-dot[data-tool="codex"] { background: var(--tool-codex); }
+.office-dot[data-tool="grok"] { background: var(--tool-grok); }
+
+/* The page takes the focus only from a press on it; it is not a control. */
+.office-page:focus { outline: none; }
+.office-page :focus-visible, .office-note :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
+.office-pick:focus-visible, .office-task:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 1180px) {
+  .office-page { --office-side: 320px; }
+}
+@media (max-width: 760px) {
+  .office-page { display: flex; flex-direction: column; height: auto; min-height: 100%; max-width: 100%; overflow-x: hidden; overflow-y: auto; }
+  .office-stage { flex: none; min-height: 160px; border-right: 0; border-bottom: 1px solid var(--rim); }
+  .office-stage[data-scene="three"] { height: clamp(260px, 80vw, 420px); }
+  .office-side { overflow-y: visible; }
+}
+
+/* The narrow layout: switcher, one room's picture, its tasks, the tools. */
+.office-phone > * { min-width: 0; max-width: 100%; }
+.office-phone-note { padding: 12px 16px 0; }
+.office-switch {
+  position: relative; display: flex; flex: none; gap: 8px; padding: 12px 16px; overflow-x: auto; overscroll-behavior-x: contain;
+  background: var(--surface-solid); border-bottom: 1px solid var(--rim);
+}
+.office-switch-btn {
+  display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 96px; max-width: 70vw; min-height: 44px; padding: 6px 12px;
+  border: 1px solid var(--rim); border-radius: 10px; background: var(--surface-raised); color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
+}
+.office-switch-btn[aria-pressed="true"] { border-color: var(--tone-pick); box-shadow: inset 0 0 0 1px var(--tone-pick); }
+.office-switch-btn .office-pick-name { overflow-wrap: anywhere; }
+.office-switch-btn:focus-visible { outline-offset: 0; }
+.office-phone .office-task { min-height: 44px; }
+.office-task[aria-pressed="true"] { box-shadow: inset 2px 0 0 var(--tone-pick); background: var(--surface-raised); }

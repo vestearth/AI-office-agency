@@ -95,6 +95,7 @@ describe('frame menu', () => {
 
   it('the active entry follows the URL', () => {
     expect(activeMenuId(parseUrlState(''))).toEqual({ top: 'home', child: null });
+    expect(activeMenuId(parseUrlState('?tab=command&view=office-new'))).toEqual({ top: 'more', child: 'office3d' });
     expect(activeMenuId(parseUrlState('?tab=analytics'))).toEqual({ top: 'overview', child: null });
     expect(activeMenuId(parseUrlState('?tab=analytics&view=readiness'))).toEqual({ top: 'release', child: null });
     expect(activeMenuId(parseUrlState('?tab=monitor'))).toEqual({ top: 'more', child: 'all-tasks' });
