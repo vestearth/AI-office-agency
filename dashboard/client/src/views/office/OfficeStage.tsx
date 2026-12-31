@@ -13,20 +13,31 @@ export default function OfficeStage({ model, view, dispatch, only }: { model: Of
   const send = useRef(dispatch);
   send.current = dispatch;
   const [failed, setFailed] = useState(false);
+  const stop = (): void => { engine.current?.dispose(); engine.current = null; };
+  /** The scene cannot be drawn, from the start or later on: the stage says so and the rest of the page goes on. */
+  const giveUp = (error: unknown): void => {
+    console.warn('office scene not available', error);
+    stop();
+    setFailed(true);
+  };
 
   useEffect(() => {
     if (host.current === null) return;
     try {
       const style = getComputedStyle(document.documentElement);
-      engine.current = createStageEngine(host.current, colorsFrom((name) => style.getPropertyValue(name).trim()), (action) => send.current(action));
+      engine.current = createStageEngine(host.current, colorsFrom((name) => style.getPropertyValue(name).trim()), (action) => send.current(action), giveUp);
     } catch (error) {
-      console.warn('office scene not available', error);
-      setFailed(true);
-      return;
+      giveUp(error);
     }
-    return () => { engine.current?.dispose(); engine.current = null; };
+    return stop;
   }, []);
-  useEffect(() => { engine.current?.update({ model, view, only }); }, [model, view, only]);
+  useEffect(() => {
+    try {
+      engine.current?.update({ model, view, only });
+    } catch (error) {
+      giveUp(error);
+    }
+  }, [model, view, only]);
 
   if (failed) return <div className="office-stage" data-scene="none">{NO_SCENE}</div>;
   // Everything in the picture can also be read and pressed in the side panel, so it is hidden from assistive technology.

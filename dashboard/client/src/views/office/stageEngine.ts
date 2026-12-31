@@ -32,8 +32,8 @@ async function boardFonts(colors: OfficeColors): Promise<void> {
   await document.fonts.ready;
 }
 
-/** Throws when the browser cannot give a WebGL context. */
-export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: (action: OfficeAction) => void): StageEngine {
+/** Throws when the browser cannot give a WebGL context. update throws when the scene cannot be built; the build that waits for the fonts reports that to fail. */
+export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: (action: OfficeAction) => void, fail: (error: unknown) => void): StageEngine {
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setClearAlpha(0);
@@ -210,7 +210,7 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
     if (gone) return;
     fontsIn = true;
     rebuild();
-  });
+  }).catch((error: unknown) => { if (!gone) fail(error); });
 
   return {
     update(next) {
