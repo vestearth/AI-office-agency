@@ -5,7 +5,7 @@ import { GROUP_LABEL, daysText, dateText } from '../../home/homeText';
 import { LOAD_FAILED as USAGE_LOAD_FAILED, TOOL_LABEL } from '../../usage/usageText';
 import type { ToolPlace } from './officeModel';
 
-export const TAB_LABEL = '3D Office (ใหม่)';
+export const TAB_LABEL = '3D Office';
 export const BACK = 'ดูทั้งออฟฟิศ';
 export const OPEN_TASK = 'เปิดรายละเอียดงาน';
 export const SOURCE_NOTE = 'จากบันทึกล่าสุด ไม่ใช่จอสด';

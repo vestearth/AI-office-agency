@@ -34,8 +34,8 @@ export function defaultPanel(tab: DashboardSection): DashboardPanel {
 
 function normalizePanel(tab: DashboardSection, panel: string | null): DashboardPanel {
   if (tab === 'command' && panel === 'operations') return 'operations';
-  if (tab === 'command' && panel === 'office') return 'office';
-  if (tab === 'command' && panel === 'office-new') return 'office-new';
+  // office-new was this page's address before it replaced the earlier 3D page, so older links still open it.
+  if (tab === 'command' && (panel === 'office' || panel === 'office-new')) return 'office';
   if (tab === 'analytics' && panel === 'readiness') return 'readiness';
   if (tab === 'knowledge' && (panel === 'decisions' || panel === 'audits')) return panel;
   return defaultPanel(tab);

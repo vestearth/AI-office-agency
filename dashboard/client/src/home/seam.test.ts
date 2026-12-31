@@ -179,7 +179,7 @@ describe('seam between the frame and the base', () => {
     expect(files.length).toBeGreaterThan(0)
     const bad = files.flatMap((f) => importsOf(f).filter((t) => inside(t, OLD_OFFICE)).map((t) => `${rel(f)} -> ${rel(t)}`))
     expect(bad).toEqual([])
-    expect(importsOf(join(SRC, 'App.tsx')).some((t) => inside(t, OLD_OFFICE))).toBe(true)
+    expect(importsOf(join(SRC, 'App.tsx')).some((t) => inside(t, OLD_OFFICE))).toBe(false)
   })
 
   const CONTEXT = /(?:^|;)\s*(?:z-index|transform|filter|backdrop-filter|-webkit-backdrop-filter|isolation|will-change|perspective|contain|clip-path|mask)\s*:|(?:^|;)\s*opacity\s*:\s*(?!1\s*(?:;|$))/
