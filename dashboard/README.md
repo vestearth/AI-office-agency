@@ -982,7 +982,8 @@ When the office splits, each set keeps one frame. These steps are done by hand, 
 - A task with no recorded AI move is a grey chip and no robot stands at it. That includes a task whose only named `history` rows are dated with a bare day (see `lastMove` under "What GET /api/home returns")
 - Quota is that of the machine the dashboard runs on (see "AI usage")
 - People are not drawn; only AI tools are
-- The page writes nothing: it sends no request other than `GET /api/home` and the AI usage reads, and it cannot start an AI tool or a deploy
+- The page writes nothing: for itself it asks only for `GET /api/home` and the AI usage reads (the dashboard's own `GET` requests still run around it), and it cannot start an AI tool or a deploy
+- When the server stops answering after the page has loaded, the page keeps showing the last data it got and does not say so
 - When the browser cannot draw 3D, the picture's place says so and the side panel still works
 
 ### Not checked
