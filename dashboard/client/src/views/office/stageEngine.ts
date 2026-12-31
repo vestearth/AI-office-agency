@@ -12,7 +12,7 @@ import { VIEW, clampYaw, fitOrtho, marginFor } from './scene/camera';
 import { spreadLabels } from './scene/labels';
 import { boxBetween, progress, robotStarts } from './scene/motion';
 import type { OfficeColors } from './scene/officeColors';
-import { clickAction, type Hit } from './scene/picking';
+import { clickAction, hitsAlong, type Hit } from './scene/picking';
 
 /** only = the single room to draw; null = the whole office. */
 export interface StageInput { model: OfficeModel; view: OfficeView; only: string | null }
@@ -177,10 +177,7 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
     const area = canvas.getBoundingClientRect();
     if (office === null || x < area.left || x > area.right || y < area.top || y > area.bottom) return [];
     ray.setFromCamera(new THREE.Vector2(((x - area.left) / area.width) * 2 - 1, 1 - ((y - area.top) / area.height) * 2), camera);
-    return ray.intersectObjects(office.pickables.filter(isShown), false).flatMap((hit) => {
-      const target = pickTarget(hit.object);
-      return target === null ? [] : [{ target, uv: hit.uv }];
-    });
+    return hitsAlong(ray, office);
   }
 
   let down: { id: number; x: number; y: number; turn: number; moved: boolean } | null = null;
@@ -189,6 +186,8 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
   };
   const onMove = (e: PointerEvent): void => {
     if (down === null || e.pointerId !== down.id) return;
+    // The button was let go where the page could not see it.
+    if (e.buttons === 0) { down = null; return; }
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_START) down.moved = true;
     if (!down.moved) return;
     const next = clampYaw(down.turn - (e.clientX - down.x) * DRAG_TURN);

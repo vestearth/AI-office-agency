@@ -21,8 +21,17 @@ describe('what a click in the scene does', () => {
     expect(clickAction([], null, boards)).toBeNull();
   });
 
-  it('a room in front hides the board of the room behind it', () => {
-    expect(clickAction([beta, alpha, onChip], 'Alpha', boards)).toEqual({ type: 'room', roomKey: 'Beta' });
+  it('the glass of a room in front does not hide a chip of the zoomed room', () => {
+    expect(clickAction([beta, alpha, onChip], 'Alpha', boards)).toEqual({ type: 'task', roomKey: 'Alpha', taskId: 'TASK-AL-1' });
+    expect(clickAction([beta, alpha, offChip], 'Alpha', boards)).toEqual({ type: 'room', roomKey: 'Alpha' });
+    expect(clickAction([beta, alpha, onChip], null, boards)).toEqual({ type: 'room', roomKey: 'Beta' });
+  });
+
+  it('a board stops the click: a robot or a zoomed chip behind it is not picked', () => {
+    const boardInFront: Hit = { target: { kind: 'board', roomKey: 'Beta' }, uv: { x: 0.5, y: 0.5 } };
+    expect(clickAction([alpha, onChip, robot], null, boards)).toEqual({ type: 'room', roomKey: 'Alpha' });
+    expect(clickAction([alpha, onChip, robot], 'Alpha', boards)).toEqual({ type: 'task', roomKey: 'Alpha', taskId: 'TASK-AL-1' });
+    expect(clickAction([beta, boardInFront, alpha, onChip], 'Alpha', boards)).toEqual({ type: 'room', roomKey: 'Beta' });
   });
 
   it('a robot wins over the glass around it and the board behind it', () => {
