@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HomeGroup, HomeTask } from '../../../../shared/home'
 import { buildOffice } from './officeModel'
-import { initialView, phoneRooms, reduceOffice, type OfficeView } from './officeState'
+import { initialView, leavesRoom, phoneRooms, reduceOffice, type KeyFacts, type OfficeView } from './officeState'
 
 const task = (taskId: string, project: string, group: HomeGroup, operator?: string, at?: string): HomeTask => ({
   taskId, shortId: taskId.replace(/^TASK-/, ''), title: `title ${taskId}`, project, group, rule: 1, reason: { code: 'active' },
@@ -134,5 +134,31 @@ describe('office state', () => {
     expect(reduceOffice(blank, { type: 'robot', tool: 'claude', roomKey: 'Gone' }, two)).toBe(blank)
     expect(reduceOffice(blank, { type: 'phoneRoom', roomKey: 'Gone' }, two)).toBe(blank)
     expect(reduceOffice(blank, { type: 'tool', tool: 'claude' }, { rooms: [], tools: [], resting: [] })).toBe(blank)
+  })
+})
+
+describe('the key that goes back to the whole office', () => {
+  const press = (over: Partial<KeyFacts> = {}) => leavesRoom({ key: 'Escape', handled: false, inPage: true, tag: 'BUTTON', editable: false, ...over })
+
+  it('Escape on a button or on the page itself goes back', () => {
+    expect(press()).toBe(true)
+    expect(press({ tag: 'DIV' })).toBe(true)
+  })
+
+  it('another key does not', () => {
+    expect(press({ key: 'Enter' })).toBe(false)
+  })
+
+  it('Escape outside the page, as in the menu of the frame, does not', () => {
+    expect(press({ inPage: false })).toBe(false)
+  })
+
+  it('Escape in a field, a select or editable text does not', () => {
+    expect(['INPUT', 'TEXTAREA', 'SELECT'].map((tag) => press({ tag }))).toEqual([false, false, false])
+    expect(press({ tag: 'DIV', editable: true })).toBe(false)
+  })
+
+  it('Escape that something else already handled does not', () => {
+    expect(press({ handled: true })).toBe(false)
   })
 })

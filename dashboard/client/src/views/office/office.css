@@ -70,6 +70,8 @@ li > .office-pick, li > .office-task { border: 1px solid var(--rim); background:
 .office-dot[data-tool="codex"] { background: var(--tool-codex); }
 .office-dot[data-tool="grok"] { background: var(--tool-grok); }
 
+/* The page takes the focus only from a press on it; it is not a control. */
+.office-page:focus { outline: none; }
 .office-page :focus-visible, .office-note :focus-visible { outline: 2px solid var(--tone-pick); outline-offset: 2px; border-radius: 8px; }
 .office-pick:focus-visible, .office-task:focus-visible { outline-offset: -2px; }
 

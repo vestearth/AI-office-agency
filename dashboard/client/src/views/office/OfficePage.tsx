@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { HomeResponse } from '../../../../shared/home';
 import type { UsageSummaryResponse } from '../../../../shared/usage';
 import { LOAD } from '../../home/homeText';
@@ -6,7 +6,7 @@ import { useHome } from '../../home/useHome';
 import type { UsageLoad } from '../../usage/useUsage';
 import './office.css';
 import { buildOffice } from './officeModel';
-import { initialView, reduceOffice, type OfficeAction, type OfficeView } from './officeState';
+import { initialView, leavesRoom, reduceOffice, type OfficeAction, type OfficeView } from './officeState';
 import OfficeStage from './OfficeStage';
 import OfficeNarrow from './OfficeNarrow';
 import { usePhoneLayout } from './usePhoneLayout';
@@ -19,17 +19,23 @@ function Ready({ home, stale, usage }: { home: HomeResponse; stale: boolean; usa
   const [view, dispatch] = useReducer(reducer, model, initialView);
   useEffect(() => { dispatch({ type: 'sync' }); }, [model]);
   const phone = usePhoneLayout();
+  const page = useRef<HTMLDivElement>(null);
   // Escape and the back button belong to the wide layout; the phone has no focused room to leave.
   useEffect(() => {
     if (phone) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dispatch({ type: 'overview' }); };
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      const inPage = at !== null && page.current !== null && page.current.contains(at);
+      if (leavesRoom({ key: e.key, handled: e.defaultPrevented, inPage, tag: at?.tagName ?? '', editable: at?.isContentEditable ?? false })) dispatch({ type: 'overview' });
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [phone]);
   const quota: QuotaFeed = { status: usage.status, tools: usage.data?.tools ?? [], timeZone: usage.data?.timezone ?? home.timezone };
   if (phone) return <OfficeNarrow model={model} view={view} dispatch={dispatch} quota={quota} timeZone={home.timezone} generatedAt={home.generatedAt} stale={stale} />;
+  // Focusable by a press but not by Tab: after a press on the picture the page has the focus, so Escape still counts as pressed inside it.
   return (
-    <div className="office-page">
+    <div ref={page} className="office-page" tabIndex={-1}>
       <OfficeStage model={model} view={view} dispatch={dispatch} only={null} />
       <aside className="office-side">
         {stale && <p className="office-quiet" role="status">{LOAD.stale}</p>}

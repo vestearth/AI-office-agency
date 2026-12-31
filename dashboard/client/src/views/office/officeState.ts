@@ -29,6 +29,14 @@ function selectionHolds(selection: Selection, model: OfficeModel): boolean {
   return true;
 }
 
+/** The plain facts of a key press: tag = the target's tag name in capitals, inPage = the target sits inside the office page. */
+export interface KeyFacts { key: string; handled: boolean; inPage: boolean; tag: string; editable: boolean }
+
+/** Escape goes back to the whole office, unless something else took it or it was meant for the menu, a field or text being edited. */
+export function leavesRoom({ key, handled, inPage, tag, editable }: KeyFacts): boolean {
+  return key === 'Escape' && !handled && inPage && !editable && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+}
+
 export function reduceOffice(view: OfficeView, action: OfficeAction, model: OfficeModel): OfficeView {
   const hasRoom = (key: string) => model.rooms.some((r) => r.key === key);
   switch (action.type) {
