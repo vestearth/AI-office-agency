@@ -19,6 +19,7 @@ import { LaunchCard } from './LaunchCard';
 import { CommandCopy, isShellCommand } from './CommandCopy';
 import { WAIT_KIND_LABEL } from '../../../shared/waitKinds';
 import { runStatusClass, runStatusLabel } from '../../../shared/statusLabels';
+import { shownToolName } from '../../../shared/toolNames';
 
 // Monitor is the run's full detail page (status, next action + decision,
 // evidence, context). Command keeps only a quick decision panel that links here.
@@ -266,7 +267,7 @@ export function MonitorView({
                   {!actorShownInHandoff && <span>{agentGlyph(actor)} {actor || 'no agent'}</span>}
                   {runDetail.currentConductor && (
                     <span style={{ color: KIND_COLOR.operator }}>
-                      conducted by {agentGlyph(runDetail.currentConductor)} {runDetail.currentConductor}
+                      conducted by {agentGlyph(runDetail.currentConductor)} {shownToolName(runDetail.currentConductor)}
                     </span>
                   )}
                   <span>phase <code className="phase-code">{runDetail.currentStep || 'unknown'}</code></span>
@@ -424,7 +425,7 @@ export function MonitorView({
                             {event.agentKind === 'operator' && (
                               <span style={{ fontSize: '10px', fontWeight: 500, textTransform: 'uppercase', opacity: 0.7, marginRight: '4px' }}>ran by</span>
                             )}
-                            <span style={{ color: KIND_COLOR[event.agentKind] || 'var(--text-primary)' }}>{event.agent.toUpperCase()}</span>
+                            <span style={{ color: KIND_COLOR[event.agentKind] || 'var(--text-primary)' }}>{shownToolName(event.agent).toUpperCase()}</span>
                             <span> - {event.action}</span>
                             {tag && <span className="timeline-tag">{tag}</span>}
                           </div>

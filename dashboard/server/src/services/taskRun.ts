@@ -38,7 +38,7 @@ export function parseTargets(body: unknown): WorktreeTarget[] | { error: string 
  * is a folder of the office checkout.
  */
 export function runsOnlyEnvelope(cli: TaskCli, runDir: string, model?: string): StepEnvelope {
-  if (cli === 'cursor-agent') throw Object.assign(new Error('A runs-only step (the New task pm step) runs on claude or codex: cursor-agent needs a task worktree.'), { status: 400 });
+  if (cli === 'cursor-agent') throw Object.assign(new Error('A runs-only step (the New task pm step) runs on claude or codex: Grok Build needs a task worktree.'), { status: 400 });
   return { cwd: runDir, writableDirs: [], ...(model ? { model } : {}) };
 }
 

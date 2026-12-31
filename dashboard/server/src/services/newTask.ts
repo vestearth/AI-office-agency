@@ -5,6 +5,7 @@ import type {
   NewTaskClaimAttempt, NewTaskGates, NewTaskPreset, NewTaskRecord, NewTaskState, NewTaskView, OfficeLaunch,
   RunQueueItem, TaskLaunchCli, TaskStepResult,
 } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 import { PREFIX_PATTERN, RESERVED_PREFIXES } from './identity';
 import type { ScriptResult } from './officeScripts';
 import { stepOutcome } from './taskChain';
@@ -349,9 +350,9 @@ export class NewTaskFlow {
 
   private async usableWriter(): Promise<TaskLaunchCli> {
     const cli = this.deps.writer;
-    if (cli === 'cursor-agent') throw new NewTaskError('The pm step runs on the chain writer CLI, which is cursor-agent here: a runs-only step needs claude or codex (DASHBOARD_CHAIN_WRITER_CLI).', 400);
+    if (cli === 'cursor-agent') throw new NewTaskError('The pm step runs on the chain writer CLI, which is Grok Build here: a runs-only step needs claude or codex (DASHBOARD_CHAIN_WRITER_CLI).', 400);
     const u = await this.deps.usable(cli);
-    if (!u.usable) throw new NewTaskError(`${cli} cannot run the pm step: ${u.reason ?? 'not usable'}. Nothing was claimed.`, 400);
+    if (!u.usable) throw new NewTaskError(`${shownToolName(cli)} cannot run the pm step: ${u.reason ?? 'not usable'}. Nothing was claimed.`, 400);
     return cli;
   }
 

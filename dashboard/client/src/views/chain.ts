@@ -1,4 +1,5 @@
 import type { ChainPairing, ChainStepView, ChainStopKind, TaskChainView } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 
 // Run until a human is needed (docs/start-task-redesign-spec.md, D12): the chain's
 // planned writer/reviewer pairing before it starts, and its timeline (D7) while it runs
@@ -30,18 +31,18 @@ export const pairingError = (p: ChainPairing): string | null => (p.writer === p.
 
 /** The plan shown before start: who runs what, and where it stops. */
 export function plannedPairing(role: string, pairing: ChainPairing, cap: number): string {
-  return `Step 1: ${role} on ${stepCli(role, pairing)}. After each verified step, decide-next-step.rb picks the next role: reviewer runs on ${pairing.reviewer}, pm, dev, dev-2, debugger and devops on ${pairing.writer}; free-roam never runs. At most ${cap} step${cap === 1 ? '' : 's'}.`;
+  return `Step 1: ${role} on ${shownToolName(stepCli(role, pairing))}. After each verified step, decide-next-step.rb picks the next role: reviewer runs on ${shownToolName(pairing.reviewer)}, pm, dev, dev-2, debugger and devops on ${shownToolName(pairing.writer)}; free-roam never runs. At most ${cap} step${cap === 1 ? '' : 's'}.`;
 }
 
 /** "claude writes · codex reviews". */
-export const pairingLineShort = (p: ChainPairing) => `${p.writer} writes · ${p.reviewer} reviews`;
+export const pairingLineShort = (p: ChainPairing) => `${shownToolName(p.writer)} writes · ${shownToolName(p.reviewer)} reviews`;
 
 /** The start button's text. */
-export const chainButtonLabel = (pairing: ChainPairing, busy: boolean) => (busy ? 'Starting…' : `Run chain (${pairing.writer} writes, ${pairing.reviewer} reviews)`);
+export const chainButtonLabel = (pairing: ChainPairing, busy: boolean) => (busy ? 'Starting…' : `Run chain (${shownToolName(pairing.writer)} writes, ${shownToolName(pairing.reviewer)} reviews)`);
 
 /** What the confirm line promises. */
 export function chainConfirmLine(input: { role: string; taskId: string; pairing: ChainPairing; cap: number; repos: string[] }): string {
-  return `Run ${input.taskId} from ${input.role} until a human is needed (at most ${input.cap} steps), ${input.pairing.writer} writing and ${input.pairing.reviewer} reviewing${input.repos.length ? `, in ${input.repos.join(', ')}` : ''}`;
+  return `Run ${input.taskId} from ${input.role} until a human is needed (at most ${input.cap} steps), ${shownToolName(input.pairing.writer)} writing and ${shownToolName(input.pairing.reviewer)} reviewing${input.repos.length ? `, in ${input.repos.join(', ')}` : ''}`;
 }
 
 const STATUS_TEXT: Record<ChainStepView['status'], string> = {
@@ -50,7 +51,7 @@ const STATUS_TEXT: Record<ChainStepView['status'], string> = {
 
 /** One step of the timeline: "2. reviewer · codex (gpt-5.6-sol) · verified · committed demo 1a2b3c4d5e · approved → done". */
 export function chainStepLine(step: ChainStepView): string {
-  const head = `${step.n}. ${step.role} · ${step.cli}${step.model ? ` (${step.model})` : ''}`;
+  const head = `${step.n}. ${step.role} · ${shownToolName(step.cli)}${step.model ? ` (${step.model})` : ''}`;
   const state = step.status === 'queued' ? `queued${step.waitingFor ? `, waiting for ${step.waitingFor}` : ''}`
     : step.status === 'not started' ? `not started${step.waitingFor ? `: ${step.waitingFor}` : ''}`
       : step.verification && ['verified', 'failed'].includes(step.status) ? step.verification : STATUS_TEXT[step.status];
@@ -62,7 +63,7 @@ export function chainStepLine(step: ChainStepView): string {
 /** The timeline's heading. */
 export function chainHeadline(chain: TaskChainView): string {
   const last = chain.steps[chain.steps.length - 1];
-  if (chain.active) return `Chain step ${chain.steps.length} of ${chain.cap}${last ? `: ${last.role} on ${last.cli} · ${STATUS_TEXT[last.status]}` : ''}`;
+  if (chain.active) return `Chain step ${chain.steps.length} of ${chain.cap}${last ? `: ${last.role} on ${shownToolName(last.cli)} · ${STATUS_TEXT[last.status]}` : ''}`;
   const n = chain.steps.length;
   return `Chain stopped after ${n} step${n === 1 ? '' : 's'}: ${chain.ended ? STOP_LABELS[chain.ended.kind] : 'ended'}`;
 }
@@ -70,7 +71,7 @@ export function chainHeadline(chain: TaskChainView): string {
 /** Command › Operations › Running now: one line per running chain. */
 export function runningChainLine(chain: TaskChainView): string {
   const last = chain.steps[chain.steps.length - 1];
-  return `${chain.taskId} chain · step ${chain.steps.length} of ${chain.cap}${last ? ` · ${last.role} on ${last.cli} · ${STATUS_TEXT[last.status]}` : ''}`;
+  return `${chain.taskId} chain · step ${chain.steps.length} of ${chain.cap}${last ? ` · ${last.role} on ${shownToolName(last.cli)} · ${STATUS_TEXT[last.status]}` : ''}`;
 }
 
 /** Whether the card shows the task's newest chain: while it runs, and after it stopped until a later Run starts. */

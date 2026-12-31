@@ -2,6 +2,7 @@ import type { HomeAgent } from '../../../shared/home';
 import type { OfficeSettingsView } from '../../../shared/officeSettings';
 import type { TokenCounts, ToolSummary, UsageDayRow, UsageScan, UsageTool } from '../../../shared/usage';
 import { ZERO_TOKENS } from '../../../shared/usage';
+import { shownToolName } from '../../../shared/toolNames';
 
 const UNITS = ['', 'k', 'M', 'B'];
 
@@ -55,12 +56,15 @@ export function daysBehind(summary: UsageScan | undefined, days: UsageScan | und
 
 export interface Lane { key: string; agent: HomeAgent | null; usage: ToolSummary | null }
 
-/** Every agent in its order with the tool of the same name, then the tools no agent has. */
+/** Every agent in its order with the tool of the same shown name, then the tools no agent has. */
 export function stripLanes(agents: HomeAgent[], tools: ToolSummary[] | null): Lane[] {
   const list = tools ?? [];
-  const lanes: Lane[] = agents.map((agent) => ({ key: agent.operator, agent, usage: list.find((t) => t.tool === agent.operator) ?? null }));
+  const lanes: Lane[] = agents.map((agent) => {
+    const key = shownToolName(agent.operator);
+    return { key, agent, usage: list.find((t) => t.tool === key) ?? null };
+  });
   for (const usage of list) {
-    if (!agents.some((a) => a.operator === usage.tool)) lanes.push({ key: usage.tool, agent: null, usage });
+    if (!lanes.some((l) => l.key === usage.tool)) lanes.push({ key: usage.tool, agent: null, usage });
   }
   return lanes;
 }

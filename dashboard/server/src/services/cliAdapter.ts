@@ -159,7 +159,7 @@ function exclude(cwd: string, entries: string[], locate: ExcludeLocator) {
  */
 export function prepareWorkspace(cli: TaskCli, env: StepEnvelope, locate: ExcludeLocator = gitExclude) {
   if (cli === 'cursor-agent' && !locate(env.cwd)) {
-    throw Object.assign(new Error(`cursor-agent runs only in a git work tree (a task worktree); ${env.cwd} is not one.`), { status: 400 });
+    throw Object.assign(new Error(`Grok Build runs only in a git work tree (a task worktree); ${env.cwd} is not one.`), { status: 400 });
   }
   fs.mkdirSync(path.join(env.cwd, '.cache', 'go-build'), { recursive: true });
   const entries = ['.cache/'];

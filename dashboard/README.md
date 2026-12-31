@@ -1,6 +1,6 @@
 # AI Dev Office Dashboard
 
-Grok Build uses the existing `cursor-agent` runner ID. The UI may still label the editor `Cursor`. Check [Grok Build setup](../docs/cursor.md) before troubleshooting a role.
+Grok Build uses the existing `cursor-agent` runner ID, `cursor` operator value and `cursor` Open target. The dashboard shows all three as `grok` or Grok Build (`shared/toolNames.ts`); on the home page the rows recorded as `cursor` share one lane with the `grok` usage card. Messages that quote a command to type keep the command's own name. Check [Grok Build setup](../docs/cursor.md) before troubleshooting a role.
 
 Filesystem-backed operational dashboard for `ai-dev-office/runs`. Most views are
 read models; the narrow write surface is documented below.
@@ -399,7 +399,7 @@ fails instead of downgrading every audit to a malformed file.
     worktrees are made or reused exactly as for a Run, after you confirm the
     repositories; the app opens one folder, the primary worktree, so a multi-repo
     task picks it under "Folder to open" (it becomes the primary, and the prompt
-    names the others as writable). **Grok Build** (the `Cursor` UI option) stays prompt only (its deeplink
+    names the others as writable). **Grok Build** (the `cursor` Open target) stays prompt only (its deeplink
     cannot set a folder): Prepare worktree makes or reuses it and shows its path;
     open that folder in Grok Build and paste the prompt. Copy prompt is there for
     every target. The open prompt is the Run prompt with the hand-off lines

@@ -80,3 +80,12 @@ describe('the stop for the operator', () => {
     expect(reposLine(view({ proposed: [] }))).toMatch(/^task\.md names no repository a Run would preselect: pick them/);
   });
 });
+
+describe('the renamed CLI', () => {
+  it('the form and the task lines say grok for cursor-agent', () => {
+    expect(formBlockers(form(), options({ writer: { cli: 'cursor-agent', usable: false, reason: 'not logged in' } }))).toEqual(['grok cannot run the pm step: not logged in.']);
+    expect(submitLine(form(), 'cursor-agent')).toMatch(/then runs a pm step on grok that writes task\.md/);
+    expect(newTaskLine(view({ cli: 'cursor-agent' }))).toBe('TASK-EAR-5 · Add a thing · pm running on grok');
+    expect(reviewHeadline(view({ cli: 'cursor-agent' }))).toBe('The pm step is running on grok: task.md is not ready yet.');
+  });
+});

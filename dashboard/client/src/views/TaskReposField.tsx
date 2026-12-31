@@ -70,7 +70,7 @@ export function TaskReposField({ taskId, workspace, targets, plans, disabled, on
               {plan?.action === 'adopt' && (
                 <label className="launch-confirm">
                   <input type="checkbox" disabled={disabled} checked={Boolean(target.adopt)} onChange={(e) => update(target.repo, { adopt: e.target.checked })} />
-                  Use the existing worktree (recorded as adopted: the dashboard never removes it, and cursor-agent gets no --trust there)
+                  Use the existing worktree (recorded as adopted: the dashboard never removes it, and Grok Build gets no --trust there)
                 </label>
               )}
               {plan?.warnings.map((w) => <p key={w} className="handoff-help launch-warning">{w}</p>)}

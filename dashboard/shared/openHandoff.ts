@@ -10,7 +10,7 @@ export const OPEN_TARGET_LABELS: Record<OpenTarget, string> = {
   "claude-desktop": "Claude desktop",
   "claude-cli": "Claude Code in the terminal",
   "codex-app": "Codex app",
-  cursor: "Cursor (prompt only)",
+  cursor: "Grok Build (prompt only)",
 };
 
 /** A recorded hand-off older than this no longer warns a Run. */

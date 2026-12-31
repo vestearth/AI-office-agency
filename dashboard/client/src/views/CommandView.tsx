@@ -21,6 +21,7 @@ import {
 } from './commandZones';
 import { formatAge } from './formatAge';
 import { isAssignedOnly, runStatusLabel } from '../../../shared/statusLabels';
+import { shownToolName } from '../../../shared/toolNames';
 import { NewTaskPanel } from './NewTaskPanel';
 import { RunQueuePanel } from './RunQueuePanel';
 import { TaskWorktreesPanel } from './TaskWorktreesPanel';
@@ -322,7 +323,7 @@ export const CommandView: React.FC<{ selectedTaskId?: string | null }> = ({ sele
             .map((t) => ({
               id: ++seq.current, time: formatLiveLogStamp(moment(t), 'moment'),
               // A finished run's current_agent is "done", which the scanner reports as unknown.
-              text: `${agentGlyph(runActor(t.phase, t.currentAgent))} ${t.taskId} → ${t.phase ?? '—'}${t.currentConductor ? `  ·  ${agentGlyph(t.currentConductor)} ${t.currentConductor}` : ''}`,
+              text: `${agentGlyph(runActor(t.phase, t.currentAgent))} ${t.taskId} → ${t.phase ?? '—'}${t.currentConductor ? `  ·  ${agentGlyph(t.currentConductor)} ${shownToolName(t.currentConductor)}` : ''}`,
               color: statusOf(t).color,
             }));
         });
@@ -615,7 +616,7 @@ export const CommandView: React.FC<{ selectedTaskId?: string | null }> = ({ sele
             <div className="running-now">
               {running.length === 0 && chains.length === 0 && <div style={{ color: '#5b6776', fontSize: 11 }}>Nothing is running from a Run.</div>}
               {chains.map((c) => (
-                <button key={c.id} type="button" className="running-now-row" title={c.ended?.reason ?? `${c.pairing.writer} writes, ${c.pairing.reviewer} reviews`}
+                <button key={c.id} type="button" className="running-now-row" title={c.ended?.reason ?? `${shownToolName(c.pairing.writer)} writes, ${shownToolName(c.pairing.reviewer)} reviews`}
                   onClick={() => navigateTo('monitor', c.taskId)}>
                   <span className="dot" style={{ color: C.cyan, background: C.cyan }} />
                   <span>{runningChainLine(c)}</span>
@@ -660,7 +661,7 @@ export const CommandView: React.FC<{ selectedTaskId?: string | null }> = ({ sele
               const n = conductorStats.get(a) || 0;
               return (
                 <span key={a} className="ag" style={{ opacity: n ? 1 : 0.4 }}>
-                  {AGENT_EMOJI[a]} {a}
+                  {AGENT_EMOJI[a]} {shownToolName(a)}
                   <span className="dot" style={{ color: n ? C.cyan : C.gray, background: n ? C.cyan : C.gray }} />
                   {n > 0 && <span style={{ color: C.cyan }}>{n}</span>}
                 </span>

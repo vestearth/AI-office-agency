@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChainPairing, OfficeLaunch, OfficeLaunchTools, RunSummary, TaskLaunchCli, TaskLaunchResponse, WorktreeTarget } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 import { apiFetchJson } from '../api';
 import { chainButtonLabel, chainConfirmLine, pairingError, plannedPairing, showChain, stepCli } from './chain';
 import { ChainTimeline } from './ChainTimeline';
@@ -124,7 +125,7 @@ export function RunPanel({ taskId, role, note, tools, targets, primary, blockers
           <select id="office-cli" className="form-input" value={cli} disabled={active || busy} onChange={(e) => setCli(e.target.value as TaskLaunchCli)}>
             {CLIS.map((id) => (
               <option key={id} value={id} disabled={tools ? !usability(id)?.available : false}>
-                {id}{tools && !usability(id)?.available ? ' (cannot run)' : ''}
+                {shownToolName(id)}{tools && !usability(id)?.available ? ' (cannot run)' : ''}
               </option>
             ))}
           </select>
@@ -137,7 +138,7 @@ export function RunPanel({ taskId, role, note, tools, targets, primary, blockers
                 <label className="dialog-label" htmlFor={`chain-${side}`}>{side === 'writer' ? 'Writes (pm, dev, dev-2, debugger, devops)' : 'Reviews'}</label>
                 <select id={`chain-${side}`} className="form-input" value={chainPairing[side]} disabled={busy || chainRunning}
                   onChange={(e) => setPairing({ ...chainPairing, [side]: e.target.value as TaskLaunchCli })}>
-                  {CLIS.map((id) => <option key={id} value={id}>{id}{tools && !usability(id)?.available ? ' (cannot run)' : ''}</option>)}
+                  {CLIS.map((id) => <option key={id} value={id}>{shownToolName(id)}{tools && !usability(id)?.available ? ' (cannot run)' : ''}</option>)}
                 </select>
               </div>
             ))}
@@ -162,7 +163,7 @@ export function RunPanel({ taskId, role, note, tools, targets, primary, blockers
             const t = usability(id);
             return (
               <li key={id} className={t?.available ? 'ok' : 'fail'}>
-                {t?.available ? '✓' : '✗'} <strong>{id}</strong>{' '}
+                {t?.available ? '✓' : '✗'} <strong>{shownToolName(id)}</strong>{' '}
                 {t?.available ? `usable${t.model ? ` · model ${t.model}` : ''}${t.note ? ` · ${t.note}` : ''}` : `cannot run: ${t?.reason ?? 'not reported by the server'}`}
               </li>
             );

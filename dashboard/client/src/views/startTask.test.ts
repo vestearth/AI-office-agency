@@ -34,7 +34,7 @@ describe('taskWarnings', () => {
     expect(taskWarnings({ launch: launch({ status: 'running', finishedAt: undefined }), lastHandoff: handoff() }, now)).toEqual([]);
   });
   it('warns with no Run at all', () => {
-    expect(taskWarnings({ launch: null, lastHandoff: handoff({ target: 'cursor' }) }, now)[0]).toMatch(/opened in Cursor \(prompt only\) 10 min ago \(/);
+    expect(taskWarnings({ launch: null, lastHandoff: handoff({ target: 'cursor' }) }, now)[0]).toMatch(/opened in Grok Build \(prompt only\) 10 min ago \(/);
   });
 });
 
@@ -53,7 +53,7 @@ describe('openBlockers', () => {
 describe('open messages', () => {
   it('a deep link says it was sent, not delivered; cursor says to open the folder and paste', () => {
     expect(openDoneMessage({ handoff: handoff({ target: 'claude-cli' }), url: 'claude-cli://open?cwd=x&q=y' })).toMatch(/^Open request sent to Claude Code in the terminal for \/ws\/.*not sent\. Recorded on the task; the dashboard does not verify/);
-    expect(openDoneMessage({ handoff: handoff({ target: 'cursor' }) })).toMatch(/^Worktree ready: \/ws\/\.worktrees\/api-gateway-TASK-EAR-1\. Open that folder in Cursor/);
+    expect(openDoneMessage({ handoff: handoff({ target: 'cursor' }) })).toMatch(/^Worktree ready: \/ws\/\.worktrees\/api-gateway-TASK-EAR-1\. Open that folder in Grok Build, then paste/);
     expect(handoffLine(handoff())).toMatch(/^Last opened: dev in Codex app · Oct 17, 11:50 · \/ws\//);
   });
 });
@@ -75,5 +75,12 @@ describe('runBlockedReason', () => {
     expect(runBlockedReason({ ...ready, confirmed: false, blockers: ['Pick a repository.'] })).toBe('Pick a repository.');
     expect(runBlockedReason({ ...ready, confirmed: false, problem: 'free-roam never runs in a chain.' })).toBe('free-roam never runs in a chain.');
     expect(runBlockedReason({ ...ready, confirmed: false, cliOk: false, cli: 'codex' })).toMatch(/codex cannot run/);
+  });
+});
+
+describe('the renamed CLI', () => {
+  it('a Run blocked by the CLI names it grok', () => {
+    const ready = { busy: false, loading: false, cli: 'cursor-agent', cliOk: false, blockers: [], activeNow: false, queued: false, chainRunning: false, confirmed: true };
+    expect(runBlockedReason(ready)).toBe('grok cannot run this step: see the CLI list above.');
   });
 });

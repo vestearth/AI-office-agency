@@ -25,7 +25,7 @@ export default function AgentStrip({ agents, tools, timeZone, usageTimeZone, onO
           {agent ? (
             <>
               <h2 className="home-lane-head">
-                <b>{agent.operator}</b>
+                <b>{key}</b>
                 <span>{agentSummaryText(agent.last30.rows, agent.last30.tasks)}</span>
               </h2>
               <ol className="home-lane-rows">

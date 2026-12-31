@@ -9,7 +9,7 @@ export const AGENT_EMOJI: Record<string, string> = {
   // actors
   done: '✅', aborted: '⏹️', orchestrator: '🎛️', user: '🙋', operator: '🙋',
   // operators (conductor / subagent — who ran it)
-  claude: '🟣', codex: '🤖', cursor: '🖱️', gemini: '✨', antigravity: '🪐', copilot: '🧑‍✈️',
+  claude: '🟣', codex: '🤖', cursor: '⚡', gemini: '✨', antigravity: '🪐', copilot: '🧑‍✈️',
   unknown: '❔',
 };
 
