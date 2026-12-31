@@ -1,6 +1,6 @@
 # AI Dev Office Dashboard
 
-Grok Build uses the existing `cursor-agent` runner ID, `cursor` operator value and `cursor` Open target. The dashboard shows all three as `grok` or Grok Build (names through `shared/toolNames.ts`, the Open label in `shared/openHandoff.ts`; `client/src/shownNames.test.ts` fails on any other text naming Cursor); on the home page the rows recorded as `cursor` share one lane with the `grok` usage card. Messages that quote a command to type keep the command's own name. Check [Grok Build setup](../docs/cursor.md) before troubleshooting a role.
+Grok Build uses the existing `cursor-agent` runner ID, `cursor` operator value and `cursor` Open target. The dashboard shows all three as `grok` or Grok Build (names through `shared/toolNames.ts`, the Open label in `shared/openHandoff.ts`; `client/src/shownNames.test.ts` fails when a client or shared source file names Cursor outside a comment; server messages are not swept); on the home page the rows recorded as `cursor` share one lane with the `grok` usage card. Messages that quote a command to type keep the command's own name. Check [Grok Build setup](../docs/cursor.md) before troubleshooting a role.
 
 Filesystem-backed operational dashboard for `ai-dev-office/runs`. Most views are
 read models; the narrow write surface is documented below.
