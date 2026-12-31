@@ -120,6 +120,7 @@ describe('robot spots', () => {
     expect(spots.map((s) => [s.tool, s.taskId, s.step])).toEqual([['claude', 'TASK-AL-1', 0], ['codex', 'TASK-AL-1', 1], ['grok', 'TASK-AL-3', 0]])
     expect(spots[0].u).toBe(chipU(board, 'TASK-AL-1'))
     expect(spots[2].u).toBe(chipU(board, 'TASK-AL-3'))
+    expect(Math.abs(spots[2].u - spots[0].u)).toBeGreaterThanOrEqual(ROOM.robotGap / ROOM.full.w)
     expect(spots[1].u).toBe(spots[0].u)
   })
 
@@ -128,14 +129,23 @@ describe('robot spots', () => {
     expect(robotSpots(room, layoutBoard(room)).map((s) => s.step)).toEqual([0, 1, 2])
   })
 
-  it('robots whose chips are further apart than the gap share step 0, and nearer ones do not', () => {
+  it('robots whose chips are further apart than the gap share step 0', () => {
+    // TASK-AL-1 sits in the first column, TASK-AL-3 in the last: well apart
+    const room = fullRoom('Alpha', chips, [at('claude', 'TASK-AL-1', 3), at('codex', 'TASK-AL-3', 2)])
+    const board = layoutBoard(room)
+    const du = Math.abs((chipU(board, 'TASK-AL-1') as number) - (chipU(board, 'TASK-AL-3') as number))
+    expect(du).toBeGreaterThanOrEqual(ROOM.robotGap / ROOM.full.w)
+    expect(robotSpots(room, board).map((s) => s.step)).toEqual([0, 0])
+  })
+
+  it('robots whose chips are nearer than the gap do not share a step', () => {
+    // TASK-AL-1 and TASK-AL-2 are neighbours in one column: nearer than the gap
     const room = fullRoom('Alpha', chips, [at('claude', 'TASK-AL-1', 3), at('codex', 'TASK-AL-2', 2)])
     const board = layoutBoard(room)
     const du = Math.abs((chipU(board, 'TASK-AL-1') as number) - (chipU(board, 'TASK-AL-2') as number))
-    const spots = robotSpots(room, board)
     expect(du).toBeGreaterThan(0)
-    // chips in the same column sit side by side: step 0 for both only when they are further apart than robotGap
-    expect(spots[1].step).toBe(du < ROOM.robotGap / ROOM.full.w ? 1 : 0)
+    expect(du).toBeLessThan(ROOM.robotGap / ROOM.full.w)
+    expect(robotSpots(room, board).map((s) => s.step)).toEqual([0, 1])
   })
 
   it('a task whose chip is not shown stands in the middle', () => {
