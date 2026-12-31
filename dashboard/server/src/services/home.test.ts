@@ -309,6 +309,40 @@ test('two rows at the same time: the later row in the file is the last move', ()
   assert.equal(build([row]).tasks[0].lastMove?.operator, 'codex');
 });
 
+test('a bare date js-yaml read as a Date counts as a last move; the same day as text has no time and does not', () => {
+  const asDate = rowLike('TASK-AL-1');
+  asDate.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'codex', phase: 'pending -> assigned', at: '2026-10-10T05:00:00Z' },
+    { agent: 'dev', operator: 'claude', phase: 'assigned -> assigned', at: new Date('2026-10-12T00:00:00.000Z') },
+  ] };
+  const asText = rowLike('TASK-AL-2');
+  asText.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'codex', phase: 'pending -> assigned', at: '2026-10-10T05:00:00Z' },
+    { agent: 'dev', operator: 'claude', phase: 'assigned -> assigned', at: '2026-10-12' },
+  ] };
+  const { tasks } = build([asDate, asText]);
+  assert.deepEqual(tasks.find((t) => t.taskId === 'TASK-AL-1')?.lastMove, { operator: 'claude', at: '2026-10-12T00:00:00.000Z' });
+  assert.deepEqual(tasks.find((t) => t.taskId === 'TASK-AL-2')?.lastMove, { operator: 'codex', at: '2026-10-10T05:00:00.000Z' });
+});
+
+test('the last move of a task is the newest row the agent strip shows for it', () => {
+  const row = rowLike('TASK-AL-1');
+  row.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'claude', phase: 'pending -> assigned', at: '2026-12-01T05:00:00Z' },
+    { agent: 'dev', operator: 'codex', phase: 'hold: on', at: new Date('2026-12-10T00:00:00.000Z') },
+    { agent: 'dev', operator: 'grok', phase: 'assigned -> assigned', at: '2026-12-20' },            // no time
+    { agent: 'dev', operator: 'claude', phase: 'carries: +TASK-AL-9', at: '2026-12-21T05:00:00Z' }, // bookkeeping
+    { agent: 'pm', phase: 'assigned -> assigned', at: '2026-12-22T05:00:00Z' },                     // no tool named
+  ] };
+  const other = rowLike('TASK-AL-2');
+  other.status = { phase: 'assigned', history: [{ agent: 'dev', operator: 'claude', phase: 'pending -> assigned', at: '2026-12-15T05:00:00Z' }] };
+  const home = build([row, other]);
+  const strip = home.agents.flatMap((a) => a.recent.filter((m) => m.taskId === 'TASK-AL-1').map((m) => ({ operator: a.operator, at: m.at })))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  assert.deepEqual(strip, [{ operator: 'codex', at: '2026-12-10T00:00:00.000Z' }, { operator: 'claude', at: '2026-12-01T05:00:00.000Z' }]);
+  assert.deepEqual(home.tasks.find((t) => t.taskId === 'TASK-AL-1')?.lastMove, strip[0]);
+});
+
 test('projects say whether the settings file lists them', () => {
   const view = build([rowLike('TASK-AL-1'), rowLike('TASK-ZZ-1'), rowLike('TASK-7')]);
   assert.deepEqual(view.projects.map((p) => [p.name, p.listed]), [
