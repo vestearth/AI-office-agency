@@ -174,12 +174,11 @@ describe('seam between the frame and the base', () => {
     expect(THAI.test(readFileSync(join(OFFICE, 'officeText.ts'), 'utf8'))).toBe(true)
   })
 
-  it('the new office imports nothing from the old 3D page', () => {
-    const files = all.filter((p) => inside(p, OFFICE) && isSource(p))
-    expect(files.length).toBeGreaterThan(0)
-    const bad = files.flatMap((f) => importsOf(f).filter((t) => inside(t, OLD_OFFICE)).map((t) => `${rel(f)} -> ${rel(t)}`))
+  it('the earlier 3D page is gone and nothing imports it', () => {
+    expect(existsSync(OLD_OFFICE)).toBe(false)
+    expect(all.filter((p) => inside(p, OFFICE) && isSource(p)).length).toBeGreaterThan(0)
+    const bad = all.filter(isSource).flatMap((f) => importsOf(f).filter((t) => inside(t, OLD_OFFICE)).map((t) => `${rel(f)} -> ${rel(t)}`))
     expect(bad).toEqual([])
-    expect(importsOf(join(SRC, 'App.tsx')).some((t) => inside(t, OLD_OFFICE))).toBe(false)
   })
 
   const CONTEXT = /(?:^|;)\s*(?:z-index|transform|filter|backdrop-filter|-webkit-backdrop-filter|isolation|will-change|perspective|contain|clip-path|mask)\s*:|(?:^|;)\s*opacity\s*:\s*(?!1\s*(?:;|$))/
