@@ -74,9 +74,10 @@ export function RoomList({ model, view, dispatch }: PanelProps) {
   );
 }
 
-function TaskButton({ chip, roomKey, dispatch, extra }: { chip: OfficeChip; roomKey: string; dispatch: Dispatch<OfficeAction>; extra?: string }) {
+/** selected is given where the list shows which task is chosen (the narrow layout); left out, the button carries no pressed state. */
+export function TaskButton({ chip, roomKey, dispatch, extra, selected }: { chip: OfficeChip; roomKey: string; dispatch: Dispatch<OfficeAction>; extra?: string; selected?: boolean }) {
   return (
-    <button type="button" className="office-task" onClick={() => dispatch({ type: 'task', roomKey, taskId: chip.taskId })}>
+    <button type="button" className="office-task" aria-pressed={selected} onClick={() => dispatch({ type: 'task', roomKey, taskId: chip.taskId })}>
       <Dot tool={chip.tool} />
       <span className="office-task-id">{chip.shortId}</span>
       <span className="office-task-title">{chip.title}</span>

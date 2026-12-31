@@ -13,6 +13,7 @@ import { spreadLabels } from './scene/labels';
 import { boxBetween, progress, robotStarts } from './scene/motion';
 import type { OfficeColors } from './scene/officeColors';
 import { clickAction, hitsAlong, type Hit } from './scene/picking';
+import { takesPointer } from './officePhone';
 
 /** only = the single room to draw; null = the whole office. */
 export interface StageInput { model: OfficeModel; view: OfficeView; only: string | null }
@@ -182,6 +183,8 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
 
   let down: { id: number; x: number; y: number; turn: number; moved: boolean } | null = null;
   const onDown = (e: PointerEvent): void => {
+    // One room drawn alone is a picture: no drag, no click.
+    if (input !== null && !takesPointer(input.only)) return;
     if (e.isPrimary && e.button === 0) down = { id: e.pointerId, x: e.clientX, y: e.clientY, turn, moved: false };
   };
   const onMove = (e: PointerEvent): void => {
@@ -199,7 +202,7 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
     if (down === null || e.pointerId !== down.id) return;
     const { moved } = down;
     down = null;
-    if (moved) return;
+    if (moved || (input !== null && !takesPointer(input.only))) return;
     const action = clickAction(hitsAt(e.clientX, e.clientY), zoomed(), boards);
     if (action !== null) act(action);
   };
@@ -221,6 +224,7 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
     update(next) {
       const before = input;
       input = next;
+      if (!takesPointer(next.only)) { turn = 0; down = null; }
       // The page reloads its data often; the same picture is not built again.
       const key = JSON.stringify(next.model);
       if (key !== modelKey) { modelKey = key; rebuild(); return; }

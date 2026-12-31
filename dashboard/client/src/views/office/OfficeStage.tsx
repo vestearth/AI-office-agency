@@ -3,6 +3,7 @@ import type { OfficeModel } from './officeModel';
 import type { OfficeAction, OfficeView } from './officeState';
 import { NO_SCENE } from './officeText';
 import { colorsFrom } from './scene/officeColors';
+import { takesPointer } from './officePhone';
 import { createStageEngine, type StageEngine } from './stageEngine';
 
 /** The 3D picture of the office. only = the single room to draw (narrow screens); null = the whole office. */
@@ -29,5 +30,5 @@ export default function OfficeStage({ model, view, dispatch, only }: { model: Of
 
   if (failed) return <div className="office-stage" data-scene="none">{NO_SCENE}</div>;
   // Everything in the picture can also be read and pressed in the side panel, so it is hidden from assistive technology.
-  return <div ref={host} className="office-stage" data-scene="three" aria-hidden="true" />;
+  return <div ref={host} className="office-stage" data-scene="three" data-pointer={takesPointer(only) ? 'drag' : 'none'} aria-hidden="true" />;
 }

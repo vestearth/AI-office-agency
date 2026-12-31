@@ -8,6 +8,8 @@ import './office.css';
 import { buildOffice } from './officeModel';
 import { initialView, reduceOffice, type OfficeAction, type OfficeView } from './officeState';
 import OfficeStage from './OfficeStage';
+import OfficeNarrow from './OfficeNarrow';
+import { usePhoneLayout } from './usePhoneLayout';
 import { Detail, RoomList, ToolCards, type QuotaFeed } from './OfficePanels';
 import { LOADING, LOAD_FAILED, RETRY, SOURCE_NOTE, generatedLine } from './officeText';
 
@@ -16,12 +18,16 @@ function Ready({ home, stale, usage }: { home: HomeResponse; stale: boolean; usa
   const reducer = useCallback((view: OfficeView, action: OfficeAction) => reduceOffice(view, action, model), [model]);
   const [view, dispatch] = useReducer(reducer, model, initialView);
   useEffect(() => { dispatch({ type: 'sync' }); }, [model]);
+  const phone = usePhoneLayout();
+  // Escape and the back button belong to the wide layout; the phone has no focused room to leave.
   useEffect(() => {
+    if (phone) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dispatch({ type: 'overview' }); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [phone]);
   const quota: QuotaFeed = { status: usage.status, tools: usage.data?.tools ?? [], timeZone: usage.data?.timezone ?? home.timezone };
+  if (phone) return <OfficeNarrow model={model} view={view} dispatch={dispatch} quota={quota} timeZone={home.timezone} generatedAt={home.generatedAt} stale={stale} />;
   return (
     <div className="office-page">
       <OfficeStage model={model} view={view} dispatch={dispatch} only={null} />
