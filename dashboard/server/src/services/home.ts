@@ -32,9 +32,9 @@ function listProjects(rows: ReviewScanRow[], tasks: HomeTask[], projects: Projec
     .filter((prefix) => !projectOwning(projects, prefix))
     .sort(TASK_ORDER.compare);
   return [
-    ...projects.map((project) => ({ name: project.name, prefixes: project.prefixes, open: openOf(project) })),
+    ...projects.map((project) => ({ name: project.name, prefixes: project.prefixes, open: openOf(project), listed: true })),
     // 'TASK' stands for the ids without a prefix.
-    ...unowned.map((prefix) => ({ name: prefix, prefixes: prefix === 'TASK' ? [] : [prefix], open: tasks.filter((task) => prefixOf(task) === prefix).length })),
+    ...unowned.map((prefix) => ({ name: prefix, prefixes: prefix === 'TASK' ? [] : [prefix], open: tasks.filter((task) => prefixOf(task) === prefix).length, listed: false })),
   ];
 }
 

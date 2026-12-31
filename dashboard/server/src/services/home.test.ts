@@ -33,7 +33,7 @@ test('the counts add up to the open tasks and match the rows of each group', () 
   assert.deepEqual(HOME_GROUPS.map((g) => home.counts[g].tasks), [7, 0, 6, 11, 1, 3]);
   assert.equal(home.counts.you.oldestDays, 72);
   assert.equal(home.counts.work.oldestDays, null);
-  assert.deepEqual(home.projects, [{ name: 'Alpha', prefixes: ['AL'], open: 13 }, { name: 'Beta', prefixes: ['BE'], open: 15 }]);
+  assert.deepEqual(home.projects, [{ name: 'Alpha', prefixes: ['AL'], open: 13, listed: true }, { name: 'Beta', prefixes: ['BE'], open: 15, listed: true }]);
   assert.equal(home.questions.length, 3);
   assert.equal(home.closedIds.length, 2);
   assert.equal(home.coverage.tasksTotal, 30);
@@ -55,11 +55,11 @@ test('a history row stamped on a later office day gives zero days, never a negat
 test('a prefix no project owns is listed under its own name, after the settings projects', () => {
   const home = build([rowLike('TASK-ZZ-1'), rowLike('TASK-MM-1', 'done'), rowLike('TASK-7'), rowLike('TASK-AL-1')]);
   assert.deepEqual(home.projects, [
-    { name: 'Alpha', prefixes: ['AL'], open: 1 },
-    { name: 'Beta', prefixes: ['BE'], open: 0 },
-    { name: 'MM', prefixes: ['MM'], open: 0 },   // seen in a closed run only
-    { name: 'TASK', prefixes: [], open: 1 },     // an id without a prefix
-    { name: 'ZZ', prefixes: ['ZZ'], open: 1 },
+    { name: 'Alpha', prefixes: ['AL'], open: 1, listed: true },
+    { name: 'Beta', prefixes: ['BE'], open: 0, listed: true },
+    { name: 'MM', prefixes: ['MM'], open: 0, listed: false },   // seen in a closed run only
+    { name: 'TASK', prefixes: [], open: 1, listed: false },     // an id without a prefix
+    { name: 'ZZ', prefixes: ['ZZ'], open: 1, listed: false },
   ]);
 });
 
@@ -67,7 +67,7 @@ test('a settings project with no open task is still listed, with zero', () => {
   const gamma: ProjectSettings = { name: 'Gamma', prefixes: ['GA'], repos: [], readOnlyRepos: [], releaseBranches: [] };
   const home = build(appendixScanRows(), [APPENDIX_PROJECTS[0], gamma, APPENDIX_PROJECTS[1]]);
   assert.deepEqual(home.projects, [
-    { name: 'Alpha', prefixes: ['AL'], open: 13 }, { name: 'Gamma', prefixes: ['GA'], open: 0 }, { name: 'Beta', prefixes: ['BE'], open: 15 },
+    { name: 'Alpha', prefixes: ['AL'], open: 13, listed: true }, { name: 'Gamma', prefixes: ['GA'], open: 0, listed: true }, { name: 'Beta', prefixes: ['BE'], open: 15, listed: true },
   ]);
 });
 
@@ -180,6 +180,7 @@ test('a task whose status.yaml cannot be read is listed as open and unreadable',
   const home = await new HomeService(new ReviewModelService(office.runs), APPENDIX_PROJECTS).get();
   assert.equal(home.openTotal, 1);
   assert.deepEqual(home.tasks.map((x) => [x.taskId, x.unreadable, x.group]), [['TASK-AL-1', true, 'quiet']]);
+  assert.equal(home.tasks[0].lastMove, null);
 });
 
 test('the home view answers without reach when the lookup is slower than the limit', async (t) => {
@@ -274,4 +275,43 @@ test('busy task ids reach the tasks, and a missing set means none are busy', () 
   const busy = (set?: ReadonlySet<string>) => buildHome(rows, APPENDIX_PROJECTS, new Map(), APPENDIX_NOW, ZONE, null, set).tasks.map((t) => [t.taskId, t.busy]);
   assert.deepEqual(busy(new Set(['TASK-AL-2'])), [['TASK-AL-1', false], ['TASK-AL-2', true]]);
   assert.deepEqual(busy(), [['TASK-AL-1', false], ['TASK-AL-2', false]]);
+});
+
+const at = (days: number) => new Date(APPENDIX_NOW.getTime() - days * 86_400_000).toISOString();
+
+test('a task carries the last move the agent strip would count', () => {
+  const row = rowLike('TASK-AL-1');
+  row.status = { phase: 'assigned', history: [
+    { agent: 'Codex (devops lane)', phase: 'pending -> assigned', at: at(9) },
+    { agent: 'dev', operator: 'claude', phase: 'assigned -> assigned', at: at(5) },
+    { agent: 'dev', operator: 'cursor', phase: 'carries: +TASK-AL-9', at: at(1) },
+    { agent: 'pm', phase: 'assigned -> assigned', at: at(0) },
+  ] };
+  assert.deepEqual(build([row]).tasks[0].lastMove, { operator: 'claude', at: at(5) });
+});
+
+test('the last move reads a tool named in free-text agent, and is null when no row names one', () => {
+  const named = rowLike('TASK-AL-1');
+  named.status = { phase: 'assigned', history: [{ agent: 'Codex (devops lane)', phase: 'pending -> assigned', at: at(9) }] };
+  const none = rowLike('TASK-AL-2');
+  none.status = { phase: 'assigned', history: [{ agent: 'pm', phase: 'pending -> assigned', at: at(2) }, { agent: 'dev', operator: 'claude', phase: 'assigned -> assigned', at: 'not a time' }] };
+  const tasks = build([named, none]).tasks;
+  assert.deepEqual(tasks.find((t) => t.taskId === 'TASK-AL-1')?.lastMove, { operator: 'codex', at: at(9) });
+  assert.equal(tasks.find((t) => t.taskId === 'TASK-AL-2')?.lastMove, null);
+});
+
+test('two rows at the same time: the later row in the file is the last move', () => {
+  const row = rowLike('TASK-AL-1');
+  row.status = { phase: 'assigned', history: [
+    { agent: 'dev', operator: 'claude', phase: 'assigned -> assigned', at: at(3) },
+    { agent: 'dev', operator: 'codex', phase: 'assigned -> assigned', at: at(3) },
+  ] };
+  assert.equal(build([row]).tasks[0].lastMove?.operator, 'codex');
+});
+
+test('projects say whether the settings file lists them', () => {
+  const view = build([rowLike('TASK-AL-1'), rowLike('TASK-ZZ-1'), rowLike('TASK-7')]);
+  assert.deepEqual(view.projects.map((p) => [p.name, p.listed]), [
+    ...APPENDIX_PROJECTS.map((p) => [p.name, true]), ['TASK', false], ['ZZ', false],
+  ]);
 });

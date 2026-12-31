@@ -15,7 +15,7 @@ const daysAgo = (n: number) => new Date(APPENDIX_NOW.getTime() - n * DAY_MS).toI
 const facts = (over: Partial<HomeFacts> = {}): HomeFacts => ({
   taskId: 'TASK-AL-1', title: 'Task 1', project: 'Alpha', phase: 'assigned', unreadable: false, waits: [], isTrain: false,
   blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false, decisionPending: false, awaitingGrant: [],
-  prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, answered: null, ...over,
+  prodGrant: 'none', lastHistoryAt: daysAgo(30), question: null, answered: null, lastMove: null, ...over,
 });
 const reachOf = (state: ReachState): TaskReach => ({ state, destination: 'prod', repos: ['svc-a'], detail: '', fetchedAt: null, sources: { recorded: 1, pulls: 0, named: 0 } });
 const one = (over: Partial<HomeFacts>, reach?: ReachState): HomeTask =>
@@ -176,7 +176,7 @@ test('an unreadable status.yaml is an open, quiet task', () => {
   assert.deepEqual(f, { ...facts(), title: 'TASK-AL-1', phase: null, unreadable: true, lastHistoryAt: null });
   assert.deepEqual(classifyOpenTasks([f], new Map(), APPENDIX_NOW), [{
     taskId: 'TASK-AL-1', shortId: 'AL-1', title: 'TASK-AL-1', project: 'Alpha',
-    group: 'quiet', rule: 7, reason: { code: 'quiet' }, idleDays: null, unreadable: true, busy: false, answered: null,
+    group: 'quiet', rule: 7, reason: { code: 'quiet' }, idleDays: null, unreadable: true, busy: false, answered: null, lastMove: null,
   }]);
 });
 
@@ -239,7 +239,7 @@ test('factsFromScan reads every fact from the scan row and leaves the row as it 
     hold: { reason: 'set aside', by: 'operator', at: '2026-12-20T00:00:00Z' }, checkAfter: { at: '2026-12-28', what: 'read the logs' },
     hasReviewerOutput: true, decisionPending: false,
     awaitingGrant: [{ gate: 'deploy_production', action: 'deploy_production', pendingReason: 'needs a window' }],
-    prodGrant: 'missing', lastHistoryAt: '2026-12-20T00:00:00.000Z', question: { text: 'Ship today?', detail: null }, answered: null,
+    prodGrant: 'missing', lastHistoryAt: '2026-12-20T00:00:00.000Z', question: { text: 'Ship today?', detail: null }, answered: null, lastMove: null,
   });
   assert.deepEqual(row, before);
   const partial = factsFromScan(scanRow({ hold: { reason: ' ', by: 'operator', at: 'x' }, check_after: { at: '2026-12-28' }, question: { detail: 'why' } }), []);

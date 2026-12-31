@@ -8,7 +8,7 @@ import { projectForPrefix } from './officeSettings';
 import { daysBetween, officeMs } from './officeTime';
 import { taskPrefix } from './releaseLadder';
 import { TERMINAL_PHASES, gatesAwaitingGrant, type ReviewScanRow } from './reviewModel';
-import { asObject } from './runScanner';
+import { asObject, rowOperator } from './runScanner';
 
 // Home: every open task in exactly one of six groups, with the reason. Pure functions
 // over the review model's scan: no file is read here and `now` always comes in.
@@ -30,6 +30,7 @@ export interface HomeFacts {
   lastHistoryAt: string | null;
   /** The latest answer row (yes, continue, granted) with no real activity after it. */
   answered: HomeTask['answered'];
+  lastMove: HomeTask['lastMove'];
   question: { text: string; detail: string | null } | null;
 }
 
@@ -89,6 +90,19 @@ export const isActivity = (row: Record<string, any>) => !(typeof row.phase === '
 export const STRIP_SKIPPED = /^(?:(?:carries|answer):|gate\s+\S+?:\s*(?:after\s*\+=|requires_record\b))/;
 export const isStripActivity = (row: Record<string, any>) => !(typeof row.phase === 'string' && STRIP_SKIPPED.test(row.phase));
 
+/** The latest history row the agent strip counts (a named tool, a real time, not skipped); a later row in the file wins a tie. */
+export function lastMoveOf(history: unknown): { operator: string; at: string } | null {
+  let latest: { operator: string; ms: number } | null = null;
+  for (const entry of Array.isArray(history) ? history : []) {
+    const operator = rowOperator(entry);
+    const item = asObject(entry);
+    const ms = timestamp(item.at);
+    if (!operator || !Number.isFinite(ms) || !isStripActivity(item)) continue;
+    if (!latest || ms >= latest.ms) latest = { operator, ms };
+  }
+  return latest && { operator: latest.operator, at: new Date(latest.ms).toISOString() };
+}
+
 /** A status.yaml date field as epoch ms. A Date at exactly UTC midnight is how js-yaml reads a bare date, which means that day in the office's zone, as the same text does. */
 function dateMs(value: unknown): number {
   if (!(value instanceof Date)) return officeMs(text(value));
@@ -136,7 +150,7 @@ export function factsFromScan(row: ReviewScanRow, projects: ProjectSettings[]): 
     // Nothing the task's other files say can be placed without its status.yaml.
     return {
       taskId, title, project, phase: null, unreadable: true, waits: [], isTrain: false, blockedOn: [], hold: null, checkAfter: null,
-      hasReviewerOutput: false, decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: null, answered: null, question: null,
+      hasReviewerOutput: false, decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: null, answered: null, lastMove: null, question: null,
     };
   }
   return {
@@ -156,6 +170,7 @@ export function factsFromScan(row: ReviewScanRow, projects: ProjectSettings[]): 
     prodGrant: prodGrantOf(gateView),
     lastHistoryAt: lastHistoryAt(status),
     answered: answeredOf(status),
+    lastMove: lastMoveOf(status.history),
     question: readQuestion(status.question),
   };
 }
@@ -238,6 +253,7 @@ export function classifyOpenTasks(facts: HomeFacts[], reach: ReadonlyMap<string,
       unreadable: f.unreadable,
       busy: busy.has(f.taskId),
       answered: f.answered,
+      lastMove: f.lastMove,
       ...(f.hold ? { hold: f.hold } : {}),
       ...(f.checkAfter ? { checkAfter: { ...f.checkAfter, due: isCheckDue(f, now) } } : {}),
       ...(taskReach ? { reach: taskReach } : {}),

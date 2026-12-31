@@ -16,7 +16,7 @@ function alpha(n: number, overrides: Partial<HomeFacts> = {}): HomeFacts {
   return {
     taskId: `TASK-AL-${n}`, title: `Task ${n}`, project: 'Alpha', phase: 'assigned', unreadable: false,
     waits: [], isTrain: false, blockedOn: [], hold: null, checkAfter: null, hasReviewerOutput: false,
-    decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: NOW_ISO, question: null, answered: null, ...overrides,
+    decisionPending: false, awaitingGrant: [], prodGrant: 'none', lastHistoryAt: NOW_ISO, question: null, answered: null, lastMove: null, ...overrides,
   };
 }
 const withFacts = (id: string, patch: Partial<HomeFacts>) => (f: HomeFacts) => (f.taskId === id ? { ...f, ...patch } : f);
