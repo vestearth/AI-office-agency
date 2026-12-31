@@ -7,8 +7,9 @@ import type { UsageLoad } from '../../usage/useUsage';
 import './office.css';
 import { buildOffice } from './officeModel';
 import { initialView, reduceOffice, type OfficeAction, type OfficeView } from './officeState';
+import OfficeStage from './OfficeStage';
 import { Detail, RoomList, ToolCards, type QuotaFeed } from './OfficePanels';
-import { LOADING, LOAD_FAILED, NO_SCENE, RETRY, SOURCE_NOTE, generatedLine } from './officeText';
+import { LOADING, LOAD_FAILED, RETRY, SOURCE_NOTE, generatedLine } from './officeText';
 
 function Ready({ home, stale, usage }: { home: HomeResponse; stale: boolean; usage: UsageLoad<UsageSummaryResponse> }) {
   const model = useMemo(() => buildOffice(home), [home]);
@@ -23,7 +24,7 @@ function Ready({ home, stale, usage }: { home: HomeResponse; stale: boolean; usa
   const quota: QuotaFeed = { status: usage.status, tools: usage.data?.tools ?? [], timeZone: usage.data?.timezone ?? home.timezone };
   return (
     <div className="office-page">
-      <div className="office-stage" data-scene="none">{NO_SCENE}</div>
+      <OfficeStage model={model} view={view} dispatch={dispatch} only={null} />
       <aside className="office-side">
         {stale && <p className="office-quiet" role="status">{LOAD.stale}</p>}
         <ToolCards model={model} view={view} dispatch={dispatch} quota={quota} timeZone={home.timezone} />

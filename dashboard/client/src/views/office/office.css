@@ -8,6 +8,20 @@
   display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 24px;
   color: var(--text-2); text-align: center; border-right: 1px solid var(--rim);
 }
+.office-stage[data-scene="three"] {
+  position: relative; display: block; overflow: hidden; padding: 0; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(75% 80% at 50% 42%, var(--surface-raised), var(--bg));
+}
+.office-stage[data-scene="three"]:active { cursor: grabbing; }
+.office-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.office-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.office-label {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--rim); border-radius: 8px;
+  background: var(--surface-panel); color: var(--text-1); font-size: 12.5px; line-height: 1.5; white-space: nowrap;
+}
+.office-label[hidden] { display: none; }
+.office-label[data-kind="room"] { font-size: 14px; font-weight: 600; }
+.office-label[data-picked] { border-color: var(--tone-pick); box-shadow: 0 0 0 1px var(--tone-pick); }
 .office-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; padding: 16px; overflow-y: auto; background: var(--surface-solid); }
 .office-section { display: flex; flex-direction: column; gap: 8px; }
 .office-h { margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: var(--text-2); }
@@ -61,6 +75,7 @@ li > .office-pick, li > .office-task { border: 1px solid var(--rim); background:
 }
 @media (max-width: 760px) {
   .office-page { display: flex; flex-direction: column; height: auto; min-height: 100%; overflow-y: auto; }
-  .office-stage { min-height: 160px; border-right: 0; border-bottom: 1px solid var(--rim); }
+  .office-stage { flex: none; min-height: 160px; border-right: 0; border-bottom: 1px solid var(--rim); }
+  .office-stage[data-scene="three"] { height: 320px; }
   .office-side { overflow-y: visible; }
 }
