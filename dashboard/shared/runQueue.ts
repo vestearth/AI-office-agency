@@ -1,4 +1,5 @@
 import type { RunQueueItem, RunTrigger } from "./types";
+import { shownToolName } from "./toolNames";
 
 // The Run queue's triggers (docs/start-task-redesign-spec.md, D13), shared by the server
 // (which validates and fires them) and the Start dialog (which builds and shows them).
@@ -56,7 +57,7 @@ export function triggerLabel(trigger: RunTrigger): string {
 
 /** One line for a queue item: "TASK-EAR-1 dev · claude · after TASK-EAR-2's step ends · waiting for TASK-EAR-2's step (running)". */
 export function queueItemLine(item: RunQueueItem): string {
-  const what = item.step ? `${item.label} · ${item.step.cli}` : item.label;
+  const what = item.step ? `${item.label} · ${shownToolName(item.step.cli)}` : item.label;
   const state = item.state === "waiting" || item.state === "starting"
     ? (item.state === "starting" ? "starting" : `waiting for ${item.waitingFor ?? "its trigger"}`)
     : item.state === "started" ? `started${item.fired ? ` (${item.fired})` : ""}`

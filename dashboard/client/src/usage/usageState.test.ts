@@ -71,15 +71,30 @@ describe('usage state', () => {
   });
 
   it('lanes: agents first, then tools with no agent', () => {
+    const lanes = stripLanes([agent('claude'), agent('antigravity')], [summary('claude'), summary('codex'), summary('grok')]);
+    expect(lanes.map((l) => [l.key, l.agent?.operator ?? null, l.usage?.tool ?? null])).toEqual([
+      ['claude', 'claude', 'claude'], ['antigravity', 'antigravity', null], ['codex', null, 'codex'], ['grok', null, 'grok'],
+    ]);
+  });
+
+  it('lanes: rows recorded as cursor and the grok usage are one lane, named grok', () => {
     const lanes = stripLanes([agent('claude'), agent('cursor')], [summary('claude'), summary('codex'), summary('grok')]);
     expect(lanes.map((l) => [l.key, l.agent?.operator ?? null, l.usage?.tool ?? null])).toEqual([
-      ['claude', 'claude', 'claude'], ['cursor', 'cursor', null], ['codex', null, 'codex'], ['grok', null, 'grok'],
+      ['claude', 'claude', 'claude'], ['grok', 'cursor', 'grok'], ['codex', null, 'codex'],
     ]);
+  });
+
+  it('lanes: two recorded names of one tool keep separate keys, share the name, and the usage card shows once', () => {
+    const lanes = stripLanes([agent('cursor'), agent('grok')], [summary('grok'), summary('codex')]);
+    expect(lanes.map((l) => [l.name, l.agent?.operator ?? null, l.usage?.tool ?? null])).toEqual([
+      ['grok', 'cursor', 'grok'], ['grok', 'grok', null], ['codex', null, 'codex'],
+    ]);
+    expect(new Set(lanes.map((l) => l.key)).size).toBe(lanes.length);
   });
 
   it('lanes: no usage data leaves the agents as they are', () => {
     const lanes = stripLanes([agent('claude'), agent('cursor')], null);
-    expect(lanes.map((l) => [l.key, l.usage])).toEqual([['claude', null], ['cursor', null]]);
+    expect(lanes.map((l) => [l.key, l.agent?.operator ?? null, l.usage])).toEqual([['claude', 'claude', null], ['grok', 'cursor', null]]);
   });
 
   it('day bars fill missing days with zero', () => {

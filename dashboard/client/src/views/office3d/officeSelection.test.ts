@@ -273,6 +273,19 @@ describe('office task binding', () => {
     expect(line.operator).toBe('codex');
     expect(officeTaskSummary(line)).toBe('TASK-OP-2 · Assigned · last operator: codex');
   });
+
+  it('a task last moved under the recorded name cursor reads grok; the character stays the cursor one', () => {
+    const [mapped] = officeTasksFromApi(
+      [{ taskId: 'TASK-OP-3', title: 'renamed tool', phase: 'assigned', needsReview: false }],
+      [{ id: 'TASK-OP-3', title: 'renamed tool', status: 'running', currentAgent: 'dev', updatedAt: '2026-10-22T00:00:00Z', currentConductor: 'cursor' }],
+    );
+    expect(mapped.operator).toBe('cursor');
+    const line = describeOfficeSelection({ kind: 'desk', zoneId: 'dev', taskId: 'TASK-OP-3' }, [mapped]).tasks[0];
+    expect(officeTaskSummary(line)).toBe('TASK-OP-3 · Assigned · last operator: grok');
+    const html = detailMarkup({ kind: 'desk', zoneId: 'dev', taskId: 'TASK-OP-3' }, [mapped]);
+    expect(html).toContain('last operator: grok');
+    expect(html.toLowerCase()).not.toContain('cursor');
+  });
 });
 
 describe('terminal room list order', () => {

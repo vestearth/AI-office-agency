@@ -24,7 +24,8 @@ The shell dispatcher is retired. Use the conductor session or the dashboard to r
 - Keep `cursor-agent` and `cursor` in runner configuration, historical records
   and UI integrations that require them. Use `cursor` in the existing
   `history[].operator` enum for this adapter. Record Grok Build and the actual
-  model in free text. A role field takes the role name.
+  model in free text. A role field takes the role name. The dashboard shows
+  these names as `grok` or Grok Build; the stored values do not change.
 - [Install the IDE templates](cursor-templates.md). Keep `.cursor/rules/`,
   `.cursor/agents/` and the host's `~/.cursor/mcp.json` in their existing locations.
   Never copy private settings into a repository.

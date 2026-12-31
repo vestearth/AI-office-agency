@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { shownToolName } from '../../../shared/toolNames';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { NewTaskOptions, NewTaskResponse, NewTaskView, RunDetail } from '../../../shared/types';
@@ -174,7 +175,7 @@ function NewTaskReviewDialog({ initial, onClose, onChanged }: { initial: NewTask
       </>
     )}>
       <p className={task.state === 'pm-failed' ? 'dialog-error' : 'handoff-help'} role="status">{reviewHeadline(task)}</p>
-      <p className="handoff-help">{task.title} · {gatesText(task)} · pm on {task.cli}{task.attempts.length > 1 ? ` · claimed after ${task.attempts.length - 1} id${task.attempts.length > 2 ? 's' : ''} taken by other lanes (${task.attempts.slice(0, -1).map((a) => a.taskId).join(', ')})` : ''}</p>
+      <p className="handoff-help">{task.title} · {gatesText(task)} · pm on {shownToolName(task.cli)}{task.attempts.length > 1 ? ` · claimed after ${task.attempts.length - 1} id${task.attempts.length > 2 ? 's' : ''} taken by other lanes (${task.attempts.slice(0, -1).map((a) => a.taskId).join(', ')})` : ''}</p>
       <details>
         <summary className="dialog-label">Your request</summary>
         <p className="handoff-help" style={{ whiteSpace: 'pre-wrap' }}>{task.request}</p>

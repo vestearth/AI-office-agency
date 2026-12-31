@@ -1,4 +1,5 @@
 import { handoffWarning, OPEN_TARGET_LABELS } from '../../../shared/openHandoff';
+import { shownToolName } from '../../../shared/toolNames';
 import type { OfficeLaunchTools, OpenHandoff, OpenTarget, TaskLaunchResponse, TaskOpenResponse } from '../../../shared/types';
 import { ROLE_NAMES } from './agentDisplay';
 import { formatStamp } from './monitorList';
@@ -15,7 +16,7 @@ export const OPEN_TARGET_HELP: Record<OpenTarget, string> = {
   'claude-desktop': 'Opens a new session in Claude\'s Code tab on the worktree with the prompt filled in. Claude asks you to confirm the folder; nothing is sent until you press Send.',
   'claude-cli': 'Opens Claude Code in your last-used terminal, in the worktree, with the prompt filled in; nothing is sent until you press Enter. The first time, macOS asks to let "claude" control Terminal.app (Automation): allow it, or nothing opens.',
   'codex-app': 'Opens a new thread in the Codex app on the worktree with the prompt filled in; nothing is sent until you send it. The first time, the Codex app asks its own permission; the app may not come to the front, so look for it.',
-  cursor: 'Cursor\'s link cannot set a folder: Prepare makes or reuses the worktree, then open that folder in Cursor yourself and paste the prompt (Copy prompt).',
+  cursor: 'Grok Build\'s link cannot set a folder: Prepare makes or reuses the worktree, then open that folder in Grok Build yourself and paste the prompt (Copy prompt).',
 };
 
 /** The role a step defaults to: the recorded next action or current agent, else dev; a done task offers reviewer. */
@@ -57,7 +58,7 @@ export const handoffLine = (h: OpenHandoff) => `Last opened: ${h.role} in ${OPEN
 /** What the operator does next once the server opened (or, for cursor, prepared) the worktree. */
 export function openDoneMessage(res: Pick<TaskOpenResponse, 'handoff' | 'url'>): string {
   const { target, worktree } = res.handoff;
-  if (target === 'cursor') return `Worktree ready: ${worktree}. Open that folder in Cursor, then paste the prompt (Copy prompt). Recorded on the task.`;
+  if (target === 'cursor') return `Worktree ready: ${worktree}. Open that folder in Grok Build, then paste the prompt (Copy prompt). Recorded on the task.`;
   return `Open request sent to ${OPEN_TARGET_LABELS[target]} for ${worktree}, with the prompt filled in and not sent. Recorded on the task; `
     + 'the dashboard does not verify or commit this session. If the app did not open, use Copy prompt.';
 }
@@ -77,7 +78,7 @@ export function runBlockedReason(s: {
   if (s.loading) return 'Loading the worktrees and the prompt…';
   if (s.blockers.length) return s.blockers[0];
   if (s.problem) return s.problem;
-  if (!s.cliOk) return `${s.cli} cannot run this step: see the CLI list above.`;
+  if (!s.cliOk) return `${shownToolName(s.cli)} cannot run this step: see the CLI list above.`;
   if (!s.confirmed) return 'Tick the confirmation above to enable this button.';
   return null;
 }

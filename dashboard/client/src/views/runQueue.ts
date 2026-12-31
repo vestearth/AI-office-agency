@@ -1,4 +1,5 @@
 import type { RunQueueItem, RunSummary, RunTrigger } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 import { triggerLabel } from '../../../shared/runQueue';
 
 // Run › When (docs/start-task-redesign-spec.md, D13): every Run goes through the
@@ -52,12 +53,12 @@ export function afterTaskOptions(runs: Pick<RunSummary, 'id' | 'status' | 'title
 }
 
 /** The start button's text for the trigger. */
-export const runButtonLabel = (kind: TriggerKind, cli: string, busy: boolean) => (busy ? 'Starting…' : kind === 'now' ? `Run with ${cli}` : `Queue with ${cli}`);
+export const runButtonLabel = (kind: TriggerKind, cli: string, busy: boolean) => (busy ? 'Starting…' : kind === 'now' ? `Run with ${shownToolName(cli)}` : `Queue with ${shownToolName(cli)}`);
 
 /** What the confirm line promises. */
 export function confirmLine(input: { role: string; taskId: string; cli: string; repos: string[]; trigger: RunTrigger | { error: string } }): string {
   const when = 'error' in input.trigger ? '' : input.trigger.kind === 'now' ? '' : ` ${triggerLabel(input.trigger)}`;
-  return `Run ${input.role} on ${input.taskId} with ${input.cli}${input.repos.length ? ` in ${input.repos.join(', ')}` : ''}${when}`;
+  return `Run ${input.role} on ${input.taskId} with ${shownToolName(input.cli)}${input.repos.length ? ` in ${input.repos.join(', ')}` : ''}${when}`;
 }
 
 /** The status line for an item still in the queue. */

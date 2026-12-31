@@ -20,12 +20,12 @@ export default function AgentStrip({ agents, tools, timeZone, usageTimeZone, onO
   if (lanes.length === 0) return null
   return (
     <section className="home-lanes" aria-label={PAGE_LABEL.agents}>
-      {lanes.map(({ key, agent, usage }) => (
+      {lanes.map(({ key, name, agent, usage }) => (
         <article key={key} className="home-lane">
           {agent ? (
             <>
               <h2 className="home-lane-head">
-                <b>{agent.operator}</b>
+                <b>{name}</b>
                 <span>{agentSummaryText(agent.last30.rows, agent.last30.tasks)}</span>
               </h2>
               <ol className="home-lane-rows">

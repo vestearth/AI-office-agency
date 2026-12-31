@@ -1,3 +1,5 @@
+import { shownToolName } from '../../../../shared/toolNames';
+
 /** Last-writer operator. Kept out of `officeCharacters` so selection data does not import the scene module. */
 export const CHARACTER_OPERATORS = ['claude', 'codex', 'cursor', 'antigravity', 'copilot', 'unknown'] as const;
 export type CharacterOperator = (typeof CHARACTER_OPERATORS)[number];
@@ -11,5 +13,5 @@ export function characterOperator(raw: string | null | undefined): CharacterOper
 }
 
 export function lastOperatorLabel(operator: string | null | undefined): string {
-  return `last operator: ${characterOperator(operator)}`;
+  return `last operator: ${shownToolName(characterOperator(operator))}`;
 }

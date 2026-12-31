@@ -145,7 +145,7 @@ test('cursor-agent is refused outside a git work tree, before any file is writte
   // outside a git work tree the file would land in a folder the operator uses directly,
   // such as the workspace root's own .cursor/, with nothing to keep it out of view.
   const plain = tmp();
-  assert.throws(() => prepareWorkspace('cursor-agent', { cwd: plain, writableDirs: ['/office/runs/TASK-1'] }), /cursor-agent runs only in a git work tree/);
+  assert.throws(() => prepareWorkspace('cursor-agent', { cwd: plain, writableDirs: ['/office/runs/TASK-1'] }), /^Error: Grok Build runs only in a git work tree \(a task worktree\)/);
   assert.ok(!fs.existsSync(path.join(plain, '.cursor')), 'no .cursor/ created');
   assert.ok(!fs.existsSync(path.join(plain, '.cache')), 'nothing written at all');
 });

@@ -70,3 +70,12 @@ describe('labels', () => {
       .toBe("TASK-EAR-1 dev · claude · after TASK-EAR-2's step ends · started (TASK-EAR-2's step succeeded)");
   });
 });
+
+describe('the renamed CLI', () => {
+  it('the button and the confirm line say grok for cursor-agent', () => {
+    expect(runButtonLabel('now', 'cursor-agent', false)).toBe('Run with grok');
+    expect(runButtonLabel('at', 'cursor-agent', false)).toBe('Queue with grok');
+    expect(confirmLine({ role: 'dev', taskId: 'TASK-EAR-1', cli: 'cursor-agent', repos: ['api-gateway'], trigger: { kind: 'now' } })).toBe('Run dev on TASK-EAR-1 with grok in api-gateway');
+    expect(queueItemLine(item({ step: { role: 'dev', cli: 'cursor-agent', repos: [] } }))).toBe('TASK-EAR-1 dev · grok · now · waiting for a free slot (2 of 2 running)');
+  });
+});

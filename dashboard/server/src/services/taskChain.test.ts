@@ -283,6 +283,9 @@ test('an unusable CLI stops the chain with the reason; it never swaps in another
   assert.equal(h.ended()!.reason, 'before step 2 (reviewer): codex cannot run the reviewer step: codex login status: not logged in; the chain does not swap in another CLI');
   assert.deepEqual(h.roles(), ['dev:claude']);
   await assert.rejects(harness({ usable: { claude: { usable: false, reason: 'not on PATH' } } }).start('dev'), /claude cannot run the dev step: not on PATH/);
+  // The renamed CLI: people read grok; the id in the pairing stays cursor-agent.
+  await assert.rejects(harness({ usable: { 'cursor-agent': { usable: false, reason: 'not on PATH' } } }).start('dev', { pairing: { writer: 'cursor-agent', reviewer: 'codex' } }), /(^|: )grok cannot run the dev step: not on PATH/);
+  await assert.rejects(harness().start('dev', { pairing: { writer: 'cursor-agent', reviewer: 'cursor-agent' } }), /\(both are grok\)/);
 });
 
 test('a step that cannot start stops the chain', async () => {

@@ -248,7 +248,7 @@ test('create: nothing is claimed for an unusable request, an unusable pm CLI, or
   const offline = harness({ usable: false });
   await assert.rejects(offline.flow.create(BODY), (e: unknown) => e instanceof NewTaskError && e.status === 400 && /claude cannot run the pm step: not logged in/.test(e.message));
   const cursor = harness({ writer: 'cursor-agent' });
-  await assert.rejects(cursor.flow.create(BODY), (e: unknown) => e instanceof NewTaskError && /needs claude or codex/.test(e.message));
+  await assert.rejects(cursor.flow.create(BODY), (e: unknown) => e instanceof NewTaskError && /which is Grok Build here: a runs-only step needs claude or codex/.test(e.message));
   assert.equal(bad.claims.length + offline.claims.length + cursor.claims.length, 0);
 });
 
@@ -324,7 +324,7 @@ test('runs-only envelope: runs/<TASK> is the working directory and the only writ
   assert.ok(!args.includes('--add-dir'));
   assert.deepEqual(args.slice(0, 3), ['-p', '--model', 'claude-opus-5-5']);
   assert.ok(stepArgs('codex', runsOnlyEnvelope('codex', '/office/runs/TASK-EAR-001')).includes('/office/runs/TASK-EAR-001'));
-  assert.throws(() => runsOnlyEnvelope('cursor-agent', '/office/runs/TASK-EAR-001'), /needs a task worktree/);
+  assert.throws(() => runsOnlyEnvelope('cursor-agent', '/office/runs/TASK-EAR-001'), /runs on claude or codex: Grok Build needs a task worktree\.$/);
 });
 
 test('pm prompt: the request, the runs dir as the only writable place, task.md sections and Repo: lines the repository proposal reads', () => {

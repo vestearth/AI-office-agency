@@ -26,6 +26,7 @@ import { KnowledgeChain } from '../services/knowledgeChain';
 import { HandoffStore, macOpener, OPEN_TARGETS, openAvailability, openRefusal, openStep } from '../services/openHandoff';
 import { OPEN_PROMPT_CAP } from '../../../shared/openHandoff';
 import { parseTrigger } from '../../../shared/runQueue';
+import { shownToolName } from '../../../shared/toolNames';
 import { QueueRefusedError, RunQueue, type StartOutcome } from '../services/runQueue';
 import { ChainRefusedError, MAX_CHANGE_REQUESTS, TaskChains, WRITER_ROLES } from '../services/taskChain';
 import { authorizationCheck, decideNextStep, reviewVerdict, taskHold } from '../services/chainOffice';
@@ -91,7 +92,7 @@ router.get('/tools', async (_req, res) => res.json({
 /** The CLI's executable, or an error with the reason it cannot run a step. */
 async function usableCli(cli: TaskCli) {
   const usable = await probe.usability(cli);
-  if (!usable.usable || !usable.executable) throw Object.assign(new Error(`${cli} cannot run a step: ${usable.reason}.`), { status: 400 });
+  if (!usable.usable || !usable.executable) throw Object.assign(new Error(`${shownToolName(cli)} cannot run a step: ${usable.reason}.`), { status: 400 });
   return usable.executable;
 }
 

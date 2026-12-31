@@ -20,7 +20,7 @@ context-mode as a hosted service.
 
 | Choice | Value | Why |
 |---|---|---|
-| Agent | Claude Code only | Codex hook routing is deny-only and Cursor's `sessionStart` is rejected. Neither gives a clean signal. |
+| Agent | Claude Code only | Codex hook routing is deny-only and Grok Build's `sessionStart` is rejected. Neither gives a clean signal. |
 | Scope | Workspace root, `claude mcp add -s local` | Stored per-user in `~/.claude.json` for this folder only. Root `.mcp.json` (SocratiCode lane) stays untouched. |
 | Work | meta repos (`ai-dev-office/`, `ai-skills/`, `knowledge-base/`) + read-only investigation (CloudWatch, `gh api`, ECS) | No money-path edits during the pilot. |
 | Install mode | **MCP-only, no plugin hooks** (phase 1) | See conflicts below. The full plugin is phase 2 and only after phase 1 passes. |
@@ -280,7 +280,7 @@ operator decision and a bounded measurement plan.
 
 ## Not in scope
 
-- Codex and Cursor lanes, the hosted `ctx_insight` dashboard (data leaves the
+- Codex and Grok Build lanes, the hosted `ctx_insight` dashboard (data leaves the
   machine), and `ctx_fetch_and_index` against internal URLs (RFC1918 is allowed
   by default; set `CTX_FETCH_STRICT=1` if it is ever used).
 - Replacing SocratiCode. `ctx_index`/`ctx_search` is a session-scoped FTS

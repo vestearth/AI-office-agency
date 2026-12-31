@@ -1,5 +1,6 @@
 import { FLOW_BACKLOG_DAYS } from '../../../shared/flow';
 import { phaseLabel } from '../../../shared/statusLabels';
+import { shownToolName } from '../../../shared/toolNames';
 import React, { useCallback, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { ActionKind, FlowHealthStatus, FlowInsights, FlowMover } from '../../../shared/types';
@@ -219,7 +220,7 @@ function MoverList({ title, movers }: { title: string; movers: FlowMover[] }) {
         <div className="flow-bars">
           {movers.map((m) => (
             <div key={m.actor} className="flow-bar-row">
-              <span className="flow-bar-label">{agentGlyph(m.actor)} {m.actor}</span>
+              <span className="flow-bar-label">{agentGlyph(m.actor)} {shownToolName(m.actor)}</span>
               <span className="flow-bar-track"><span className="flow-bar-fill" style={{ width: `${(m.transitions / max) * 100}%` }} /></span>
               <span className="flow-bar-value">{m.transitions}</span>
               <span className="flow-bar-opened">{m.opened > 0 ? `+${m.opened} opened` : ''}</span>

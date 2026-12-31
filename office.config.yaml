@@ -39,8 +39,8 @@ runner_sandbox:
 runner_selector:
   priority:
     - codex           # 1st: Codex CLI
-    - cursor-agent    # 2nd: Cursor CLI Agent
-    - cursor          # 3rd: Cursor IDE (interactive)
+    - cursor-agent    # 2nd: Grok Build CLI (runner id kept from Cursor)
+    - cursor          # 3rd: Grok Build IDE (interactive; runner id kept from Cursor)
   auto_switch: true
   trigger_patterns:
     - "insufficient_quota"

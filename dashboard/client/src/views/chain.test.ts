@@ -67,3 +67,26 @@ describe('the timeline', () => {
     expect(chainPolling(ended)).toBe(false);
   });
 });
+
+describe('the renamed CLI', () => {
+  const p = { writer: 'cursor-agent' as const, reviewer: 'codex' as const };
+  it('every line a person reads says grok; the id sent to the server stays cursor-agent', () => {
+    expect(stepCli('dev', p)).toBe('cursor-agent');
+    const lines = [
+      plannedPairing('dev', p, 6),
+      pairingLineShort(p),
+      chainButtonLabel(p, false),
+      chainConfirmLine({ role: 'dev', taskId: 'TASK-EAR-1', pairing: p, cap: 6, repos: [] }),
+      chainStepLine(step({ cli: 'cursor-agent', model: undefined })),
+      chainHeadline(chain({ pairing: p, steps: [step({ cli: 'cursor-agent' })] })),
+      runningChainLine(chain({ pairing: p, steps: [step({ cli: 'cursor-agent' })] })),
+    ];
+    for (const line of lines) {
+      expect(line).toContain('grok');
+      expect(line.toLowerCase()).not.toContain('cursor');
+    }
+    expect(pairingLineShort(p)).toBe('grok writes · codex reviews');
+    expect(chainButtonLabel(p, false)).toBe('Run chain (grok writes, codex reviews)');
+    expect(chainStepLine(step({ cli: 'cursor-agent', model: undefined }))).toBe('1. dev · grok · running');
+  });
+});

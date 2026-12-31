@@ -1,4 +1,5 @@
 import type { NewTaskOptions, NewTaskRequest, NewTaskView } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 
 // Command › New task (docs/start-task-redesign-spec.md, D11): the request form, and the
 // stop after the pm step where the operator reads task.md and confirms before any chain.
@@ -36,7 +37,7 @@ export function formBlockers(form: NewTaskForm, options: NewTaskOptions | null):
   if (!options.prefixes.allowed.includes(form.prefix)) out.push('Pick a prefix.');
   if (form.gateChoice === 'presets' && form.presets.length === 0) out.push('Pick at least one gate preset, or choose no delivery gates with the reason.');
   if (form.gateChoice === 'none' && !form.noGatesReason.trim()) out.push('Say why the task needs no delivery gates.');
-  if (!options.writer.usable) out.push(`${options.writer.cli} cannot run the pm step: ${options.writer.reason ?? 'not usable'}.`);
+  if (!options.writer.usable) out.push(`${shownToolName(options.writer.cli)} cannot run the pm step: ${options.writer.reason ?? 'not usable'}.`);
   return out;
 }
 
@@ -57,14 +58,14 @@ export function togglePreset(selected: string[], name: string, order: string[]):
 /** What the form promises before the operator sends it. */
 export function submitLine(form: NewTaskForm, writer: string): string {
   const gates = form.gateChoice === 'presets' ? `gates ${form.presets.join(' + ') || '…'}` : 'no delivery gates';
-  return `Opens the next ${idPattern(form.prefix)} id with scripts/open-task.rb (${gates}), then runs a pm step on ${writer} that writes task.md. It stops there for you to read and confirm.`;
+  return `Opens the next ${idPattern(form.prefix)} id with scripts/open-task.rb (${gates}), then runs a pm step on ${shownToolName(writer)} that writes task.md. It stops there for you to read and confirm.`;
 }
 
 /** One line for a task opened here: "TASK-EAR-5 · pm running on claude" / "… · task.md ready for your review". */
 export function newTaskLine(t: NewTaskView): string {
   const head = `${t.taskId} · ${t.title}`;
   switch (t.state) {
-    case 'pm': return `${head} · pm ${t.pm.status === 'queued' ? (t.pm.text ?? 'queued') : t.pm.status} on ${t.cli}`;
+    case 'pm': return `${head} · pm ${t.pm.status === 'queued' ? (t.pm.text ?? 'queued') : t.pm.status} on ${shownToolName(t.cli)}`;
     case 'pm-failed': return `${head} · pm step ${t.pm.status === 'not started' ? 'did not run' : 'failed'}: ${t.pm.text ?? 'no reason recorded'}`;
     case 'review': return `${head} · task.md ready for your review`;
     case 'confirmed': return `${head} · confirmed`;
@@ -75,7 +76,7 @@ export function newTaskLine(t: NewTaskView): string {
 /** The review's headline for each state. */
 export function reviewHeadline(t: NewTaskView): string {
   switch (t.state) {
-    case 'pm': return `The pm step is ${t.pm.status === 'queued' ? (t.pm.text ?? 'queued') : t.pm.status} on ${t.cli}: task.md is not ready yet.`;
+    case 'pm': return `The pm step is ${t.pm.status === 'queued' ? (t.pm.text ?? 'queued') : t.pm.status} on ${shownToolName(t.cli)}: task.md is not ready yet.`;
     case 'pm-failed': return `The pm step ${t.pm.status === 'not started' ? 'did not run' : 'failed'}: ${t.pm.text ?? 'no reason recorded'}. ${t.taskId} stays opened: Redo pm, or abort the task with the office tools.`;
     case 'review': return `The pm step is verified (${t.pm.text}). Read task.md, then confirm to start a chain, Redo pm with a note, or close it here.`;
     case 'confirmed': return 'Confirmed: start the chain from the Start dialog (it opens on Confirm).';

@@ -159,4 +159,14 @@ describe('AI strip with usage', () => {
     expect(lanes[1].querySelector('.home-lane-rows')).toBeNull();
     expect(lanes[1].querySelectorAll('a')).toHaveLength(1);
   });
+
+  it('rows recorded as cursor show as grok, in one lane with the Grok Build card', () => {
+    render(strip([{ ...AGENT, operator: 'cursor' }], [summary({}, 'grok')]));
+    const lanes = [...el.querySelectorAll('.home-lane')];
+    expect(lanes).toHaveLength(1);
+    expect(lanes[0].querySelector('.home-lane-head b')!.textContent).toBe('grok');
+    expect(lanes[0].querySelector('.home-lane-rows')).not.toBeNull();
+    expect(lanes[0].lastElementChild!.matches('a.usage-card')).toBe(true);
+    expect(el.textContent!.toLowerCase()).not.toContain('cursor');
+  });
 });

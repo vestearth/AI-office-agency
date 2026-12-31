@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { shownToolName } from '../../../shared/toolNames';
 import { Activity, AlertCircle, ClipboardCopy, ExternalLink, Inbox, Loader2, ScanSearch, ShieldCheck } from 'lucide-react';
 import type { ActionKind, ReviewModelResponse, ReviewSummary } from '../../../shared/types';
 import { apiFetchJson } from '../api';
@@ -362,7 +363,7 @@ export const ReviewView: React.FC<{ kind?: string | null; onKindChange?: (kind: 
                   {action.actionKind && DECIDE_IN_PLACE.has(action.actionKind) && action.lastTransition?.reason ? (
                     <>
                       <small className="action-latest-who">
-                        {action.lastTransition.agent} · {action.lastTransition.phase}
+                        {shownToolName(action.lastTransition.agent)} · {action.lastTransition.phase}
                       </small>
                       <span className="action-reason" title={action.lastTransition.reason}>{action.lastTransition.reason}</span>
                     </>

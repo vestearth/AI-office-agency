@@ -5,6 +5,7 @@ import type {
   ChainPairing, ChainStepRecord, ChainStepView, ChainStopKind, OfficeLaunch, RunQueueItem, RunTrigger, TaskChainRecord, TaskChainView,
   TaskLaunchCli, TaskStepResult, WorktreeTarget,
 } from '../../../shared/types';
+import { shownToolName } from '../../../shared/toolNames';
 import type { NextStep } from './chainOffice';
 import { TASK_CLIS, TASK_ROLES } from './officeLauncher';
 import type { RunQueue } from './runQueue';
@@ -208,12 +209,12 @@ export class TaskChains {
     if (role === 'free-roam') return { stop: { kind: 'escalated', reason: 'free-roam is the escalation role: a chain never runs it, a person decides (Run it on its own if that is the call)' } };
     const cli = cliFor(role, pairing);
     if (role === 'reviewer' && writer === cli) {
-      return { stop: { kind: 'pairing', reason: `the reviewer would run on ${cli}, the CLI that wrote the step under review; a chain's reviewer is always a different CLI (swap the pairing)` } };
+      return { stop: { kind: 'pairing', reason: `the reviewer would run on ${shownToolName(cli)}, the CLI that wrote the step under review; a chain's reviewer is always a different CLI (swap the pairing)` } };
     }
     const auth = await this.deps.authorize(taskId, role);
     if (!auth.ok) return { stop: { kind: 'authorization', reason: auth.text } };
     const usable = await this.deps.usable(cli);
-    if (!usable.usable) return { stop: { kind: 'cli', reason: `${cli} cannot run the ${role} step: ${usable.reason ?? 'unusable'}; the chain does not swap in another CLI` } };
+    if (!usable.usable) return { stop: { kind: 'cli', reason: `${shownToolName(cli)} cannot run the ${role} step: ${usable.reason ?? 'unusable'}; the chain does not swap in another CLI` } };
     return { cli };
   }
 
@@ -233,7 +234,7 @@ export class TaskChains {
     for (const cli of [pairing.writer, pairing.reviewer]) {
       if (!(TASK_CLIS as readonly string[]).includes(cli)) throw new ChainRefusedError(`A chain's CLIs must be among ${TASK_CLIS.join(', ')}.`, 400);
     }
-    if (pairing.writer === pairing.reviewer) throw new ChainRefusedError(`The reviewer must be a different CLI from the writer (both are ${pairing.writer}).`, 400);
+    if (pairing.writer === pairing.reviewer) throw new ChainRefusedError(`The reviewer must be a different CLI from the writer (both are ${shownToolName(pairing.writer)}).`, 400);
     const cap = input.cap ?? this.deps.defaults.cap;
     if (!Number.isInteger(cap) || cap < 1 || cap > MAX_CHAIN_CAP) throw new ChainRefusedError(`The step cap must be a whole number from 1 to ${MAX_CHAIN_CAP}.`, 400);
     if (!(TASK_ROLES as readonly string[]).includes(input.role)) throw new ChainRefusedError(`Role must be one of ${TASK_ROLES.join(', ')}.`, 400);
@@ -291,7 +292,7 @@ export class TaskChains {
     const c = this.get(id);
     if (!c || c.ended) return;
     const step = c.steps[c.steps.length - 1];
-    const what = `step ${step.n} (${step.role} with ${step.cli})`;
+    const what = `step ${step.n} (${step.role} with ${shownToolName(step.cli)})`;
     if (!step.launchId) {
       const item = this.deps.queue.get(step.itemId);
       if (!item) return this.end(id, 'failed', `${what}: its queue item is no longer on record`);
