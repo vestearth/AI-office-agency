@@ -1,4 +1,19 @@
-// Keeps the HTML labels over the scene apart. Pure: pixels in, pixels out.
+// Which HTML labels show over the scene, and how they are kept apart. Pure: pixels in, pixels out.
+import type { SceneAnchor } from './buildScene';
+
+/** Stage width in pixels from which the whole office also names its robots. */
+const ROBOT_NAMES_FROM = 560;
+/** The front row of full rooms; row 0, the rest spot, is nearer still. */
+const FRONT_FULL_ROW = 1;
+
+/**
+ * zoomed = the one room that is framed: only its own names show, its neighbours are just background. null = the whole office: every room is
+ * named, and the robots nothing stands in front of when the stage has room for them; colours and the panel tell the others apart.
+ */
+export function labelShown(anchor: Pick<SceneAnchor, 'kind' | 'roomKey' | 'row'>, zoomed: string | null, stageWidth: number): boolean {
+  if (zoomed !== null) return anchor.roomKey === zoomed;
+  return anchor.kind === 'room' || (anchor.row <= FRONT_FULL_ROW && stageWidth >= ROBOT_NAMES_FROM);
+}
 
 /** x, y = the label's top left corner in stage pixels. */
 export interface LabelBox { id: string; x: number; y: number; w: number; h: number }

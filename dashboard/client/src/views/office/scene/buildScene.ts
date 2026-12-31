@@ -12,8 +12,8 @@ import { FLOOR, ORDER, ROBOT, addGlassRoom, boxEdges, makeFrame, makeMaterials, 
 
 export type PickTarget = { kind: 'room'; roomKey: string } | { kind: 'board'; roomKey: string } | { kind: 'robot'; tool: UsageTool; roomKey: string | null };
 export interface SceneInput { model: OfficeModel; layout: OfficeLayout; boards: Map<string, BoardLayout>; colors: OfficeColors; boardCanvas: (roomKey: string) => HTMLCanvasElement | null }
-/** id = the name of the object the label belongs to; below = the label hangs under its point instead of sitting on it. */
-export interface SceneAnchor { id: string; kind: 'room' | 'robot'; position: THREE.Vector3; text: string; tool?: UsageTool; below: boolean }
+/** id = the name of the object the label belongs to; below = the label hangs under its point instead of sitting on it; roomKey = the room it is in (null = the rest spot) and row = that room's row in the layout. */
+export interface SceneAnchor { id: string; kind: 'room' | 'robot'; roomKey: string | null; row: number; position: THREE.Vector3; text: string; tool?: UsageTool; below: boolean }
 export interface OfficeScene {
   scene: THREE.Scene;
   bounds: (roomKey: string | null) => THREE.Box3;
@@ -90,7 +90,7 @@ export function buildOfficeScene(input: SceneInput): OfficeScene {
   scene.add(base, lounge);
 
   /** at and lineTo are in the parent's own coordinates. */
-  function addRobot(parent: THREE.Group, tool: UsageTool, roomKey: string | null, at: THREE.Vector3, lineTo: THREE.Vector3 | null): void {
+  function addRobot(parent: THREE.Group, tool: UsageTool, roomKey: string | null, row: number, at: THREE.Vector3, lineTo: THREE.Vector3 | null): void {
     const id = robotId(tool, roomKey);
     const { robot, hit, mark } = makeRobot(tool, mats);
     robot.name = id;
@@ -107,7 +107,7 @@ export function buildOfficeScene(input: SceneInput): OfficeScene {
     }
     parent.add(robot);
     pickables.push(hit);
-    const anchor: SceneAnchor = { id, kind: 'robot', position: home.clone().setZ(home.z + ROBOT.label), text: TOOL_LABEL[tool], tool, below: true };
+    const anchor: SceneAnchor = { id, kind: 'robot', roomKey, row, position: home.clone().setZ(home.z + ROBOT.label), text: TOOL_LABEL[tool], tool, below: true };
     anchors.push(anchor);
     robots.set(id, home);
     parts.set(id, { group: robot, line, lineEnd, anchor, mark });
@@ -134,7 +134,7 @@ export function buildOfficeScene(input: SceneInput): OfficeScene {
       const chip = placeOf(room, board, spot.taskId);
       const at = new THREE.Vector3((spot.u - 0.5) * PANEL.w, FLOOR, z + STAND + spot.step * ROOM.step);
       const end = chip === null ? null : new THREE.Vector3(at.x, middle + (0.5 - (chip.y + chip.h) / BOARD.height) * PANEL.h, z + 0.03);
-      addRobot(group, spot.tool, room.key, at, end);
+      addRobot(group, spot.tool, room.key, place.row, at, end);
     }
     const chipMark = makeFrame(`mark:chip:${room.key}`, 1, 1, 0.05, mats);
     chipMark.position.z = z + 0.04;
@@ -161,13 +161,13 @@ export function buildOfficeScene(input: SceneInput): OfficeScene {
     group.add(hit, markEdge, markFloor);
     // A small room is named at its front edge: above it the name would cover the robots of the row behind.
     const named = place.size === 'full' ? new THREE.Vector3(place.x, place.h, place.z - place.d / 2) : new THREE.Vector3(place.x, 0, place.z + place.d / 2);
-    anchors.push({ id: roomId(room.key), kind: 'room', position: named, text: roomTitle(room), below: place.size === 'small' });
+    anchors.push({ id: roomId(room.key), kind: 'room', roomKey: room.key, row: place.row, position: named, text: roomTitle(room), below: place.size === 'small' });
     const board = boards.get(room.key);
     const chipMark = place.size === 'full' && board !== undefined ? addBoard(group, room, place, board) : null;
     rooms.set(room.key, { room, place, group, marks: [markEdge, markFloor], chipMark });
     scene.add(group);
   }
-  for (const spot of restSpots(model.resting, rest)) addRobot(lounge, spot.tool, null, new THREE.Vector3(spot.x - rest.x, PAD_H, spot.z - rest.z), null);
+  for (const spot of restSpots(model.resting, rest)) addRobot(lounge, spot.tool, null, 0, new THREE.Vector3(spot.x - rest.x, PAD_H, spot.z - rest.z), null);
 
   return {
     scene, pickables, anchors, robots,

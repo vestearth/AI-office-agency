@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { spreadLabels, type LabelBox } from './labels';
+import type { HomeTask } from '../../../../../shared/home';
+import { layoutBoard } from '../officeBoard';
+import { layoutOffice } from '../officeLayout';
+import { buildOffice } from '../officeModel';
+import { buildOfficeScene } from './buildScene';
+import { labelShown, spreadLabels, type LabelBox } from './labels';
+import { colorsFrom } from './officeColors';
 
 const BOUNDS = { w: 400, h: 300 };
 const clash = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -36,5 +42,47 @@ describe('office labels', () => {
 
   it('a label wider than the bounds starts at the left edge', () => {
     expect(spreadLabels([{ id: 'a', x: 50, y: 5, w: 500, h: 20 }], BOUNDS)).toEqual([{ id: 'a', x: 0, y: 5, w: 500, h: 20 }]);
+  });
+});
+
+describe('which labels show', () => {
+  const task = (taskId: string, project: string): HomeTask => ({
+    taskId, shortId: taskId.replace(/^TASK-/, ''), title: `title ${taskId}`, project, group: 'you', rule: 1, reason: { code: 'active' },
+    idleDays: 1, unreadable: false, busy: false, answered: null, lastMove: { operator: 'claude', at: '2026-01-02T00:00:00.000Z' },
+  });
+  const project = (name: string, open: number) => ({ name, prefixes: [], open, listed: true });
+  /** Four full rooms in two rows of two, Claude in each; Gamma is empty; Codex and Grok rest. */
+  const model = buildOffice({
+    projects: [project('Alpha', 1), project('Beta', 1), project('Alpha2', 1), project('Beta2', 1), project('Gamma', 0)],
+    tasks: [task('TASK-AL-1', 'Alpha'), task('TASK-BE-1', 'Beta'), task('TASK-AL-2', 'Alpha2'), task('TASK-BE-2', 'Beta2')],
+  });
+  const layout = layoutOffice(model);
+  const { anchors } = buildOfficeScene({
+    model, layout, colors: colorsFrom(() => '#404040'), boardCanvas: () => null,
+    boards: new Map(model.rooms.filter((r) => r.size === 'full').map((r) => [r.key, layoutBoard(r)])),
+  });
+  const shown = (zoomed: string | null, width: number) => anchors.filter((a) => labelShown(a, zoomed, width)).map((a) => a.id).sort();
+  const ROOMS = ['room:Alpha', 'room:Alpha2', 'room:Beta', 'room:Beta2', 'room:Gamma'];
+
+  it('the layout puts the full room nearest the viewer in row 1, and the next one behind it in row 2', () => {
+    expect(layout.rooms.map((r) => [r.key, r.row])).toEqual([['Alpha', 1], ['Beta', 1], ['Alpha2', 2], ['Beta2', 2], ['Gamma', 0]]);
+    const z = (key: string) => layout.rooms.find((r) => r.key === key)!.z;
+    expect(z('Alpha')).toBeGreaterThan(z('Alpha2'));
+  });
+
+  it('whole office: every room is named, and the robots of the rest pad and of row 1, the front row of full rooms; not those of row 2', () => {
+    expect(shown(null, 1000)).toEqual(['robot:claude:Alpha', 'robot:claude:Beta', 'robot:codex:rest', 'robot:grok:rest', ...ROOMS]);
+  });
+
+  it('whole office: robots are named from 560 pixels of stage width, rooms at any width', () => {
+    expect(shown(null, 560)).toEqual(['robot:claude:Alpha', 'robot:claude:Beta', 'robot:codex:rest', 'robot:grok:rest', ...ROOMS]);
+    expect(shown(null, 559)).toEqual(ROOMS);
+  });
+
+  it('one room framed: its own names only, in the back row and on a narrow stage too', () => {
+    expect(shown('Beta2', 1000)).toEqual(['robot:claude:Beta2', 'room:Beta2']);
+    expect(shown('Beta2', 343)).toEqual(['robot:claude:Beta2', 'room:Beta2']);
+    expect(shown('Alpha', 1000)).toEqual(['robot:claude:Alpha', 'room:Alpha']);
+    expect(shown('Gamma', 1000)).toEqual(['room:Gamma']);
   });
 });

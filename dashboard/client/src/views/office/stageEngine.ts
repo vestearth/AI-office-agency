@@ -7,9 +7,9 @@ import type { OfficeModel } from './officeModel';
 import type { OfficeAction, OfficeView } from './officeState';
 import { EMPTY_COLUMN, roomOpenLine, roomTitle } from './officeText';
 import { drawBoard } from './scene/boardTexture';
-import { buildOfficeScene, isShown, pickTarget, robotId, roomId, type OfficeScene } from './scene/buildScene';
+import { buildOfficeScene, robotId, roomId, type OfficeScene } from './scene/buildScene';
 import { VIEW, clampYaw, fitOrtho, marginFor } from './scene/camera';
-import { spreadLabels } from './scene/labels';
+import { labelShown, spreadLabels } from './scene/labels';
 import { boxBetween, progress, robotStarts } from './scene/motion';
 import type { OfficeColors } from './scene/officeColors';
 import { clickAction, hitsAlong, type Hit } from './scene/picking';
@@ -21,8 +21,6 @@ export interface StageEngine { update: (input: StageInput) => void; dispose: () 
 
 /** Canvas pixels per board pixel, so a zoomed board stays sharp. */
 const BOARD_SCALE = 2;
-/** Stage width in pixels from which the whole office also names its robots. */
-const ROBOT_NAMES_FROM = 560;
 const DRAG_START = 5;
 const DRAG_TURN = 0.004;
 
@@ -63,17 +61,11 @@ export function createStageEngine(host: HTMLElement, colors: OfficeColors, act: 
 
   function placeLabels(w: number, h: number): void {
     if (office === null) return;
-    const { scene, anchors } = office;
     const room = zoomed();
-    const shown = anchors.flatMap((a, i) => {
+    const shown = office.anchors.flatMap((a, i) => {
       const { el, w: lw, h: lh } = labels[i];
       const at = a.position.clone().project(camera);
-      const object = scene.getObjectByName(a.id);
-      // While one room is framed only its own names show; its neighbours are just background.
-      // On a small stage the whole office has room for the rooms' names only; the robots' colours and the panel tell the tools apart.
-      if (a.kind === 'robot' && room === null && w < ROBOT_NAMES_FROM) { el.hidden = true; return []; }
-      const wanted = object !== undefined && isShown(object) && (room === null || pickTarget(object)?.roomKey === room);
-      const inside = wanted && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
+      const inside = labelShown(a, room, w) && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
       el.hidden = !inside;
       return inside ? [{ id: String(i), x: ((at.x + 1) / 2) * w - lw / 2, y: ((1 - at.y) / 2) * h + (a.below ? 2 : -lh - 2), w: lw, h: lh }] : [];
     });
