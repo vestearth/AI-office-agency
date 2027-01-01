@@ -181,6 +181,18 @@ describe('seam between the frame and the base', () => {
     expect(bad).toEqual([])
   })
 
+  it('the earlier 3D page left no model files and no renderer package behind', () => {
+    const CLIENT = join(SRC, '..')
+    expect(existsSync(join(CLIENT, 'public', 'office3d'))).toBe(false)
+    const pkg = JSON.parse(readFileSync(join(CLIENT, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>
+    const declared = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})]
+    expect(declared).toContain('three')
+    expect(declared.filter((name) => name.startsWith('@react-three/'))).toEqual([])
+    const BARE = /['"]@react-three\//
+    expect(all.filter((p) => isSource(p) && BARE.test(readFileSync(p, 'utf8'))).map(rel)).toEqual([])
+    expect(BARE.test("import { Canvas } from '@react-three/fiber'")).toBe(true)
+  })
+
   const CONTEXT = /(?:^|;)\s*(?:z-index|transform|filter|backdrop-filter|-webkit-backdrop-filter|isolation|will-change|perspective|contain|clip-path|mask)\s*:|(?:^|;)\s*opacity\s*:\s*(?!1\s*(?:;|$))/
 
   describe.each(FRAME_DIRS)('the stylesheet of %s', (dir) => {
