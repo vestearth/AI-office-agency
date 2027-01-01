@@ -788,8 +788,7 @@ answers "what is failing in a running service that no run owns yet?".
 - The same rule holds wherever the dashboard counts from a date-only field (`server/src/services/officeTime.ts`; the client's `statusTimeMs` in `formatAge.ts` reads it as the viewer's local midnight, so it assumes the viewer is in the office zone):
   - the review model's `idle`, which drives Attention's `stale >Nd`, `stale_work`, and Flow health's idle penalty;
   - Oldest wait;
-  - the 3D Review room's ages and line order;
-  - `formatAge`: Attention's Age, Command's zone ages, and the 3D room `Stale` line;
+  - `formatAge`: Attention's Age, Command's zone ages;
   - the run list's recency order.
 
   Until 2026-10-24 several of these read the date as UTC midnight. So between 00:00 and 07:00 local time, a task now goes stale up to 7 hours sooner than it did. A date-only value that is not a calendar day (`2026-13-01`, `2026-02-30`) reads as no time on both sides.
@@ -959,9 +958,9 @@ When the office splits, each set keeps one frame. These steps are done by hand, 
 - `FRAME_DIRS` in `seam.test.ts` and `tokens.test.ts` keeps only the folders that exist, so it needs no change; the name `'frame-a'` can be dropped from both lists
 - Then run `npm test` and `npm run build` in `client/` with `DASHBOARD_FRAME` unset. Until step 2 is done, `tokens.test.ts` fails and names the frame it cannot find
 
-## Command › 3D Office (new)
+## Command › 3D Office
 
-`?tab=command&view=office-new`, the tab `3D Office (ใหม่)` beside `3D Office`. The older page is still at `?tab=command&view=office` and is not changed; the menu entry `3D Office` still opens the older page. Code: `client/src/views/office/`; the older page is `client/src/views/office3d/`.
+The page is at `?tab=command&view=office`, the tab and the menu entry `3D Office`. An older link with `view=office-new` opens the same page. Code: `client/src/views/office/`. It replaced the earlier 3D page, whose folder `client/src/views/office3d/` was removed.
 
 ### What it shows
 

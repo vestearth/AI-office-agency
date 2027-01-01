@@ -31,9 +31,8 @@ import { launchSummary } from './views/officeLaunch';
 import { runStatusClass, runStatusLabel } from '../../shared/statusLabels';
 import { agentGlyph } from './views/agentDisplay';
 import { Search, Clock, Loader2 } from 'lucide-react';
-import { OfficeChunkBoundary } from './views/office3d/OfficeChunkBoundary';
 import { OfficeLoadBoundary } from './views/office/OfficeLoadBoundary';
-import { TAB_LABEL as OFFICE_NEW_LABEL, LOADING as OFFICE_NEW_LOADING } from './views/office/officeText';
+import { TAB_LABEL as OFFICE_LABEL, LOADING as OFFICE_LOADING } from './views/office/officeText';
 import { useOfficeSettings } from './hooks/useOfficeSettings';
 import { useUsageSummary } from './usage/useUsage';
 import { withUsageMenu } from './usage/usageState';
@@ -45,7 +44,6 @@ import { useHomePage } from './home/HomePage';
 import { FRAME_LABEL, MENU_LABEL } from './home/homeText';
 import { healthIssues } from './healthIssues';
 
-const Office3DView = React.lazy(() => import('./views/office3d/Office3DView'));
 const OfficePage = React.lazy(() => import('./views/office/OfficePage'));
 
 const App: React.FC = () => {
@@ -56,7 +54,7 @@ const App: React.FC = () => {
   // null until the office answers; the menu then shows only what this office has.
   const { office, failed: officeFailed, reload: reloadOffice } = useOfficeSettings();
   // The one poll of the AI usage summary; the home strip and the usage page both draw from it.
-  const usage = useUsageSummary(office?.menu.usage === true, activeSection === 'home' || activeSection === 'usage' || (activeSection === 'command' && activePanel === 'office-new'));
+  const usage = useUsageSummary(office?.menu.usage === true, activeSection === 'home' || activeSection === 'usage' || (activeSection === 'command' && activePanel === 'office'));
   // What the menu may offer: the office's settings, less usage when this machine is refused.
   const officeView = withUsageMenu(office ?? NO_OFFICE, usage.status);
   const menu = office ? officeView.menu : null;
@@ -558,32 +556,23 @@ const App: React.FC = () => {
               options={[
                 { id: 'attention', label: 'Attention' },
                 { id: 'operations', label: 'Operations' },
-                { id: 'office', label: '3D Office' },
-                { id: 'office-new', label: OFFICE_NEW_LABEL },
+                { id: 'office', label: OFFICE_LABEL },
               ]}
-              active={activePanel === 'operations' ? 'operations' : activePanel === 'office' ? 'office' : activePanel === 'office-new' ? 'office-new' : 'attention'}
+              active={activePanel === 'operations' ? 'operations' : activePanel === 'office' ? 'office' : 'attention'}
               onSelect={setActivePanel}
             />
-            <div className={`workspace-panel ${activePanel === 'operations' || activePanel === 'office' || activePanel === 'office-new' ? 'workspace-panel-fill' : 'workspace-panel-scroll'}`}>
+            <div className={`workspace-panel ${activePanel === 'operations' || activePanel === 'office' ? 'workspace-panel-fill' : 'workspace-panel-scroll'}`}>
               {activePanel === 'operations'
                 ? <CommandView selectedTaskId={selectedRunId} />
                 : activePanel === 'office'
                   ? (
-                    <OfficeChunkBoundary>
-                      <React.Suspense fallback={<div className="sidebar-list-state" role="status">Loading 3D Office…</div>}>
-                        <Office3DView selectedTaskId={selectedRunId} />
+                    <OfficeLoadBoundary>
+                      <React.Suspense fallback={<div className="sidebar-list-state" role="status">{OFFICE_LOADING}</div>}>
+                        <OfficePage active usage={usage} />
                       </React.Suspense>
-                    </OfficeChunkBoundary>
+                    </OfficeLoadBoundary>
                   )
-                  : activePanel === 'office-new'
-                    ? (
-                      <OfficeLoadBoundary>
-                        <React.Suspense fallback={<div className="sidebar-list-state" role="status">{OFFICE_NEW_LOADING}</div>}>
-                          <OfficePage active usage={usage} />
-                        </React.Suspense>
-                      </OfficeLoadBoundary>
-                    )
-                    : <ReviewView kind={attentionKind} onKindChange={setAttentionKind} menu={menu} />}
+                  : <ReviewView kind={attentionKind} onKindChange={setAttentionKind} menu={menu} />}
             </div>
           </div>
         )}

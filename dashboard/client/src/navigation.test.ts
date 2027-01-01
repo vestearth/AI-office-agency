@@ -41,10 +41,10 @@ describe('Command defaults to the Attention panel', () => {
     expect(parseUrlState('?tab=command&run=TASK-EAR-1&view=attention')).toEqual({ tab: 'command', run: 'TASK-EAR-1', panel: 'attention' });
   });
 
-  it('opens the new 3D Office at view=office-new and keeps the old one at view=office', () => {
-    expect(parseUrlState('?tab=command&view=office-new')).toEqual({ tab: 'command', run: null, panel: 'office-new' });
-    expect(parseUrlState('?tab=monitor&view=office-new')).toEqual({ tab: 'monitor', run: null, panel: null });
+  it('opens the 3D Office at view=office, and an older view=office-new link opens the same page', () => {
     expect(parseUrlState('?tab=command&view=office')).toEqual({ tab: 'command', run: null, panel: 'office' });
+    expect(parseUrlState('?tab=command&view=office-new')).toEqual({ tab: 'command', run: null, panel: 'office' });
+    expect(parseUrlState('?tab=monitor&view=office-new')).toEqual({ tab: 'monitor', run: null, panel: null });
   });
 
   it('keeps the Operations map reachable as an explicit view', () => {

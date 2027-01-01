@@ -3,7 +3,7 @@ import { BACK, EMPTY_COLUMN, LOAD_FAILED, NO_SCENE, HEAD_TOOLS, OPEN_TASK, RETRY
 
 describe('office text', () => {
   it('fixed labels are the designed words', () => {
-    expect(TAB_LABEL).toBe('3D Office (ใหม่)')
+    expect(TAB_LABEL).toBe('3D Office')
     expect(BACK).toBe('ดูทั้งออฟฟิศ')
     expect(OPEN_TASK).toBe('เปิดรายละเอียดงาน')
     expect(SOURCE_NOTE).toBe('จากบันทึกล่าสุด ไม่ใช่จอสด')
