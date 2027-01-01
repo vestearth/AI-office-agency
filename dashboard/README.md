@@ -931,6 +931,7 @@ The home page and the older pages are the base. The frame is what is drawn aroun
 - `client/src/frame-a/` is frame A, the personal look (a top bar that carries the four counts, glass panels on a brighter light, the selected task docked at the bottom edge on a phone)
 - `DASHBOARD_FRAME` picks the frame for `npm run build`, `npm run dev` and `npm test` in `client/`: unset or `b` is frame B, `a` is frame A. Spaces and letter case are ignored; any other value stops the command with an error. Example: `DASHBOARD_FRAME=a npm run build`
 - A build holds one frame: the code and styles of the other frame are not in `dist/`. The server does not read `DASHBOARD_FRAME`; it serves the `dist/` that was built
+- CI runs `npm test` and `npm run build` in `client/` once per frame: the `dashboard` job of `.github/workflows/integration.yml` has one step with `DASHBOARD_FRAME` unset and one with `DASHBOARD_FRAME=a`
 - `App.tsx` always imports `frame/Frame`. With `DASHBOARD_FRAME=a` the `dashboard-frame` plugin in `client/vite.config.ts` swaps that one file for `frame-a/Frame.tsx`, by the rules in `client/frameChoice.ts`
 
 What a frame must provide. `src/home/seam.test.ts` and `src/home/tokens.test.ts` run over the folders of their `FRAME_DIRS` list that exist (today `frame` and `frame-a`). The six area classes and the count classes (third and fourth bullets) are checked by the home page tests (`src/home/homePage.test.ts`, `src/home/answers.test.ts`), which run against the frame that `DASHBOARD_FRAME` picks, and no other:
@@ -953,7 +954,7 @@ When the office splits, each set keeps one frame. These steps are done by hand, 
   1. delete `client/src/frame-a/`
   2. in `client/src/home/tokens.test.ts`, delete the `'frame-a'` entry of `FRAME_VALUES`
   3. remove the frame choice (below)
-- Remove the frame choice, in both sets: delete `client/frameChoice.ts` and `client/tests/frameChoice.test.ts`. In `client/vite.config.ts` delete the import of `./frameChoice`, the `frame` and `srcDir` constants and the `dashboardFrame` plugin, and take `dashboardFrame` out of `plugins`
+- Remove the frame choice, in both sets: delete `client/frameChoice.ts` and `client/tests/frameChoice.test.ts`. In `client/vite.config.ts` delete the import of `./frameChoice`, the `frame` and `srcDir` constants and the `dashboardFrame` plugin, and take `dashboardFrame` out of `plugins`. In `.github/workflows/integration.yml` delete the step `Client tests and build, frame A` and the comment above it
 - Delete this section ("Two frames until the office splits") from this README, and reword the comments that still speak of two frames: the first comment of `src/home/seam.test.ts` (names `src/frame/` and `src/frame-a/`), "same point as the other frame" in `src/frame-a/frame.css` (the personal set keeps this file), and the "Frame A" / "Frame B" label in the first comment of the kept `frame.css`
 - `FRAME_DIRS` in `seam.test.ts` and `tokens.test.ts` keeps only the folders that exist, so it needs no change; the name `'frame-a'` can be dropped from both lists
 - Then run `npm test` and `npm run build` in `client/` with `DASHBOARD_FRAME` unset. Until step 2 is done, `tokens.test.ts` fails and names the frame it cannot find
