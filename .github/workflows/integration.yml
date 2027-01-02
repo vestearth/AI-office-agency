@@ -56,6 +56,14 @@ jobs:
           npm ci
           npm test
           npm run build
+      # The step above runs frame B (DASHBOARD_FRAME unset). This one reuses its install.
+      - name: Client tests and build, frame A
+        working-directory: dashboard/client
+        env:
+          DASHBOARD_FRAME: a
+        run: |
+          npm test
+          npm run build
       - name: Server tests and build
         working-directory: dashboard/server
         run: |
